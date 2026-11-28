@@ -120,6 +120,35 @@ def test_resolve_model_accepts_every_allow_listed_id():
         assert resolve_model({"MEMBERS_AI_MODEL": model}) == model
 
 
+@pytest.mark.parametrize(
+    "retired_id",
+    [
+        "meta-llama/llama-3.3-70b-instruct:free",
+        "meta-llama/llama-3.1-8b-instruct:free",
+        "google/gemini-2.0-flash-exp:free",
+        "mistralai/mistral-7b-instruct:free",
+        "qwen/qwen-2.5-7b-instruct:free",
+    ],
+)
+def test_resolve_model_refuses_retired_free_ids(retired_id):
+    """Explicit :free ids removed from OpenRouter (2026-11-28) are refused."""
+    assert retired_id not in FREE_MODEL_ALLOW_LIST
+    with pytest.raises(DisallowedModelError):
+        resolve_model({"MEMBERS_AI_MODEL": retired_id})
+
+
+def test_openrouter_timeout_fires_before_api_gateway_limit():
+    """The HTTP timeout must be under API Gateway's 29 s limit (worst case total)."""
+    from sam.members.domain.ai_improve import (
+        OPENROUTER_TIMEOUT,
+        RequestsOpenRouterTransport,
+    )
+
+    connect, read = OPENROUTER_TIMEOUT
+    assert connect + read < 29.0
+    assert RequestsOpenRouterTransport()._timeout == OPENROUTER_TIMEOUT
+
+
 def test_improve_fails_closed_before_touching_transport_or_key():
     """A disallowed model raises BEFORE the transport is called or the key is read.
 
