@@ -1,0 +1,141 @@
+{
+  "pbtResults": {
+    "1. Write bug condition exploration test": {
+      "status": "passed",
+      "failingExample": "12/12 failed on unfixed code as expected. (1) SharedBucket.get('DeletionPolicy') is None and get('UpdateReplacePolicy') is None in sam/members/template.yaml. (2) No step in build-and-deploy runs check_stack_deployable.py; the workflow goes from 'Configure AWS credentials (OIDC)' straight to 'SAM Build'. (3) scripts/check_stack_deployable.py does not exist, so classify() fails for DELETE_FAILED, DELETE_IN_PROGRESS, ROLLBACK_COMPLETE, CREATE_FAILED, ROLLBACK_FAILED, UPDATE_ROLLBACK_FAILED and unknown 'SOME_FUTURE_STATUS'. Hypothesis falsifying example: status='0', stack='A'.",
+      "lastRunTimestamp": 1795896816843
+    },
+    "3.3 Verify bug condition exploration test now passes": {
+      "status": "passed",
+      "lastRunTimestamp": 1795897299714
+    }
+  },
+  "executionHistory": {
+    "1. Write bug condition exploration test": [
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795896681634
+      },
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795896686503
+      },
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795896840037
+      }
+    ],
+    "2. Write preservation property tests (BEFORE implementing fix)": [
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795896681831
+      },
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795896846647
+      },
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795896895559
+      }
+    ],
+    "3.1 Implement the fix": [
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795896681957
+      },
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795896898960
+      },
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795897067459
+      }
+    ],
+    "3.2 Add unit tests for the pre-check script": [
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795896682066
+      },
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795897070229
+      },
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795897269761
+      }
+    ],
+    "3.3 Verify bug condition exploration test now passes": [
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795896682171
+      },
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795897272069
+      },
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795897310203
+      }
+    ],
+    "3.4 Verify preservation tests still pass": [
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795896682324
+      },
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795897312338
+      },
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795897450382
+      }
+    ],
+    "4. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795896682455
+      },
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795897454604
+      },
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795897456931
+      }
+    ],
+    "3. Fix for sam-members stack DELETE_FAILED (template hardening, deploy pre-check, runbook)": [
+      {
+        "executionId": "b08c1f69-f265-458a-8874-68776aa1ad1e",
+        "chatSessionId": "sess_5da9e556-30f5-4a10-a20b-af4e308f923f",
+        "timestamp": 1795897450542
+      }
+    ]
+  }
+}

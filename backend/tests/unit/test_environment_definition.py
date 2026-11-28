@@ -128,7 +128,10 @@ class TestSamDef:
             authorizer_pool_id="eu-west-1_prodpool",
         )
         assert sam.stack_name == "myAdmin-prod"
-        assert sam.api_base_url == "https://prod-api.execute-api.eu-west-1.amazonaws.com/Prod"
+        assert (
+            sam.api_base_url
+            == "https://prod-api.execute-api.eu-west-1.amazonaws.com/Prod"
+        )
         assert sam.table_prefix == ""
         assert sam.exec_role_scope == "arn:aws:dynamodb:*:*:table/*"
         assert sam.authorizer_pool_id == "eu-west-1_prodpool"
@@ -425,13 +428,13 @@ class TestEnvironmentDefinitionInstance:
     def test_test_configuration(self) -> None:
         """TEST configuration should have correct values and placeholders."""
         test_config = ENVIRONMENT_DEFINITION.test
-        
+
         # Cognito
         assert test_config.cognito.pool_id == TEST_POOL_ID
         assert test_config.cognito.client_id == TEST_CLIENT_ID
         assert test_config.cognito.client_secret_ref == ""  # test pool has no secret
         assert test_config.cognito.pool_label == "myAdmin-test"
-        
+
         # MySQL
         assert test_config.mysql.target_label == "TEST"
         assert test_config.mysql.schema == "finance"
@@ -439,14 +442,17 @@ class TestEnvironmentDefinitionInstance:
         assert test_config.mysql.port_ref == "DB_PORT_TEST"
         assert test_config.mysql.user_ref == "DB_USER_TEST"
         assert test_config.mysql.password_ref == "DB_PASSWORD_TEST"
-        
+
         # Backend Runtime
         assert test_config.backend_host_ref == "BACKEND_HOST_TEST"
         assert test_config.flask_api_base_url == "http://localhost:5000"
-        
+
         # SAM — members module TEST stack (per-module stacks, test_ boundary)
         assert test_config.sam.stack_name == "test-sam-members"
-        assert test_config.sam.api_base_url == "https://28jun82vl3.execute-api.eu-west-1.amazonaws.com/test"
+        assert (
+            test_config.sam.api_base_url
+            == "https://28jun82vl3.execute-api.eu-west-1.amazonaws.com/test"
+        )
         assert test_config.sam.table_prefix == "test_"
         assert test_config.sam.exec_role_scope == "arn:aws:dynamodb:*:*:table/test_*"
         assert test_config.sam.authorizer_pool_id == TEST_POOL_ID
@@ -454,13 +460,13 @@ class TestEnvironmentDefinitionInstance:
     def test_production_configuration(self) -> None:
         """PRODUCTION configuration should have correct values and placeholders."""
         prod_config = ENVIRONMENT_DEFINITION.production
-        
+
         # Cognito
         assert prod_config.cognito.pool_id == PROD_POOL_ID
         assert prod_config.cognito.client_id == PROD_CLIENT_ID
         assert prod_config.cognito.client_secret_ref == "PLACEHOLDER_CLIENT_SECRET"
         assert prod_config.cognito.pool_label == "myAdmin"
-        
+
         # MySQL
         assert prod_config.mysql.target_label == "PRODUCTION"
         assert prod_config.mysql.schema == "finance"
@@ -468,18 +474,18 @@ class TestEnvironmentDefinitionInstance:
         assert prod_config.mysql.port_ref == "DB_PORT"
         assert prod_config.mysql.user_ref == "DB_USER"
         assert prod_config.mysql.password_ref == "DB_PASSWORD"
-        
+
         # Backend Runtime
         assert prod_config.backend_host_ref == "BACKEND_HOST_PROD"
         # Phase 6 Task 42 (Option A): PROD Flask URL is a Railway-managed REFERENCE
         # marker, not a committed literal and not a PLACEHOLDER_ TODO.
         assert prod_config.flask_api_base_url == "railway-managed://VITE_API_URL"
         assert "PLACEHOLDER" not in prod_config.flask_api_base_url
-        
+
         # SAM — members module PROD stack (per-module stacks, unprefixed)
         assert prod_config.sam.stack_name == "sam-members"
         assert prod_config.sam.api_base_url == (
-            "https://22x6z55301.execute-api.eu-west-1.amazonaws.com/prod"
+            "https://26tpgyswgg.execute-api.eu-west-1.amazonaws.com/prod"
         )
         assert prod_config.sam.table_prefix == ""
         assert prod_config.sam.exec_role_scope == "arn:aws:dynamodb:*:*:table/*"
@@ -538,7 +544,10 @@ class TestEnvironmentDefinitionInstance:
                     f"{env_name}: unexpected PLACEHOLDER_ in a non-secret live field: {value!r}"
                 )
             # The client secret ref is the ONE allowed placeholder (a secret reference).
-            assert "PLACEHOLDER" in plane.cognito.client_secret_ref or plane.cognito.client_secret_ref == ""
+            assert (
+                "PLACEHOLDER" in plane.cognito.client_secret_ref
+                or plane.cognito.client_secret_ref == ""
+            )
             # The Flask URL is a reference marker, never a PLACEHOLDER_ TODO.
             assert "PLACEHOLDER" not in plane.flask_api_base_url
 
@@ -574,11 +583,11 @@ class TestEnvironmentDefinitionInstance:
         # Check TEST (should be empty for client secret)
         test_secret = ENVIRONMENT_DEFINITION.test.cognito.client_secret_ref
         assert test_secret == ""  # No secret for test pool
-        
+
         # Check PRODUCTION (should be placeholder)
         prod_secret = ENVIRONMENT_DEFINITION.production.cognito.client_secret_ref
         assert "PLACEHOLDER" in prod_secret or prod_secret == ""
-        
+
         # Check MySQL password references
         test_db_pass = ENVIRONMENT_DEFINITION.test.mysql.password_ref
         prod_db_pass = ENVIRONMENT_DEFINITION.production.mysql.password_ref
