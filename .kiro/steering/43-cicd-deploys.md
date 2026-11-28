@@ -44,6 +44,7 @@ gates (today: CodeQL + GitGuardian). CI mapping is separate from app source (Req
 | `frontend-ci.yml` ("Frontend CI") | **DISABLED** | ESLint `--max-warnings=0`, vitest (`continue-on-error`), build. PR→`main` paths `frontend/**`. |
 | `full-test-suite.yml` ("Full Test Suite") | **ACTIVE — sole lint/test gate today** | Full backend+SAM+frontend suites + artifacts (SAM/frontend lint report-only). Nightly cron `37 1 * * *` + dispatch (scope: all/backend/sam/frontend). |
 | CodeQL + GitGuardian | ACTIVE (only per-PR gates today) | Code scanning + secret scanning. Must be green on a PR before merge. |
+| `main-source-guard.yml` ("Main Source Guard") | ACTIVE | Fails any PR into `main` whose head is not `test`. Required check on `main`. |
 
 **CodeQL** is an ADVANCED-SETUP workflow committed at `.github/workflows/codeql.yml`
 (`name: "CodeQL Advanced"`). It triggers on push + pull_request to `main` AND `test`, on a
@@ -174,6 +175,7 @@ a backend migration) are owner-run only, never agent-run, and never without a re
 ## Non-negotiables
 
 - **Never push straight to `main`** — production goes through a reviewed PR.
+- **Every change lands in `test` first (PR)**, passes the full test suite + manual test on TEST, then ships via ONE `test -> main` PR; `test` and `main` rulesets enforce PR-only + required checks (CodeQL x3, GitGuardian; `main` also Main Source Guard).
 - **No AWS secrets in CI** — OIDC + `NonprofitDeployRole` only.
 - **Branch decides the env** — resolve from `github.ref`, never hard-code `prod`/`test`.
 - **`workflow_dispatch` defaults to `test`** — a mis-click must never deploy production.
