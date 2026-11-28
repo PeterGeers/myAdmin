@@ -61,6 +61,7 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
+from sam.members.domain.ai_improve import AIConfigError, AIServiceError
 from sam.members.domain.analytics_set import AnalyticsSetValidationError
 from sam.members.domain.application_publish import (
     PublishNotReady,
@@ -951,6 +952,25 @@ def handler(event: Mapping[str, Any], context: Any = None) -> dict:
             409,
             "Config was changed by another edit — reload and retry",
             code="errors.api.conflict",
+        )
+    except (AIServiceError, AIConfigError):
+        # The AI provider (OpenRouter) is unavailable: an upstream HTTP error / unusable
+        # response (AIServiceError) or a missing/blank API key (AIConfigError). That is an
+        # UPSTREAM/dependency failure, not a bug in this service nor a caller fault, so it is a
+        # caller-safe 502 with a GENERIC message + stable code. The full exception (with stack)
+        # is logged SERVER-side only; str(exc) is NEVER sent to the client (it can carry upstream
+        # status/detail — CodeQL py/stack-trace-exposure). Both are RuntimeError subclasses, so
+        # this MUST precede the generic `except Exception`.
+        logger.exception(
+            "AI provider unavailable for Members route '%s' (request_id=%s)",
+            spec.name,
+            getattr(context, "aws_request_id", None),
+        )
+        return _error(
+            502,
+            "AI service unavailable",
+            code="errors.api.aiUnavailable",
+            route=spec.name,
         )
     except CursorError:
         # A client-supplied paging cursor (Req 25) that is malformed, stale, or does not belong
