@@ -1494,6 +1494,7 @@ Resources:
         # does NOT weaken auth (real calls still gated) and does NOT weaken CORS (the
         # AllowOrigin/Methods/Headers rules below still apply).
         AddDefaultAuthorizerToCorsPreflight: false
+      Cors:
         AllowMethods: "'GET,POST,PUT,PATCH,DELETE,OPTIONS'"
         AllowHeaders: "'Content-Type,Authorization,X-Tenant,X-Language'"
         AllowOrigin: "'*'"
