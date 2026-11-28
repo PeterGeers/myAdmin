@@ -152,8 +152,7 @@ def dispatch_analytics(
         reply_to = _verified_email(ctx)
         deliver_service = _dispatch_mod.get_execute_and_deliver_service()
         outcome = deliver_service.execute_and_deliver(
-            tenant_id, set_id, run_id, reply_to=reply_to,
-            requester_sub=ctx.sub
+            tenant_id, set_id, run_id, reply_to=reply_to, requester_sub=ctx.sub
         )
         # The service returns a frozen `DeliveryOutcome` dataclass; the edge's JSON encoder only
         # knows Decimals, so shape it into a plain dict here (the enqueued-send receipt the SPA
@@ -182,8 +181,7 @@ def dispatch_analytics(
         reply_to = _verified_email(ctx)
         send_service = _dispatch_mod.get_execute_and_deliver_service()
         outcome = send_service.send_ad_hoc(
-            tenant_id, body, run_id, reply_to=reply_to,
-            requester_sub=ctx.sub
+            tenant_id, body, run_id, reply_to=reply_to, requester_sub=ctx.sub
         )
         return AcceptedResult(_delivery_outcome_to_dict(outcome))
 
@@ -304,5 +302,32 @@ def dispatch_analytics(
         if name == "delete_template":
             template_id = _require_path_param(ctx, "template_id")
             return template_service.delete_template(tenant_id, template_id)
+
+    if name == "ai_improve_template":
+        from sam.members.domain.ai_improve import (
+            OpenRouterAdapter,
+            ImproveRequest,
+            ImproveResult,
+        )
+
+        body = request.body if isinstance(request.body, dict) else {}
+        subject = body.get("subject", "")
+        body_text = body.get("body", "")
+        instruction = body.get("instruction", "")
+
+        adapter = OpenRouterAdapter()
+        req = ImproveRequest(
+            subject=subject,
+            body=body_text,
+            instruction=instruction,
+            branding_note=None,
+        )
+        result: ImproveResult = adapter.improve(req)
+
+        return {
+            "subject": result.subject,
+            "body": result.body,
+            "model_used": result.model_used,
+        }
 
     return UNHANDLED

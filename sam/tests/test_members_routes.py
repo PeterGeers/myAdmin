@@ -83,7 +83,9 @@ def test_route_map_covers_eighteen_behaviours_total():
     # ...plus the two Layer-1 look-and-feel authoring routes (spec 15 Task 8 — GET/PUT
     # /members/look-and-feel, members:admin; resolve + author the look_and_feel slice on
     # config#fields via a Change-Op) = 50.
-    assert len(ROUTES) == 50
+    # ...plus the AI template-improve route (POST /members/templates/{template_id}/ai-improve,
+    # ai_improve_template; analytics group) = 51.
+    assert len(ROUTES) == 51
 
 
 def test_route_map_groups_match_the_design_c1_counts():
@@ -125,8 +127,9 @@ def test_route_map_groups_match_the_design_c1_counts():
     # schedule CRUD routes (create+list+get+update+delete, pivot-output-actions R5 task 5.2);
     # the stateless ad-hoc send route (send_ad_hoc_mail, mail-spec task 2.1); the two send-run
     # STATUS read routes (list_mail_runs + get_mail_run, mail-spec task 3.2); the send-run
-    # manual-DELETE route (delete_mail_run, mail-spec task 3.3, R9.6 retention).
-    assert len(routes_by_group(RouteGroup.ANALYTICS)) == 26
+    # manual-DELETE route (delete_mail_run, mail-spec task 3.3, R9.6 retention); the AI
+    # template-improve route (ai_improve_template) = 27.
+    assert len(routes_by_group(RouteGroup.ANALYTICS)) == 27
 
 
 def test_route_map_includes_each_named_behaviour():
@@ -199,6 +202,8 @@ def test_route_map_includes_each_named_behaviour():
         "get_template",
         "update_template",
         "delete_template",
+        # AI template improve (POST /members/templates/{template_id}/ai-improve)
+        "ai_improve_template",
         # Analytics-set delivery block set/clear (pivot-output-actions R3 task 3.3)
         "set_analytics_set_delivery",
         "clear_analytics_set_delivery",

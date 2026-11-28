@@ -94,7 +94,14 @@ class FakeRepo:
         return list(self._members.get(tenant_id, []))
 
     def create_mail_run(
-        self, tenant_id, run_id, *, mode, triggered_by, recipient_count
+        self,
+        tenant_id,
+        run_id,
+        *,
+        mode,
+        triggered_by,
+        recipient_count,
+        requester_sub=None,
     ):
         # Idempotent on run_id, like the real repo: a second create for the same run is a no-op.
         key = (tenant_id, run_id)
@@ -106,6 +113,7 @@ class FakeRepo:
             "run_id": run_id,
             "mode": mode,
             "triggered_by": triggered_by,
+            "requester_sub": requester_sub,
             "recipient_count": recipient_count,
             "status": "queued",
             "sent": 0,
@@ -661,6 +669,18 @@ class TestSenderStamping:
         [job] = queue.jobs
         assert job.from_address == "noreply@h-dcn.nl"
         assert job.reply_to == "replies@h-dcn.nl"
+
+    def test_requester_sub_is_recorded_on_the_mail_run(self, repo, queue):
+        # The invoking user's sub is passed to create_mail_run and recorded as the run's owner.
+        repo.put_set(_set({"mode": DELIVERY_MODE_PER_RECIPIENT, "template_id": "t"}))
+        repo.put_members(TENANT, [_member("Ava", "ava@example.com")])
+        service = _build_service(repo, PassThroughPivot(), queue)
+
+        service.execute_and_deliver(TENANT, SET_ID, RUN_ID, requester_sub="u1")
+
+        run = repo.mail_runs[(TENANT, RUN_ID)]
+        assert run["requester_sub"] == "u1"
+        assert run["triggered_by"] == "u1"
 
     def test_interactive_reply_to_wins_over_authored_default(self, repo, queue):
         # Task 5.1: an INTERACTIVE send passes the invoking user's email — used verbatim and NOT
