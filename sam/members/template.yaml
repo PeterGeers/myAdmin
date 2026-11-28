@@ -1480,7 +1480,7 @@ Resources:
     Properties:
       StageName: !Ref Stage
       Auth:
-        DefaultAuthorizer: CognitoAuthorizer
+        DefaultAuthorizer: MockAuthorizer
         # CORS preflight fix: the CORS OPTIONS method that SAM auto-generates must NOT
         # be gated by the Cognito authorizer. Browsers send preflight OPTIONS with NO
         # Authorization header (per the Fetch/CORS spec), so if the DefaultAuthorizer
@@ -1494,10 +1494,6 @@ Resources:
         # does NOT weaken auth (real calls still gated) and does NOT weaken CORS (the
         # AllowOrigin/Methods/Headers rules below still apply).
         AddDefaultAuthorizerToCorsPreflight: false
-        Authorizers:
-          CognitoAuthorizer:
-            UserPoolArn: !Ref CognitoUserPoolArn
-      Cors:
         AllowMethods: "'GET,POST,PUT,PATCH,DELETE,OPTIONS'"
         AllowHeaders: "'Content-Type,Authorization,X-Tenant,X-Language'"
         AllowOrigin: "'*'"

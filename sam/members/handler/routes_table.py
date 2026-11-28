@@ -674,6 +674,19 @@ ROUTES: tuple[RouteSpec, ...] = (
             "Gate: members:export OR members:write."
         ),
     ),
+    RouteSpec(
+        name="ai_improve_template",
+        method=HttpMethod.POST,
+        path="/members/templates/{template_id}/ai-improve",
+        group=RouteGroup.ANALYTICS,
+        capability=None,
+        capabilities_any=(CAP_MEMBERS_ADMIN,),
+        self_service=False,
+        summary=(
+            "Improve a stored mail template with a free OpenRouter model. "
+            "The request carries only the template content + instruction."
+        ),
+    ),
     # ── Schedules — CRUD (4), R5 (pivot-output-actions task 5.2) ─────────────────────
     #
     # Tenant-scoped recurring runs of a saved set + delivery (metadata on-plane
