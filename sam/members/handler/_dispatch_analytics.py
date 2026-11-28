@@ -305,4 +305,31 @@ def dispatch_analytics(
             template_id = _require_path_param(ctx, "template_id")
             return template_service.delete_template(tenant_id, template_id)
 
+        if name == "ai_improve_template":
+            from sam.members.domain.ai_improve import (
+                OpenRouterAdapter,
+                ImproveRequest,
+                ImproveResult,
+            )
+
+            body = request.body if isinstance(request.body, dict) else {}
+            subject = body.get("subject", "")
+            body_text = body.get("body", "")
+            instruction = body.get("instruction", "")
+
+            adapter = OpenRouterAdapter()
+            req = ImproveRequest(
+                subject=subject,
+                body=body_text,
+                instruction=instruction,
+                branding_note=None,
+            )
+            result: ImproveResult = adapter.improve(req)
+
+            return {
+                "subject": result.subject,
+                "body": result.body,
+                "model_used": result.model_used,
+            }
+
     return UNHANDLED
