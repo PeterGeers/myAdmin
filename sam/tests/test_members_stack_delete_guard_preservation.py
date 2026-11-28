@@ -106,8 +106,10 @@ BASELINE_SHA256 = {
     os.path.join(_WORKFLOW_DIR, "deploy-sam-pretokengen.yml"): (
         "e61191560b567bda7b906a56467525dfdf0bcb8e04b0a8376821ab7a003c1586"
     ),
+    # updated 2026-11-28 for the intentional prod Members API URL change
+    # (22x6z55301 -> 26tpgyswgg) after the prod sam-members stack re-creation.
     os.path.join(_WORKFLOW_DIR, "deploy-frontend.yml"): (
-        "de45401e291a1cbb01e7b54a47fca12b25d0be3242f97a2a3df1fdbd56f821ba"
+        "555a1bd7f02c816f21e0628a708b879933b4436873a951b6dd9af26307bd6996"
     ),
     os.path.join(_REPO, "sam", "members", "samconfig.toml"): (
         "d3ce4ba9f05305fcebc0fd4a2b2e05e5a87fc9c867d47d097f7f1c32a90f9779"
