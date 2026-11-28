@@ -154,6 +154,25 @@ def test_workflow_has_stack_guard_step_before_build_and_deploy(workflow):
     assert guard_idx[0] < _index_by_name(steps, "SAM Deploy")
 
 
+def test_workflow_installs_boto3_before_stack_guard(workflow):
+    """Run 46197771082: the runner's setup-python has no boto3, so the guard failed
+    with "No module named 'boto3'". boto3 must be pip-installed in the guard step's
+    run or an earlier step of the same job."""
+    steps = _steps(workflow)
+    guard_idx = next(
+        i for i, s in enumerate(steps) if "check_stack_deployable.py" in s.get("run", "")
+    )
+    install_idx = [
+        i
+        for i, s in enumerate(steps[: guard_idx + 1])
+        if "pip install" in s.get("run", "") and "boto3" in s.get("run", "")
+    ]
+    assert install_idx, "boto3 is not pip-installed before the stack-deployable guard"
+    if install_idx[0] == guard_idx:
+        run = steps[guard_idx]["run"]
+        assert run.index("boto3") < run.index("check_stack_deployable.py")
+
+
 # -----------------------------------------------------------------------------
 # Classifier: blocked statuses, message content, fail-safe
 # -----------------------------------------------------------------------------
