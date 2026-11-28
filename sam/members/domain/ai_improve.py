@@ -12,7 +12,7 @@ Three hard guarantees this module enforces (the reason it exists as its own seam
 1. **Free-models-only, fail-closed on model choice** (R2 cost guard, steering 23
    no-dangerous-fallback). The model id is CONFIG, read from the environment
    (``MEMBERS_AI_MODEL``), defaulting to OpenRouter's zero-price router
-   (``openrouter/auto`` is NOT used — the default is a ``:free`` id). The adapter
+   (``openrouter/auto`` is NOT used — the default is the free router ``openrouter/free``). The adapter
    REFUSES any model that is not on :data:`FREE_MODEL_ALLOW_LIST`: a costly model
    can never be selected by accident. "Fail closed" means a disallowed model raises
    :class:`DisallowedModelError` *before* any network call — the request never
@@ -75,13 +75,10 @@ FREE_MODEL_ALLOW_LIST: frozenset[str] = frozenset(
     {
         # OpenRouter free router — picks a free model automatically.
         "openrouter/free",
-        # Explicit zero-price (`:free`) ids. Pinned at build time (design §12); the
-        # set only ever holds free-tier ids.
-        "meta-llama/llama-3.3-70b-instruct:free",
-        "meta-llama/llama-3.1-8b-instruct:free",
-        "google/gemini-2.0-flash-exp:free",
-        "mistralai/mistral-7b-instruct:free",
-        "qwen/qwen-2.5-7b-instruct:free",
+        # Explicit zero-price (`:free`) ids are pinned here ONLY when verified present
+        # on OpenRouter (/api/v1/models). As of 2026-11-28 none of the previously
+        # pinned explicit `:free` ids exist any more, so only the free router remains.
+        # The set only ever holds free-tier ids.
     }
 )
 
@@ -188,6 +185,15 @@ class OpenRouterTransport(Protocol):
         ...
 
 
+# HTTP timeout for the OpenRouter call, as a ``requests`` (connect, read) tuple.
+# API Gateway REST has a hard 29 s integration limit and the Lambda timeout is 30 s, so
+# the upstream call must fail BEFORE the gateway gives up (otherwise the caller gets an
+# opaque 504 instead of our mapped 502). ``requests`` timeouts are per connect / per read
+# (not total), so worst case is roughly connect + read = 3.05 + 22 = ~25 s, leaving
+# headroom for cold start and response mapping.
+OPENROUTER_TIMEOUT: tuple[float, float] = (3.05, 22.0)
+
+
 class RequestsOpenRouterTransport:
     """The real transport: POSTs to OpenRouter with ``requests`` (shipped in the layer).
 
@@ -196,7 +202,12 @@ class RequestsOpenRouterTransport:
     model check, PII-free prompt); this just moves the bytes.
     """
 
-    def __init__(self, *, timeout: float = 30.0, referer: str | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        timeout: float | tuple[float, float] = OPENROUTER_TIMEOUT,
+        referer: str | None = None,
+    ) -> None:
         self._timeout = timeout
         self._referer = referer or os.environ.get("APP_URL", "https://myadmin.app")
 
