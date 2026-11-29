@@ -477,6 +477,7 @@ export const MemberTemplateManager: React.FC<MemberTemplateManagerProps> = ({
                   value={draft.name}
                   onChange={(e) => setDraft((p) => ({ ...p, name: e.target.value }))}
                   bg="gray.900"
+                  color="white"
                 />
               </FormControl>
 
@@ -508,6 +509,7 @@ export const MemberTemplateManager: React.FC<MemberTemplateManagerProps> = ({
                       value={draft.languages[activeLang].subject}
                       onChange={(e) => setLangField(activeLang, 'subject', e.target.value)}
                       bg="gray.900"
+                      color="white"
                     />
                   </FormControl>
 
@@ -540,6 +542,7 @@ export const MemberTemplateManager: React.FC<MemberTemplateManagerProps> = ({
                       onChange={(e) => setLangField(activeLang, 'body_html', e.target.value)}
                       rows={8}
                       bg="gray.900"
+                      color="white"
                       mt={1}
                     />
                     <Text fontSize="xs" color="gray.400" mt={1}>
@@ -560,6 +563,7 @@ export const MemberTemplateManager: React.FC<MemberTemplateManagerProps> = ({
                         onChange={(e) => setInstruction(e.target.value)}
                         placeholder={t(`${T}.improvePlaceholder`)}
                         bg="gray.900"
+                        color="white"
                       />
                       <Button
                         flexShrink={0}
