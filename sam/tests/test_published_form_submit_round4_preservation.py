@@ -130,9 +130,7 @@ _MEMBERS_FUNCTION_SNAPSHOT = {
                 "!Sub arn:aws:ses:${Region}:${AWS::AccountId}:configuration-set/${SesConfigurationSet}",
             ]
         ),
-        "Condition": {
-            "StringEquals": {"ses:FromAddress": "!Sub noreply@${MailSenderDomain}"}
-        },
+        "Condition": None,
     },
     "MembersEnqueueMailSend": {
         "Effect": "Allow",
