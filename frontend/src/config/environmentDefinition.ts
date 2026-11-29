@@ -124,7 +124,7 @@ export const PROD_FRONTEND_CONFIG: FrontendPlaneDef = {
   // VITE_MEMBERS_API_BASE_URL).
   sam: {
     stackName: 'sam-members',
-    apiBaseUrl: 'https://22x6z55301.execute-api.eu-west-1.amazonaws.com/prod',
+    apiBaseUrl: 'https://26tpgyswgg.execute-api.eu-west-1.amazonaws.com/prod',
     tablePrefix: '',
     authorizerPoolId: PROD_POOL_ID,
   },

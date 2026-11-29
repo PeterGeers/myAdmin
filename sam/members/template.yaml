@@ -1390,8 +1390,13 @@ Resources:
   # one bucket can hold many services' assets without collision — migration-safe for the future
   # Flask->nonprofit consolidation. The tenant prefix is the isolation boundary; the function
   # roles are scoped to `*/members/mail/*`. Private, SSE, versioned, public access blocked.
+  # Still created by this stack, but RETAINED on stack deletion or replacement because it holds
+  # tenant data (a stack delete once left prod in DELETE_FAILED on this bucket; see
+  # docs/runbooks/sam-members-stack-recovery.md).
   SharedBucket:
     Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       BucketName: !Ref SharedBucketName
       PublicAccessBlockConfiguration:
@@ -1480,7 +1485,10 @@ Resources:
     Properties:
       StageName: !Ref Stage
       Auth:
-        DefaultAuthorizer: MockAuthorizer
+        DefaultAuthorizer: CognitoAuthorizer
+        Authorizers:
+          CognitoAuthorizer:
+            UserPoolArn: !Ref CognitoUserPoolArn
         # CORS preflight fix: the CORS OPTIONS method that SAM auto-generates must NOT
         # be gated by the Cognito authorizer. Browsers send preflight OPTIONS with NO
         # Authorization header (per the Fetch/CORS spec), so if the DefaultAuthorizer

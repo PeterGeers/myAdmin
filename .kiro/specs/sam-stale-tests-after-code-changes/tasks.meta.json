@@ -1,0 +1,162 @@
+{
+  "pbtResults": {
+    "2. Write preservation property tests (BEFORE implementing fix)": {
+      "status": "passed",
+      "lastRunTimestamp": 1795899033143
+    },
+    "3.5 Verify preservation tests still pass": {
+      "status": "passed",
+      "lastRunTimestamp": 1795901308166
+    }
+  },
+  "executionHistory": {
+    "1. Write bug condition exploration test": [
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795898433461
+      },
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795898438706
+      },
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795898485453
+      }
+    ],
+    "2. Write preservation property tests (BEFORE implementing fix)": [
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795898433659
+      },
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795898488355
+      },
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795899086036
+      }
+    ],
+    "3.1 Fix Group 1: `FakeRepo.create_mail_run` accepts `requester_sub`": [
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795898433810
+      },
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795899090427
+      },
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795899152475
+      }
+    ],
+    "3.2 Fix Group 2: route-map counts and parity harness": [
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795898433958
+      },
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795899155236
+      },
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795899789099
+      }
+    ],
+    "3.3 Fix Group 3: restore the Cognito authorizer in `sam/members/template.yaml`": [
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795898434095
+      },
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795899791863
+      },
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795899844560
+      }
+    ],
+    "3.4 Verify bug condition exploration test now passes": [
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795898434240
+      },
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795899847440
+      },
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795899890648
+      }
+    ],
+    "3.5 Verify preservation tests still pass": [
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795898434391
+      },
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795899893428
+      },
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795900165283
+      },
+      {
+        "executionId": "66ae2e61-52ce-4b17-80c1-4276895dadb1",
+        "chatSessionId": "sess_1a3db044-da50-4b76-a0dd-6aa7091e6099",
+        "timestamp": 1795900698664
+      },
+      {
+        "executionId": "66ae2e61-52ce-4b17-80c1-4276895dadb1",
+        "chatSessionId": "sess_1a3db044-da50-4b76-a0dd-6aa7091e6099",
+        "timestamp": 1795901320873
+      }
+    ],
+    "3.6 Release gating for the authorizer change (production auth change)": [
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795898434527
+      },
+      {
+        "executionId": "234110d0-2f03-410c-8d7f-5ff3348d67a3",
+        "chatSessionId": "sess_1a3db044-da50-4b76-a0dd-6aa7091e6099",
+        "timestamp": 1795901453657
+      }
+    ],
+    "4. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "60d70cb8-fcd5-4d55-ae8c-a9ea35da9a20",
+        "chatSessionId": "sess_c3f64de3-fe22-41bd-9722-936c7fa6287e",
+        "timestamp": 1795898434672
+      }
+    ]
+  }
+}

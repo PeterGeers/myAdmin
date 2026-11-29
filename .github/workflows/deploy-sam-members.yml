@@ -88,6 +88,15 @@ jobs:
           # AND test branch refs (repo:PeterGeers/myAdmin:ref:refs/heads/{main,test}).
           role-to-assume: arn:aws:iam::506221081911:role/NonprofitDeployRole
           aws-region: eu-west-1
+      # Read-only pre-check: fail early, with a runbook pointer, if the stack is in a state
+      # CloudFormation will not update (DELETE_FAILED, ROLLBACK_COMPLETE, ...). Needs only
+      # cloudformation:DescribeStacks. A stack that does not exist yet passes.
+      - name: Check stack is deployable
+        working-directory: sam/members
+        run: |
+          python3 -m pip install --quiet boto3
+          CONFIG_ENV="${{ steps.env.outputs.config_env }}"
+          python3 ../../scripts/check_stack_deployable.py --env "$CONFIG_ENV"
 
       # `sam build` builds the MembersLayer via its Makefile (vendors sam/shared +
       # sam/members, pip-installs the shared auth deps). rsync is preinstalled on
@@ -147,4 +156,3 @@ jobs:
           CONFIG_ENV="${{ steps.env.outputs.config_env }}"
           echo "Running post-deploy pre-check for config env: $CONFIG_ENV"
           python3 ../../scripts/post_deploy_pre_check.py --env "$CONFIG_ENV" --plane sam
-

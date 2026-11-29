@@ -37,7 +37,7 @@ env:
   # non-secret, stable stack URL (like the CloudFront URLs above). Without this
   # the build falls back to the committed dev default 127.0.0.1:3000, so the
   # deployed SPA silently hits localhost → "Geen leden gevonden".
-  VITE_MEMBERS_API_BASE_URL: https://22x6z55301.execute-api.eu-west-1.amazonaws.com/prod
+  VITE_MEMBERS_API_BASE_URL: https://26tpgyswgg.execute-api.eu-west-1.amazonaws.com/prod
 
 on:
   push:

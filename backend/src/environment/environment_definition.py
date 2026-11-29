@@ -225,7 +225,7 @@ ENVIRONMENT_DEFINITION = EnvironmentDefinition(
         # stacks are recorded in the current-mapping notes below.
         sam=SamDef(
             stack_name="sam-members",
-            api_base_url="https://22x6z55301.execute-api.eu-west-1.amazonaws.com/prod",
+            api_base_url="https://26tpgyswgg.execute-api.eu-west-1.amazonaws.com/prod",
             table_prefix="",
             exec_role_scope="arn:aws:dynamodb:*:*:table/*",  # unprefixed tables
             authorizer_pool_id=PROD_POOL_ID,
