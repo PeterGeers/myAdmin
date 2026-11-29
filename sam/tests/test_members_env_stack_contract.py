@@ -451,14 +451,15 @@ def _ses_send_statement(statements: list) -> dict:
 
 
 def _assert_ses_scoped_to_tenant_domain(stmt: dict) -> None:
-    """Assert an SES send statement is scoped to the verified tenant DOMAIN identity + noreply@.
+    """Assert an SES send statement is scoped to the verified tenant DOMAIN identity.
 
     The per-tenant sender model (mail-spec R4.1/R4.2, task 4.2 — NO `jabaki.nl` substitute):
-    the From is `noreply@<tenant-domain>`, so the grant must be scoped to the verified tenant
-    DOMAIN identity (`identity/<domain>`, which SES authorizes `*@<domain>` against) and the
-    `ses:FromAddress` Condition must pin exactly `noreply@<domain>`. It must NOT be scoped to a
-    single hardcoded address identity (the removed `support@jabaki.nl` assumption), and never a
-    wildcard identity.
+    the grant is scoped to the verified tenant DOMAIN identity (`identity/<domain>`, which SES
+    authorizes `*@<domain>` against). The `ses:FromAddress` Condition was removed in the
+    fix(ses) broadening (commit 9de0a785) so any local part under the verified domain is
+    allowed — for example `noreply@`, `info@`, `support@` — without re-deploying the SAM
+    stack. It must NOT be scoped to a single hardcoded address identity (the removed
+    `support@jabaki.nl` assumption), and never a wildcard identity.
     """
     assert set(_actions_list(stmt)) == {"ses:SendEmail", "ses:SendRawEmail"}
     assert "ses:SendBulkEmail" not in _actions_list(stmt)  # least privilege (no bulk)
@@ -484,10 +485,7 @@ def _assert_ses_scoped_to_tenant_domain(stmt: dict) -> None:
         # Regression guard (R4.2): the old single-address jabaki.nl assumption must be gone.
         assert "SesSenderEmail" not in v
         assert "jabaki" not in v
-    # Condition pins ses:FromAddress to EXACTLY noreply@<domain> (the fixed-generic R4.1 sender).
-    from_addr = stmt["Condition"]["StringEquals"]["ses:FromAddress"]
-    assert isinstance(from_addr, _CfnTag) and from_addr.tag == "Sub"
-    assert from_addr.value == "noreply@${MailSenderDomain}"
+
 
 
 def test_edge_ses_send_is_scoped_to_the_tenant_domain(template):
