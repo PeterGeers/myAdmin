@@ -88,6 +88,11 @@ jobs:
           # AND test branch refs (repo:PeterGeers/myAdmin:ref:refs/heads/{main,test}).
           role-to-assume: arn:aws:iam::506221081911:role/NonprofitDeployRole
           aws-region: eu-west-1
+      # Install the shared check dependencies (boto3 for check_stack_deployable, not yet
+      # vendored by SAM build — the check runs before `sam build` to fail early).
+      - name: Install check dependencies
+        run: pip install boto3
+
       # Read-only pre-check: fail early, with a runbook pointer, if the stack is in a state
       # CloudFormation will not update (DELETE_FAILED, ROLLBACK_COMPLETE, ...). Needs only
       # cloudformation:DescribeStacks. A stack that does not exist yet passes.
