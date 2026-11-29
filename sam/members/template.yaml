@@ -732,9 +732,6 @@ Resources:
                 # set this stack owns must be in the Resource list too, else SES returns
                 # AccessDenied on `configuration-set/<name>` (mail-spec Phase 7 fix).
                 - !Sub "arn:aws:ses:${Region}:${AWS::AccountId}:configuration-set/${SesConfigurationSet}"
-              Condition:
-                StringEquals:
-                  "ses:FromAddress": !Sub "noreply@${MailSenderDomain}"
             # --- SQS: send-only, scoped to the exact mail-send queue ARN (R4, task 4.2) ---
             # The queued send path (R4, design §4.2): the Members function ENQUEUES send jobs to
             # the `members-mail-send[-test]` queue — the `deliver` route and the R5 scheduler
@@ -1044,9 +1041,6 @@ Resources:
                 # set this stack owns must be in the Resource list too, else SES returns
                 # AccessDenied on `configuration-set/<name>` (mail-spec Phase 7 fix).
                 - !Sub "arn:aws:ses:${Region}:${AWS::AccountId}:configuration-set/${SesConfigurationSet}"
-              Condition:
-                StringEquals:
-                  "ses:FromAddress": !Sub "noreply@${MailSenderDomain}"
             # --- DynamoDB read: the projection + the members table, exact ARNs --------------
             # The worker re-reads to render + audit: the governance projection (config#mail gate,
             # sender resolution) and the members table (member rows for per-recipient merge, and
