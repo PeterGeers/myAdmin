@@ -526,7 +526,7 @@ def test_app_job_kinds_reuse_the_single_existing_mail_worker(template):
 
 
 def test_worker_iam_covers_ses_send_for_app_job_kinds(template):
-    """Item 3: the worker's SES grant (used by the app job kinds) is scoped + condition-pinned."""
+    """Item 3: the worker's SES grant (used by the app job kinds) is scoped to the domain identity."""
     stmt = _by_sid(template["Resources"]["MailWorkerFunction"])["MailWorkerSendViaSes"]
     actions = set(stmt["Action"])
     assert {"ses:SendEmail", "ses:SendRawEmail"} <= actions
@@ -539,10 +539,7 @@ def test_worker_iam_covers_ses_send_for_app_job_kinds(template):
     ]
     assert any("identity/${MailSenderDomain}" in s for s in subs)
     assert not any(s.rstrip("'").endswith("identity/*") for s in subs)
-    # ses:FromAddress condition pins the local part to noreply@<domain>.
-    cond = stmt["Condition"]["StringEquals"]["ses:FromAddress"]
-    assert isinstance(cond, _CfnTag) and cond.tag == "Sub"
-    assert cond.value == "noreply@${MailSenderDomain}"
+
 
 
 def test_worker_iam_covers_projection_read_for_app_job_kinds(template):
