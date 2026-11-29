@@ -73,7 +73,7 @@
     - **EXPECTED OUTCOME**: Tests PASS (confirms no regressions)
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6_
 
-  - [-] 3.6 Release gating for the authorizer change (production auth change)
+  - [x] 3.6 Release gating for the authorizer change (production auth change)
     - Confirm the `sam-members` stack is recovered from `DELETE_FAILED` first (per the `sam-members-stack-delete-failed` spec); the deploy pre-check blocks it otherwise
     - **Stack recovery (owner-run; follow `docs/runbooks/sam-members-stack-recovery.md`; agents never run Steps 1-4)**:
       - Step 0, read-only: verify identity prints `506221081911` (`env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_SESSION_TOKEN aws sts get-caller-identity --profile nonprofit-deploy --region eu-west-1`); `describe-stacks` for `sam-members` shows `DELETE_FAILED` with only `SharedBucket` remaining; check `myadmin-shared` objects and versioning; look up the CloudTrail `DeleteStack` event (eu-west-1, 2026-11-28 16:14 UTC) to identify the principal
