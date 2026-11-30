@@ -1350,6 +1350,7 @@
       "registration_fee": "Registration fee",
       "periods": "Periods",
       "add_period": "Add period",
+      "periods_hint": "Periods must be contiguous — a new period starts the day after the previous one ends. The period covering today is the one the member fee uses.",
       "remove_period": "Remove period",
       "period_label": "Period",
       "fee_per_period": "Fee per period",

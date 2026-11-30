@@ -14,6 +14,7 @@ import {
   FormControl,
   FormErrorMessage,
   FormLabel,
+  HStack,
   IconButton,
   Input,
   Modal,
@@ -60,15 +61,17 @@ export interface FeeFormValues {
 const MONEY = /^\d+(\.\d{1,2})?$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Seed the form from the row's configured entry, or a sensible default when absent. */
+/**
+ * Seed the form from the row's configured entry, or a sensible default when absent.
+ *
+ * An entry that EXISTS with `periods: []` keeps its empty list — "no periods" is a real state
+ * (the derived fee is then None, R12.5); only a not-yet-configured type is seeded one period.
+ */
 export function initialFeeValues(row: MembershipFeeRow | null): FeeFormValues {
   const entry = row?.entry ?? null;
   return {
     registration_fee: entry ? String(entry.registration_fee) : '0.00',
-    periods:
-      entry && entry.periods.length > 0
-        ? entry.periods.map((p) => ({ ...p }))
-        : [defaultPeriod()],
+    periods: entry ? entry.periods.map((p) => ({ ...p })) : [defaultPeriod()],
   };
 }
 
@@ -179,12 +182,27 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                     <FormErrorMessage>{String(errors.registration_fee ?? '')}</FormErrorMessage>
                   </FormControl>
 
-                  <Text fontSize="xs" color="gray.400">
-                    {t('membersConfig.fees.periods')}
-                  </Text>
                   <FieldArray name="periods">
                     {({ push, remove }) => (
                       <VStack align="stretch" spacing={2}>
+                        <HStack justify="space-between" align="center">
+                          <Text fontSize="xs" color="gray.400">
+                            {t('membersConfig.fees.periods')}
+                          </Text>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            colorScheme="orange"
+                            type="button"
+                            onClick={() => push(nextPeriodAfter(values.periods))}
+                            data-testid="membership-fees-add-period"
+                          >
+                            + {t('membersConfig.fees.add_period')}
+                          </Button>
+                        </HStack>
+                        <Text fontSize="xs" color="gray.500" data-testid="membership-fees-periods-hint">
+                          {t('membersConfig.fees.periods_hint')}
+                        </Text>
                         <TableContainer overflowX="auto">
                           <Table variant="simple" size="sm" bg="gray.800">
                             <Thead>
@@ -198,6 +216,19 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                               </Tr>
                             </Thead>
                             <Tbody>
+                              {values.periods.length === 0 && (
+                                <Tr>
+                                  <Td colSpan={6}>
+                                    <Text
+                                      fontSize="xs"
+                                      color="gray.500"
+                                      data-testid="membership-fees-periods-empty"
+                                    >
+                                      {t('membersConfig.fees.no_periods')}
+                                    </Text>
+                                  </Td>
+                                </Tr>
+                              )}
                               {values.periods.map((_p, index) => (
                                 <Tr key={`period-${index}`}>
                                   <Td>
@@ -270,16 +301,6 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                             {errors.periods}
                           </Text>
                         )}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          alignSelf="flex-start"
-                          type="button"
-                          onClick={() => push(nextPeriodAfter(values.periods))}
-                          data-testid="membership-fees-add-period"
-                        >
-                          {t('membersConfig.fees.add_period')}
-                        </Button>
                       </VStack>
                     )}
                   </FieldArray>
