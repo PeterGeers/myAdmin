@@ -144,6 +144,25 @@ describe('MembershipFeesEditor — one row per membership type', () => {
     expect(body.fees.erelid).toEqual({ registration_fee: '0.00', periods: [] });
   });
 
+  it('shows the Add period affordance + empty state for a type with no periods', async () => {
+    renderEditor();
+    fireEvent.click(await screen.findByTestId('membership-fees-row-erelid'));
+    fireEvent.click(await screen.findByTestId('membership-fees-view-edit-btn'));
+    await screen.findByTestId('membership-fees-edit-modal');
+
+    // The affordance sits next to the "Periods" heading (above the table) with a helper line —
+    // it must never be an easy-to-miss control below a scrolling table.
+    expect(screen.getByTestId('membership-fees-add-period')).toBeInTheDocument();
+    expect(screen.getByTestId('membership-fees-periods-hint')).toBeInTheDocument();
+    expect(screen.getByTestId('membership-fees-periods-empty')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('membership-fees-add-period'));
+    await waitFor(() =>
+      expect(screen.getByTestId('membership-fees-period-0')).toBeInTheDocument(),
+    );
+    expect(screen.queryByTestId('membership-fees-periods-empty')).not.toBeInTheDocument();
+  });
+
   it('every type is listed as not-configured when the catalog is empty', async () => {
     mockGetMembershipFees.mockResolvedValue({});
     renderEditor();

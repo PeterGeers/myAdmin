@@ -295,7 +295,11 @@ contiguous/gap-free rule (client **and** SAM) would reject the whole catalog —
 "only one period" symptom to avoid. So raising a rate is "Add period → change the amount", and a
 mid-season split is "Add period → shorten the previous `end_date`" (the new label reads `2026-07`).
 This is why the add button is `type="button"` inside the Formik `<Form>` and the pushed value comes
-from the live `values.periods`, not a constant.
+from the live `values.periods`, not a constant. The control sits **beside the "Periods" heading**
+(outline/orange `+ Add period`) with a one-line hint (contiguous rule + "the period covering today
+drives the member fee") and a "no periods yet" empty row — a below-the-fold ghost button reads as
+"there is no way to add a period". An entry that already exists with `periods: []` keeps that empty
+list (no auto-seeded period); only a not-yet-configured type is seeded one calendar-year period.
 
 **Write shape.** `withFeeEntry(catalog, typeCode, entry)` returns the **whole** catalog with one type
 replaced, money normalized to decimal strings and periods sorted by `start_date`. That merge is the
