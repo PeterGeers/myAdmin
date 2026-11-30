@@ -258,6 +258,39 @@ period (spec R4 — prorated `+ registration_fee` for a mid-period join). **All 
 **existing member** (joined before the current period) — use the **current period's** **`price_period`**
 (`fee_per_period`) with **no** proration and **no** registration fee.
 
+## Fee Catalog Authoring UI (TenantAdmin — spec R14)
+
+The fee catalog is authored on the **Members config** surface (the same place the vocabulary is
+managed), because R13.3 gives the Tenant Administrator sole authority over both.
+
+**Placement.** A "Membership fees" tab in `MembersAdminPanel` renders `MembershipFeesEditor`
+(`frontend/src/components/TenantAdmin/MembersConfig/`). It talks to the module API only —
+`getMembershipFees()` (GET `/members/config/membership_fees`, `members:admin`) and
+`writeMembershipFees()` (the existing PUT, R2.7) — never DynamoDB directly (steering 39).
+
+**Rows — vocabulary ⊕ catalog.** `buildFeeRows(fieldConfig, catalog, lang)` merges the
+`membership_type` inline options (R1) with the catalog keys, so (a) an unconfigured type still
+appears (badge "not configured") and (b) a catalog entry whose type left the vocabulary still appears,
+so an orphan can be repaired. Each row resolves the **current** period against today
+(`currentPeriodOf`) — the same `[start_date, end_date]` rule the derivation uses (R5.3) — so the table
+shows exactly what `membership_fee` computes for an existing member (R12.10).
+
+**Flow — mirror of the Members list (steering 32).** Row click → **read-only view modal**
+(`MembershipFeeViewModal`) → explicit **Edit** → **edit modal** (`MembershipFeeEditModal`). Read-only
+first keeps a permission-sensitive money record from being changed by a stray click; the edit modal is
+Formik + Yup with ghost Cancel / orange Save and `closeOnOverlayClick={false}`. Chakra inputs are
+bound with `Field as={Input|Select}` (the house pattern) — a raw `<Input name=…>` is NOT connected to
+Formik and silently renders empty.
+
+**Validation.** The client mirrors the SAM rules for UX only (`periodProblems` — inverted ranges,
+overlaps, gaps) plus the money/date regexes; the **SAM validator is the authority** (R2.7), so a
+client/server disagreement surfaces as the server's message, never a silent write.
+
+**Write shape.** `withFeeEntry(catalog, typeCode, entry)` returns the **whole** catalog with one type
+replaced, money normalized to decimal strings and periods sorted by `start_date`. That merge is the
+single place the UI builds a write body, because the whole-object PUT would erase every other type if
+only one entry were sent.
+
 ## Considerations / Watch Points
 
 - Keep `entity_type` on every item (`field_config`, `membership_fees`, `member`, `payment`) for stream filters and debugging.

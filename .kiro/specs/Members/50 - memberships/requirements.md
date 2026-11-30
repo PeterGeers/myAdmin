@@ -509,6 +509,42 @@ on agreed rules.
    Administrator (append periods with effective dates); there is **no** retroactive-application logic in
    code.
 
+### R14 — The fee catalog is authored by the TenantAdmin in a Members-style table + view/edit modals
+
+**User story:** As a tenant administrator, I want to edit each membership type's fee in the same
+table → view → edit flow as the Members list, so that authoring fees needs no new mental model and no
+raw config editing.
+
+#### Acceptance criteria
+
+1. The Members config surface SHALL expose a **"Membership fees"** tab whose table has **one row per
+   membership type** — the `membership_type` vocabulary options (R1) UNION the catalog keys, so a
+   not-yet-configured type still appears ("not configured") and a catalog-only type is surfaced too.
+2. A row SHALL show the type label, the **registration fee**, the **current period's** fee
+   (`fee_per_period`, resolved from `periods[]` against today — R5.3), the period range, and a
+   configured/missing state.
+3. A row click SHALL open a **read-only view modal** (no inputs); the modal's explicit **Edit** hands
+   off to the edit modal. Both follow the Members modal pattern (steering 32 §Modal Layout: ghost
+   Cancel, orange Save, `closeOnOverlayClick={false}`).
+4. The **edit modal** SHALL author one type's `registration_fee` plus its effective-dated `periods[]`
+   (period, `fee_per_period`, start/end date, split type) with Formik + Yup, mirroring the SAM rules
+   for UX (decimal money, `YYYY-MM-DD` dates, non-overlapping and gap-free periods). The **SAM
+   validator remains the authority** — the client SHALL NOT weaken or replace it (R2.7).
+5. Save SHALL write the **whole catalog** (`PUT /members/config/membership_fees`, R2.7) with only the
+   edited type replaced — every other type's entry MUST be preserved (a partial body would erase
+   them). Money SHALL be sent as decimal strings; currency/rounding default to `EUR` / `HALF_UP` when
+   the catalog is absent (R2.3).
+6. The catalog SHALL be loaded through the module read seam (GET
+   `/members/config/membership_fees`, `members:admin` — R10.6), re-loaded after a successful save; a
+   load failure SHALL render an inline error, never a blank table.
+7. The surface SHALL be **tenant-agnostic** (no tenant-specific branches) and SHALL NOT offer
+   billing/payment, VAT, `counts_as_member`, historical-period splitting, or retroactive rate
+   application (Out of Scope).
+8. The UI SHALL have **component tests** (steering 33) covering one row per type (configured +
+   missing), row → read-only view, Edit → seeded edit modal, and Save producing the whole-object body
+   with the sibling type preserved — plus **pure unit tests** for the model helpers (rows, current
+   period, period problems, merge, money formatting).
+
 ## Assumptions and Decisions (resolved)
 
 - **Money type at rest — a standard exists.** Yes: SAM-plane numbers are read/written through the

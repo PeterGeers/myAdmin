@@ -147,6 +147,21 @@ disabled; Python venv `backend/.venv`; scratch under repo-root `.agent-output/`;
     - _Steering: 43-cicd-deploys_
     - _Requirements: 11.5_
 
+- [x] 11. Fee-authoring UI — TenantAdmin table + view/edit modals (R14; steering 32/33) — **DONE**
+  - [x] 11.1 Backend read seam for the editor — **DONE**
+    - `MembershipService.get_membership_fees()` (delegates to the projection reader; `{}` when no provider) + route `get_membership_fees` (GET `/members/config/membership_fees`, `CAP_MEMBERS_ADMIN`) dispatched in `_dispatch_config` — the editor loads the SAME record the derived field consumes.
+    - `sam/tests/test_membership_fees_route.py` (5): route contract (GET / admin / literal path), dispatch returns the reader-shaped catalog tenant-scoped, service with/without a provider.
+    - _Requirements: 14.6_
+  - [x] 11.2 Frontend surface — **DONE**
+    - Types (`MembershipFeesCatalog` / `MembershipFeeEntry` / `MembershipFeePeriod`; `'membership_fees'` on `MembersWritableConfigId`), API (`getMembershipFees` / `writeMembershipFees`), pure model (`membershipFeesModel.ts`: `buildFeeRows`, `currentPeriodOf`, `periodProblems`, `withFeeEntry`, `formatMoney`), `MembershipFeesEditor` (one row per type, vocabulary ⊕ catalog), `MembershipFeeViewModal` (read-only → Edit), `MembershipFeeEditModal` (Formik + Yup, whole-object save), wired as a "Membership fees" tab in `MembersAdminPanel`; EN/NL `membersConfig.fees.*`.
+    - Fixed during verification: the edit modal bound raw `<Input name=…>` (never connected to Formik — fields rendered empty and edits were dropped); now `Field as={Input|Select}` per the house pattern. `Center` is not exported by this Chakra build → the loader uses `Box textAlign="center"`.
+    - _Requirements: 14.1–14.5, 14.7_
+  - [x] 11.3 UI tests — **DONE**
+    - `__tests__/membershipFeesModel.test.ts` (13): choices (incl. bare-string options), current period, rows (vocabulary + catalog-only), merge (sibling type preserved, EUR/HALF_UP seeding), period problems + `nextDay` rollover, money formatting.
+    - `__tests__/MembershipFeesEditor.test.tsx` (5): one row per type, row → read-only view, Edit → seeded edit modal, Save writes the WHOLE catalog preserving the sibling type, empty catalog still lists every type. Dashboard suite updated for the new tab.
+    - `npx vitest run …` → 18 passed; `pytest sam/tests -k membership_fee` → 60 passed.
+    - _Requirements: 14.8_
+
 ## Task Dependency Graph
 
 ```json
@@ -158,7 +173,8 @@ disabled; Python venv `backend/.venv`; scratch under repo-root `.agent-output/`;
     { "wave": 4, "tasks": ["5", "6"], "dependsOn": ["4"] },
     { "wave": 5, "tasks": ["7"], "dependsOn": [] },
     { "wave": 6, "tasks": ["9"], "dependsOn": ["6"] },
-    { "wave": 7, "tasks": ["10"], "dependsOn": ["9"] }
+    { "wave": 7, "tasks": ["10"], "dependsOn": ["9"] },
+    { "wave": 8, "tasks": ["11"], "dependsOn": ["2", "6"] }
   ]
 }
 ```
@@ -179,7 +195,12 @@ disabled; Python venv `backend/.venv`; scratch under repo-root `.agent-output/`;
 10 (CI/CD + promotion)  ── LAST (test → main gate)
 ```
 
+```
+2 (write path)  ──> 11 (fee-authoring UI: table + view/edit modals)  ── R14
+```
+
 Task 8 (naming alignment) is DONE (independent). Task 7 (verify existing R1/R3) is independent.
+Task 11 (fee-authoring UI) builds on the write path (2) and the surfaced field (6) — DONE this session.
 
 ## Notes
 
