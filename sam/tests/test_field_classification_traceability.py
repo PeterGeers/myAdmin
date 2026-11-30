@@ -124,6 +124,8 @@ CLASSIFICATION_TABLE: tuple[tuple[str | None, str, str], ...] = (
     # application/onboarding is part of the membership lifecycle; derives from joined_date
     # when created_at is absent).
     ("application_year", "membership", "calculated"),
+    # membership_fee (Calculated) — spec 50; derived from the type's fee catalog (R12).
+    ("membership_fee", "membership", "calculated"),
     # welcome_pack_* — OUT (R11.2)
     (None, "administrative", "out"),
 )

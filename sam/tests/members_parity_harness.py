@@ -1254,6 +1254,22 @@ class MembersParityHarness:
                 {},
                 "delete a member",
             ),
+            # ── Fee-catalog READ for the TenantAdmin fee editor (spec 50 Task 11.1 / R14.6) ──
+            # The authoring read for config#membership_fees — the SAME record the derived
+            # `membership_fee` field consumes. Gate: members:admin (the default admin caller
+            # satisfies it); tenant comes from the verified token. The harness wires no fee
+            # provider, so the seam answers 200 with the empty catalog ({} is valid — the
+            # editor then lists every vocabulary type as "not configured", never a raise).
+            (
+                "get_membership_fees",
+                "GET",
+                "/members/config/membership_fees",
+                None,
+                None,
+                {200},
+                {},
+                "read the tenant's fee catalog for the TenantAdmin fee editor",
+            ),
             # ── SAM-owned config WRITE (members-config-sam-owned-write-path Task 1.6) ──
             # The generic write door for the SAM-owned config#* rows. Gate: members:admin
             # (Tenant_Admin) — the walkthrough's default admin caller (_ADMIN_CAPS) satisfies

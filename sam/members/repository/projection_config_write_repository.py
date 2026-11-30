@@ -153,7 +153,12 @@ class TruncationTripwireError(RuntimeError):
 #: outside this set is rejected before a ``put_item`` (R2.3) — so ``tenant`` / ``module#`` /
 #: ``role#`` / ``scopegrant#`` / ``config#views`` are structurally unwritable by SAM (R2.4/R2.5).
 _WRITABLE_CONFIG_IDS = frozenset(
-    {schema.CONFIG_ID_SCOPE, schema.CONFIG_ID_FIELDS, schema.CONFIG_ID_MAIL}
+    {
+        schema.CONFIG_ID_SCOPE,
+        schema.CONFIG_ID_FIELDS,
+        schema.CONFIG_ID_MAIL,
+        schema.CONFIG_ID_MEMBERSHIP_FEES,
+    }
 )
 
 

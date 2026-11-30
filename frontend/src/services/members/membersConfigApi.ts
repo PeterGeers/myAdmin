@@ -8,6 +8,7 @@
  */
 
 import { getJson, postJson, putJson, unwrapData } from './membersApiClient';
+import type { MembershipFeesCatalog } from '../../../types/members';
 
 /** GET /members/field-config — the resolved field configuration/overlay. */
 export async function getFieldConfig<T = unknown>(): Promise<T> {
@@ -18,7 +19,7 @@ export async function getFieldConfig<T = unknown>(): Promise<T> {
  * The SAM-owned config ids writable through `PUT /members/config/{configId}` (Requirement 2.1).
  * The route rejects any id outside this closed set with a 400/404, so the client surface mirrors it.
  */
-export type MembersWritableConfigId = 'fields' | 'scope' | 'mail';
+export type MembersWritableConfigId = 'fields' | 'scope' | 'mail' | 'membership_fees';
 
 /**
  * The authoritative result the SAM config-write path returns on a 200 (Requirement 1.3). The write
@@ -50,6 +51,29 @@ export async function writeConfig(
   return unwrapData<MembersConfigWriteResult>(
     await putJson<unknown>(`/members/config/${encodeURIComponent(configId)}`, body)
   );
+}
+
+/**
+ * GET /members/config/membership_fees — the tenant's fee catalog for the TenantAdmin fee editor
+ * (spec 50, R14). Reader-shaped `{ currency, rounding, fees }`, money as decimal STRINGS (the
+ * module serializes `Decimal` to a string via `_http._json_default`). A tenant with no catalog
+ * returns `{}` — the editor then lists every membership type as "not configured".
+ */
+export async function getMembershipFees(): Promise<MembershipFeesCatalog> {
+  return unwrapData<MembershipFeesCatalog>(
+    await getJson<unknown>('/members/config/membership_fees')
+  );
+}
+
+/**
+ * PUT /members/config/membership_fees — author the WHOLE fee catalog (spec 50, R2). The SAM
+ * validator owns the money/period rules (Decimal money; non-overlapping, gap-free periods) and
+ * rejects a malformed body with a structured 400. Returns the row's write stamp.
+ */
+export async function writeMembershipFees(
+  catalog: MembershipFeesCatalog
+): Promise<MembersConfigWriteResult> {
+  return writeConfig('membership_fees', catalog);
 }
 
 /**

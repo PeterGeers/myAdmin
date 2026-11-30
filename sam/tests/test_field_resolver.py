@@ -1018,6 +1018,16 @@ _EMPTY_OVERLAY_PROJECTION = [
         (("en", "Years member"), ("nl", "Jaren lid")),
     ),
     (
+        "membership.membership_fee",
+        "calculated",
+        "string",
+        False,
+        True,
+        "membership",
+        50,
+        (("en", "Membership fee"), ("nl", "Lidmaatschapsbijdrage")),
+    ),
+    (
         "membership.created_at",
         "fixed",
         "string",
@@ -1293,6 +1303,16 @@ _SEED_OVERLAY_PROJECTION = [
         "membership",
         45,
         (("en", "Years member"), ("nl", "Jaren lid")),
+    ),
+    (
+        "membership.membership_fee",
+        "calculated",
+        "string",
+        False,
+        True,
+        "membership",
+        50,
+        (("en", "Membership fee"), ("nl", "Lidmaatschapsbijdrage")),
     ),
     (
         "membership.created_at",

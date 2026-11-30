@@ -31,6 +31,7 @@ from services import projection_schema as schema
 _CONFIG_ID_SCOPE = schema.CONFIG_ID_SCOPE
 _CONFIG_ID_FIELDS = schema.CONFIG_ID_FIELDS
 _CONFIG_ID_MAIL = schema.CONFIG_ID_MAIL
+_CONFIG_ID_MEMBERSHIP_FEES = schema.CONFIG_ID_MEMBERSHIP_FEES
 
 
 def _normalize_functional_groups(raw) -> dict:

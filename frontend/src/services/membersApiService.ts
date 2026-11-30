@@ -107,6 +107,8 @@ export {
   applyFieldConfigChangeOps,
   writeScopeConfig,
   writeMailConfig,
+  getMembershipFees,
+  writeMembershipFees,
 } from './members/membersConfigApi';
 export type {
   MembersWritableConfigId,

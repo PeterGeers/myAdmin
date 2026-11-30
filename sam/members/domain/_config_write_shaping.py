@@ -4,7 +4,9 @@ Part of ConfigWriteService (task 9).
 
 from __future__ import annotations
 
+import datetime as _dt
 from collections.abc import Mapping
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from ._config_write_shared import (
     _EMBED_ORIGIN_MAX_LEN,
@@ -12,6 +14,11 @@ from ._config_write_shared import (
     _EMBED_ORIGINS_MAX_COUNT,
     ConfigWriteValidationError,
 )
+
+#: Accepted ``rounding`` tokens for the fee catalog (design §2 — ``HALF_UP`` default).
+_FEE_ROUNDING_TOKENS = frozenset({"HALF_UP", "HALF_DOWN", "HALF_EVEN"})
+#: Money precision for the fee catalog (2 decimal places, HALF_UP quantize).
+_FEE_MONEY_QUANTUM = Decimal("0.01")
 
 
 class ConfigWriteShapingMixin:
@@ -62,6 +69,182 @@ class ConfigWriteShapingMixin:
                     "config#scope 'dimensions' entries must be objects"
                 )
         return [dict(entry) for entry in raw]
+
+    # ── config#membership_fees (spec 50 - memberships, R2/R4) ──────────────────────────
+
+    def _validate_membership_fees_body(self, body: Mapping) -> dict:
+        """Validate + shape a ``config#membership_fees`` body into the reader's shape (R2).
+
+        Authors the reader-equivalent ``{"currency", "rounding", "fees"}`` attributes ONLY — the
+        exact shape ``MembersProjectionReader.get_membership_fees`` reads back. ONE record keyed by
+        type code (design §2): ``currency`` (default ``"EUR"``), ``rounding`` (default
+        ``"HALF_UP"``), and ``fees{type_code: {registration_fee, periods[]}}`` with money parsed to
+        ``Decimal`` and periods validated non-overlapping + gap-free (R2.7). A per-type
+        ``counts_as_member`` flag is DROPPED — deferred / Out of Scope (R2.6). Fails loud
+        (:class:`ConfigWriteValidationError` → 4xx at the edge) on a malformed body, BEFORE the row
+        is written.
+        """
+        if not isinstance(body, Mapping):
+            raise ConfigWriteValidationError(
+                "config#membership_fees body must be an object with a 'fees' map"
+            )
+        return {
+            "currency": self._shape_fee_currency(body.get("currency")),
+            "rounding": self._shape_fee_rounding(body.get("rounding")),
+            "fees": self._validate_fee_catalog(body.get("fees")),
+        }
+
+    @staticmethod
+    def _shape_fee_currency(raw) -> str:
+        if raw is None:
+            return "EUR"
+        if not isinstance(raw, str) or not raw.strip():
+            raise ConfigWriteValidationError(
+                "config#membership_fees 'currency' must be a non-blank string (e.g. 'EUR')"
+            )
+        return raw.strip().upper()
+
+    @staticmethod
+    def _shape_fee_rounding(raw) -> str:
+        if raw is None:
+            return "HALF_UP"
+        token = raw.strip() if isinstance(raw, str) else raw
+        if token not in _FEE_ROUNDING_TOKENS:
+            raise ConfigWriteValidationError(
+                "config#membership_fees 'rounding' must be one of "
+                f"{sorted(_FEE_ROUNDING_TOKENS)}"
+            )
+        return token
+
+    def _validate_fee_catalog(self, raw) -> dict:
+        if raw is None:
+            return {}
+        if not isinstance(raw, Mapping):
+            raise ConfigWriteValidationError(
+                "config#membership_fees 'fees' must be an object keyed by type code"
+            )
+        fees: dict = {}
+        for type_code, entry in raw.items():
+            if not isinstance(type_code, str) or not type_code.strip():
+                raise ConfigWriteValidationError(
+                    "config#membership_fees 'fees' keys must be non-blank type codes"
+                )
+            if not isinstance(entry, Mapping):
+                raise ConfigWriteValidationError(
+                    f"config#membership_fees fees[{type_code!r}] must be an object"
+                )
+            fees[type_code] = {
+                "registration_fee": self._shape_fee_money(
+                    entry.get("registration_fee"),
+                    f"fees[{type_code!r}].registration_fee",
+                    default=Decimal("0.00"),
+                ),
+                "periods": self._validate_fee_periods(entry.get("periods"), type_code),
+            }
+            # `counts_as_member` (and any other per-type flag) is NOT copied — deferred / Out of
+            # Scope (R2.6); the catalog must not carry it.
+        return fees
+
+    @staticmethod
+    def _shape_fee_money(raw, where: str, default=None) -> Decimal:
+        if raw is None:
+            if default is not None:
+                return default
+            raise ConfigWriteValidationError(
+                f"config#membership_fees {where} is required"
+            )
+        if isinstance(raw, bool) or not isinstance(raw, (int, float, str, Decimal)):
+            raise ConfigWriteValidationError(
+                f"config#membership_fees {where} must be a number"
+            )
+        try:
+            value = Decimal(str(raw))
+        except (InvalidOperation, ValueError):
+            raise ConfigWriteValidationError(
+                f"config#membership_fees {where} is not a valid number"
+            )
+        if value < 0:
+            raise ConfigWriteValidationError(
+                f"config#membership_fees {where} must be >= 0"
+            )
+        return value.quantize(_FEE_MONEY_QUANTUM, rounding=ROUND_HALF_UP)
+
+    @staticmethod
+    def _parse_fee_date(raw, where: str) -> _dt.date:
+        if not isinstance(raw, str) or not raw.strip():
+            raise ConfigWriteValidationError(
+                f"config#membership_fees {where} must be an ISO-8601 date (YYYY-MM-DD)"
+            )
+        try:
+            return _dt.date.fromisoformat(raw.strip())
+        except ValueError:
+            raise ConfigWriteValidationError(
+                f"config#membership_fees {where} is not a valid calendar date"
+            )
+
+    def _validate_fee_periods(self, raw, type_code: str) -> list:
+        if raw is None:
+            return []
+        if not isinstance(raw, (list, tuple)):
+            raise ConfigWriteValidationError(
+                f"config#membership_fees fees[{type_code!r}].periods must be a list"
+            )
+        periods: list = []
+        spans: list[tuple[_dt.date, _dt.date]] = []
+        for entry in raw:
+            if not isinstance(entry, Mapping):
+                raise ConfigWriteValidationError(
+                    f"config#membership_fees fees[{type_code!r}].periods entries must be objects"
+                )
+            label = entry.get("period")
+            if not isinstance(label, str) or not label.strip():
+                raise ConfigWriteValidationError(
+                    f"config#membership_fees fees[{type_code!r}].periods[].period must be a non-blank string"
+                )
+            where = f"fees[{type_code!r}].periods[period={label!r}]"
+            fee = self._shape_fee_money(
+                entry.get("fee_per_period"), f"{where}.fee_per_period"
+            )
+            start = self._parse_fee_date(entry.get("start_date"), f"{where}.start_date")
+            end = self._parse_fee_date(entry.get("end_date"), f"{where}.end_date")
+            if start > end:
+                raise ConfigWriteValidationError(
+                    f"config#membership_fees {where} start_date must be <= end_date"
+                )
+            split_type = entry.get("split_type")
+            if split_type not in ("monthly", "none"):
+                raise ConfigWriteValidationError(
+                    f"config#membership_fees {where}.split_type must be 'monthly' or 'none'"
+                )
+            periods.append(
+                {
+                    "period": label.strip(),
+                    "fee_per_period": fee,
+                    "start_date": start.isoformat(),
+                    "end_date": end.isoformat(),
+                    "split_type": split_type,
+                }
+            )
+            spans.append((start, end))
+
+        # Non-overlapping + gap-free (R2.7): sorted by start, each start MUST be the day AFTER the
+        # previous end (contiguous). Overlap or a gap is a caller-safe validation error.
+        spans_sorted = sorted(spans, key=lambda s: s[0])
+        for (_prev_start, prev_end), (cur_start, _cur_end) in zip(
+            spans_sorted, spans_sorted[1:]
+        ):
+            if cur_start <= prev_end:
+                raise ConfigWriteValidationError(
+                    f"config#membership_fees fees[{type_code!r}] periods overlap "
+                    f"({prev_end.isoformat()} vs {cur_start.isoformat()})"
+                )
+            expected = prev_end + _dt.timedelta(days=1)
+            if cur_start != expected:
+                raise ConfigWriteValidationError(
+                    f"config#membership_fees fees[{type_code!r}] periods must be gap-free "
+                    f"(expected next start {expected.isoformat()}, got {cur_start.isoformat()})"
+                )
+        return periods
 
     def _validate_mail_body(self, body: Mapping) -> dict:
         """Validate + shape a ``config#mail`` body into the reader's accessor shape (R9/R15).

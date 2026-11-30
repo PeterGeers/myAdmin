@@ -13,4 +13,5 @@ export { ApplicationFormPreview } from './ApplicationFormPreview';
 export { MembersParamSubEditor } from './MembersParamSubEditor';
 export { MembersTypedField } from './MembersTypedField';
 export { EnumOptionsEditor, looksLikeEnumOptions } from './EnumOptionsEditor';
+export { MembershipFeesEditor } from './MembershipFeesEditor';
 export type { MembersEditorContext } from './MembersTypedField';

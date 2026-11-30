@@ -17,7 +17,7 @@ unaddressable (Property 1). The sort key is a ``record_type#id`` composite that 
 member and everything hanging off it (memberships, delegates, payments) under access
 patterns that never leave the tenant partition::
 
-    Table: sam-members                    (sam-members-test in test/dev; PAY_PER_REQUEST)
+    Table: sam-members                    (test_sam-members in test/dev; PAY_PER_REQUEST)
       PK  tenant_id                        -- partition key = tenancy boundary (structural)
       SK  record_type#id                   -- see the record-type tokens below
       attrs: personal{}, membership{}, scope_values{}, overlay{}, ...
@@ -39,9 +39,9 @@ duplicate member number is a data-quality concern, not a write-time conflict (se
 
 Config + fail-fast (mirrors ``services.dynamodb_client`` / ``projection_schema``)
 ---------------------------------------------------------------------------------
-The table name is resolved from ``MEMBERS_TABLE`` (``sam-members`` in prod, ``sam-members-test``
-in test/dev — the SAM-plane ``sam-`` prefix convention, env as a *suffix*, see
-``23-aws-accounts.md`` / ``35-sam-module-architecture-sam.md``) — a missing/blank var raises
+The table name is resolved from ``MEMBERS_TABLE`` (``sam-members`` in prod, ``test_sam-members``
+in test/dev — the environment as a ``test_`` *PREFIX*, see ``23-aws-accounts.md`` /
+``35-sam-module-architecture-sam.md``; pinned in ``sam/members/samconfig.toml``) — a missing/blank var raises
 rather than defaulting, so nothing can silently point at the wrong table or at production.
 This module never synthesizes the name; it takes it verbatim from the env var. The client
 points at the local
@@ -195,8 +195,8 @@ def resolve_members_table_name() -> str:
 
     Reuses the T0 fail-fast client (:func:`services.dynamodb_client.require_env`) so the
     no-dangerous-fallback discipline lives in one place. The env value is the full table
-    name (``sam-members`` prod / ``sam-members-test`` test/dev — ``sam-`` prefix, env as a
-    suffix), so this does not synthesize any prefix.
+    name (``sam-members`` prod / ``test_sam-members`` test/dev — environment as a ``test_`` prefix),
+    so this does not synthesize any prefix.
 
     Raises:
         services.dynamodb_client.DynamoDBConfigError: ``MEMBERS_TABLE`` is missing/blank.

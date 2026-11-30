@@ -122,6 +122,18 @@ def dispatch_config(
     # from a client; `views` stays rejected so Config_Views_Residue is never authored (R2.2/R2.5).
     # On success the service returns `{success, configId, version}` which the edge shapes into a
     # 200 (R1.3).
+    # ── Fee catalog READ — GET /members/config/membership_fees (spec 50, R14) ─────────
+    #
+    # The TenantAdmin fee editor's load of the SAME record the derived `membership_fee` field
+    # consumes. The edge already verified the JWT, resolved `tenant_id` from the verified token
+    # (never the query/body — steering 39), and enforced members:admin (the route's gate) BEFORE
+    # reaching here. The catalog is read ONCE through the injected fees provider (a fresh
+    # projection per call, cached inside its reader), returned in the reader's shape; `Decimal`
+    # money is serialized to a string by `_http._json_default`. Empty-is-valid — a tenant with no
+    # catalog returns `{}` and the editor offers every membership type as "not configured".
+    if name == "get_membership_fees":
+        return dict(service.get_membership_fees(tenant_id))
+
     if name == "write_config":
         config_id = _require_path_param(ctx, "configId")
         if config_id not in _WRITABLE_CONFIG_IDS:

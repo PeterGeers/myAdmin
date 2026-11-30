@@ -13,6 +13,7 @@ import {
   MembersConfigEditor,
   MembersMailConfigEditor,
   ApplicationFormBuilder,
+  MembershipFeesEditor,
 } from './MembersConfig';
 
 interface MembersAdminPanelProps {
@@ -46,6 +47,13 @@ export default function MembersAdminPanel({ tenant }: MembersAdminPanelProps) {
           >
             {membersLang === 'nl' ? 'Aanmeldformulier' : 'Application form'}
           </Tab>
+          <Tab
+            color="gray.300"
+            _selected={{ color: 'orange.400', bg: 'gray.800' }}
+            data-testid="members-admin-fees-tab"
+          >
+            {membersLang === 'nl' ? 'Lidmaatschapsbijdragen' : 'Membership fees'}
+          </Tab>
         </TabList>
         <TabPanels>
           <TabPanel px={0}>
@@ -61,6 +69,11 @@ export default function MembersAdminPanel({ tenant }: MembersAdminPanelProps) {
           </TabPanel>
           <TabPanel px={0}>
             <ApplicationFormBuilder tenant={tenant} />
+          </TabPanel>
+          <TabPanel px={0}>
+            {/* One row per membership type; authoring writes config#membership_fees
+                (TenantAdmin only, spec 50 R14). */}
+            <MembershipFeesEditor />
           </TabPanel>
         </TabPanels>
       </Tabs>

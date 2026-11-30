@@ -135,7 +135,7 @@ class FakeDynamoResource:
 @pytest.fixture()
 def env(monkeypatch):
     """Baseline env: table name set, region set, NO endpoint (→ real-AWS mode by default)."""
-    monkeypatch.setenv(td.MEMBERS_TABLE_ENV_VAR, "sam-members-test")
+    monkeypatch.setenv(td.MEMBERS_TABLE_ENV_VAR, "test_sam-members")
     monkeypatch.setenv("AWS_REGION", "eu-west-1")
     monkeypatch.delenv("AWS_ENDPOINT_URL_DYNAMODB", raising=False)
     return monkeypatch
@@ -168,7 +168,7 @@ class TestKeySchema:
         assert rc == 0
         assert len(fake_resource.created) == 1  # ONE table, single-table design
         spec = fake_resource.created[0]
-        assert spec["TableName"] == "sam-members-test"
+        assert spec["TableName"] == "test_sam-members"
         assert spec["BillingMode"] == "PAY_PER_REQUEST"
         assert spec["KeySchema"] == [
             {"AttributeName": td.PARTITION_KEY_ATTR, "KeyType": "HASH"},
@@ -237,7 +237,7 @@ class TestDryRun:
     def test_dry_run_prints_the_plan(self, fake_resource, capsys):
         provision_mod.provision("eu-west-1", apply=False, reset=False)
         out = capsys.readouterr().out
-        assert "sam-members-test" in out
+        assert "test_sam-members" in out
         assert "DRY-RUN" in out
 
     def test_dry_run_is_the_cli_default(self, fake_resource):
@@ -269,15 +269,15 @@ class TestResetGuard:
         # Endpoint set → local emulator → reset permitted: delete existing then recreate.
         monkeypatch.setenv("AWS_ENDPOINT_URL_DYNAMODB", "http://localhost:8000")
         resource = FakeDynamoResource(
-            existing={"sam-members-test": {"TableName": "sam-members-test"}}
+            existing={"test_sam-members": {"TableName": "test_sam-members"}}
         )
         monkeypatch.setattr(
             provision_mod, "get_dynamodb_resource", lambda *, region=None: resource
         )
         rc = provision_mod.provision("eu-west-1", apply=True, reset=True)
         assert rc == 0
-        assert "sam-members-test" in resource.deleted  # old one deleted
-        assert resource.created[0]["TableName"] == "sam-members-test"  # recreated
+        assert "test_sam-members" in resource.deleted  # old one deleted
+        assert resource.created[0]["TableName"] == "test_sam-members"  # recreated
 
 
 # ---------------------------------------------------------------------------
