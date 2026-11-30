@@ -301,6 +301,14 @@ drives the member fee") and a "no periods yet" empty row — a below-the-fold gh
 "there is no way to add a period". An entry that already exists with `periods: []` keeps that empty
 list (no auto-seeded period); only a not-yet-configured type is seeded one calendar-year period.
 
+**Dark surface + light-mode Chakra.** The modal hardcodes a dark surface (`bg="gray.800"`) while the app
+runs in **light** color mode, and Chakra's `ghost` button variant resolves to `gray.800` in light mode —
+so a ghost Cancel/Close renders black-on-black. The footers therefore carry only the primary action
+(Save in the edit modal, Edit in the view modal); closing uses the standard modal ✕ / ESC / backdrop
+policy. The remove-period control is a ghost `IconButton` with an explicit `color="whiteAlpha.800"`,
+and the period inputs have explicit widths (`7rem` / `9.5rem`, `size="4xl"` modal) so an ISO date is
+never truncated to its year.
+
 **Write shape.** `withFeeEntry(catalog, typeCode, entry)` returns the **whole** catalog with one type
 replaced, money normalized to decimal strings and periods sorted by `start_date`. That merge is the
 single place the UI builds a write body, because the whole-object PUT would erase every other type if

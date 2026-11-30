@@ -68,7 +68,7 @@ export const MembershipFeeViewModal: React.FC<MembershipFeeViewModalProps> = ({
   const entry = row?.entry ?? null;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="lg" scrollBehavior="inside" isCentered>
+    <Modal isOpen={isOpen} onClose={onClose} size="2xl" scrollBehavior="inside" isCentered>
       <ModalOverlay />
       <ModalContent bg="gray.800" color="white" data-testid="membership-fees-view-modal">
         <ModalHeader>
@@ -129,9 +129,6 @@ export const MembershipFeeViewModal: React.FC<MembershipFeeViewModalProps> = ({
           )}
         </ModalBody>
         <ModalFooter>
-          <Button variant="ghost" mr={3} onClick={onClose}>
-            {t('membersConfig.fees.close')}
-          </Button>
           <Button colorScheme="orange" onClick={onEdit} data-testid="membership-fees-view-edit-btn">
             {t('membersConfig.fees.edit')}
           </Button>
