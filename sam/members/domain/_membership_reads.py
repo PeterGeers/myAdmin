@@ -244,6 +244,25 @@ class ReadsMixin:
         catalog = provider.get_membership_fees(tenant_id)
         return {"fee_catalog": catalog} if isinstance(catalog, Mapping) else None
 
+    def get_membership_fees(self, tenant_id: str) -> Mapping[str, Any]:
+        """The tenant's fee catalog for the TenantAdmin fee editor (spec 50, R14).
+
+        Returns the SAME reader shape the derived ``membership_fee`` field consumes —
+        ``{"currency", "rounding", "fees": {type_code: {registration_fee, periods[]}}}`` —
+        loaded through the injected provider (ONE projection read; ``Decimal`` money is
+        serialized to a string by ``handler/_http._json_default``). A service built without a
+        provider (unit tests) or a tenant with no catalog returns ``{}`` (empty-is-valid),
+        never a raise — the editor then lists every membership type as "not configured".
+
+        Args:
+            tenant_id: The tenant (partition key) whose fee catalog to load.
+        """
+        provider = getattr(self, "_membership_fees_provider", None)
+        if provider is None:
+            return {}
+        catalog = provider.get_membership_fees(tenant_id)
+        return dict(catalog) if isinstance(catalog, Mapping) else {}
+
     # ── Member reads ──────────────────────────────────────────────────────────────────
 
     def list_members(

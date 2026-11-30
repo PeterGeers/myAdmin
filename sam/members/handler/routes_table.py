@@ -148,6 +148,26 @@ ROUTES: tuple[RouteSpec, ...] = (
             "version-conditional. Gate: members:admin (Tenant_Admin)."
         ),
     ),
+    # ── Fee catalog READ — the TenantAdmin fee editor's load (spec 50, R14) ────────────
+    #
+    # GET /members/config/membership_fees — the SAME `config#membership_fees` record the derived
+    # `membership_fee` calculated field consumes, returned in the reader's shape so the editor can
+    # seed its per-type rows. Gate: members:admin (Tenant_Admin) — fee authoring is an
+    # administrative concern (like `write_config`), so its READ is admin-gated too; `tenant_id`
+    # comes from the verified token, never the query/body (steering 39). The literal path is
+    # distinct from the PUT-only `/members/config/{configId}` generic door (no method collision).
+    RouteSpec(
+        name="get_membership_fees",
+        method=HttpMethod.GET,
+        path="/members/config/membership_fees",
+        group=RouteGroup.MEMBER,
+        capability=CAP_MEMBERS_ADMIN,
+        self_service=False,
+        summary=(
+            "Read the tenant's fee catalog (config#membership_fees) for the TenantAdmin fee "
+            "editor; one row per membership type. Gate: members:admin (Tenant_Admin)."
+        ),
+    ),
     RouteSpec(
         name="write_config",
         method=HttpMethod.PUT,
