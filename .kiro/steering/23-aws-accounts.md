@@ -5,7 +5,7 @@ inclusion: auto
 # AWS Accounts & Infrastructure — Platform Model
 
 > Active-rules summary. Full reasoning:
-> `.kiro/specs/multi-tenant/Analysis/second_thoughts.md`, `migration_plan.md`,
+> `.kiro/specs/Common/Serverless-applications/multi-tenant/Analysis/second_thoughts.md`, `migration_plan.md`,
 > `environments_and_testing.md`. Decision of record: ADR 0003. Current phase/status:
 > `00-index.md`.
 
@@ -146,7 +146,7 @@ env -u AWS_ACCESS_KEY_ID -u AWS_SECRET_ACCESS_KEY -u AWS_SESSION_TOKEN \
   every block you are not intentionally editing (`LambdaConfig` especially), then verify the
   trigger survived. Prefer the NARROW APIs when they exist (`set-user-pool-mfa-config` touches
   only MFA/WebAuthn and is safe). This bit once (2026-10-07) — see
-  `.kiro/specs/Common/Cognito/PassKey/findings.md` F-003; the fix is codified in
+  `.kiro/specs/Common/Cognito/PassKey/passkey-implementation.md` F-003; the fix is codified in
   `null_resource.cognito_passkey_post_apply` + the pool `lifecycle.ignore_changes`
   in `infrastructure/cognito.tf`.
 

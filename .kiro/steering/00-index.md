@@ -78,7 +78,7 @@ identity **only** from a verified JWT (ADR 0004).
 
 Point-in-time status lives **only here** and in the roadmap — not scattered through the
 platform files. Authoritative source of truth:
-`.kiro/specs/multi-tenant/Analysis/overall_roadmap.md`.
+`.kiro/specs/Common/Serverless-applications/multi-tenant/Analysis/overall_roadmap.md`.
 
 | Step | State |
 | --- | --- |
@@ -101,6 +101,10 @@ Cognito pools (detail in `23-aws-accounts.md`):
 
 - **Fold platform rules into these files; never fork the set.** New rules extend an
   existing file or add a narrowly-scoped `fileMatch` file.
+- **Spec tree**: the rules (areas, lifecycle, archiving) live in
+  `40-spec-workflow.md` §"Spec tree, areas and status"; the map — areas → their README
+  indexes — is `.kiro/specs/README.md`. Area READMEs and the tree index point here; they
+  do not restate rules.
 - **A step isn't done until the steering it changes is updated** (roadmap's
   definition-of-done clause).
 - **ADRs are append-only** — one per material decision; supersede, never rewrite.

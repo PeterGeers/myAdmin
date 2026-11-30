@@ -73,7 +73,7 @@ Reference: `backend/docs/guides/TEMPLATE_GUIDE.md`
 
 ### Template Preview Validation
 
-**Location**: `.kiro/specs/Common/template-preview-validation/`
+**Location**: `.kiro/specs/Common/templates/template-preview-validation/`
 
 - README.md, requirements.md, design.md, AI_ASSISTANCE_APPROACH.md
 - Pattern: Requirements-first → design → implementation guidance
@@ -118,7 +118,7 @@ Reference: `backend/docs/guides/TEMPLATE_GUIDE.md`
 Draft → In Progress → Ready for Implementation → Complete
   ↓         ↓              ↓                        ↓
 Create   Design      Implement                  Archive
-Analyze  Review      Test                       (if needed)
+Analyze  Review      Test                       (steering 40)
 Decide   Approve     Deploy
 ```
 
@@ -131,10 +131,10 @@ Decide   Approve     Deploy
 
 ## Multi-tenant platform specs (reasoning vs rules vs decisions)
 
-The `.kiro/specs/multi-tenant/` tree follows a three-layer convention — keep them
+The `.kiro/specs/Common/Serverless-applications/multi-tenant/` tree follows a three-layer convention — keep them
 distinct:
 
-- **Analysis (`.kiro/specs/multi-tenant/Analysis/`)** — the reasoning and open
+- **Analysis (`.kiro/specs/Common/Serverless-applications/multi-tenant/Analysis/`)** — the reasoning and open
   decisions (the *why*). Start at `overall_roadmap.md`, the leading index of steps.
 - **ADRs (`docs/decisions/`)** — the durable decision log (append-only; supersede,
   never rewrite). The settled model is **ADR 0003** (myAdmin is the platform base;
@@ -148,9 +148,9 @@ keep the Analysis doc as the reasoning trail, marking superseded framing visibly
 ### Roadmap linkage
 
 Each roadmap step (S1, S2, …) gets its own step folder under
-`.kiro/specs/multi-tenant/` (e.g. `s1-prepare-platform/`,
-`s2-jwt-verification/`) with `requirements.md` / `design.md` / `tasks.md` and a
-`README.md`. Migration/execution docs tag each gate/phase back to the roadmap step it
+`.kiro/specs/Common/Serverless-applications/multi-tenant/` (e.g. `s1-prepare-platform/`,
+`s2-jwt-verification/`) with `requirements.md` / `design.md` / `tasks.md` (an optional `README.md`
+index; see steering 40). Migration/execution docs tag each gate/phase back to the roadmap step it
 belongs to or depends on (see `Analysis/migration_plan.md` for the pattern). The
 roadmap is the index; per-step docs carry the detail.
 

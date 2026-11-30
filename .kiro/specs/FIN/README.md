@@ -446,9 +446,10 @@ The `mutaties` table stores all financial transactions:
 
 - `.kiro/specs/FIN/Year end closure/` - Year-end closure process (migration and ongoing feature)
 - `.kiro/specs/FIN/VAT Rules/` - BTW calculation rules
-- `.kiro/specs/FIN/InkomstenBelasting/` - Income tax rules
+- `.kiro/specs/FIN/IB_AANGIFTE_XBRL/` - Income-tax (IB) return + XBRL submission rules
 - `.kiro/specs/FIN/BankingProcessor/` - Bank import specs
-- `.kiro/specs/FIN/Reports/` - Report specifications
+- `.kiro/specs/FIN/fin-reports-balance-pl-split/`, `.kiro/specs/FIN/transactions-export/`,
+  `.kiro/specs/FIN/xlsx-export-zip-download/` - Reporting, exports and report splits
 - `.kiro/specs/Common/templates/` - Template system
 
 ## Quick Reference

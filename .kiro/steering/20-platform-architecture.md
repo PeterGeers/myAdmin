@@ -5,7 +5,7 @@ inclusion: auto
 # System Architecture
 
 > Current phase/status of the platform evolution lives in `00-index.md` (single source)
-> and `.kiro/specs/multi-tenant/Analysis/overall_roadmap.md`. This file describes the
+> and `.kiro/specs/Common/Serverless-applications/multi-tenant/Analysis/overall_roadmap.md`. This file describes the
 > architecture *as it is*, not step status.
 
 ## The Transaction-Centric Model (finance app)
@@ -129,7 +129,7 @@ CSV upload → parse (Rabobank format) → pattern matching → duplicate check 
 
 myAdmin is not only the finance application; it is the **platform base** for a
 multi-tenant system that hosts additional applications as **modules**. This is a
-settled direction (ADR 0003 and `.kiro/specs/multi-tenant/`), evolved **in place** —
+settled direction (ADR 0003 and `.kiro/specs/Common/Serverless-applications/multi-tenant/`), evolved **in place** —
 there is no separate trunk or workspace.
 
 ### The module system (already in code)
@@ -168,7 +168,7 @@ generic contract (the four seams):
    into the token, and tenant-level governance is projected read-only into DynamoDB.
 4. **Scope** all data by `tenant_id` (partition key + IAM `LeadingKeys`).
 
-Full reference: `.kiro/specs/multi-tenant/s1-prepare-platform/module-contract.md`.
+Full reference: `.kiro/specs/Common/Serverless-applications/multi-tenant/s1-prepare-platform/module-contract.md`.
 
 ### Governance rules for this evolution
 
@@ -197,7 +197,7 @@ Full reference: `.kiro/specs/multi-tenant/s1-prepare-platform/module-contract.md
 
   Production table `governance_projection` (region `eu-west-1`, `PAY_PER_REQUEST`,
   managed **outside** CloudFormation with retain / human-only deletion). Full detail:
-  `.kiro/specs/multi-tenant/s3-claims-and-projection/`.
+  `.kiro/specs/Common/Serverless-applications/multi-tenant/s3-claims-and-projection/`.
 - **Entitlement is projected into the token at issuance, not read per request.** A
   Cognito V2 **Pre-Token-Generation Lambda** computes each user's resolved per-tenant
   entitlement (roles ∩ active modules, via the single pure resolver
@@ -220,7 +220,7 @@ Full reference: `.kiro/specs/multi-tenant/s1-prepare-platform/module-contract.md
   - **Adoption model:** delivered as the vendored `sam/shared` toolkit that a SAM-backed
     module adopts — **replacing** its own unverified auth while **reusing** its
     business-authz + HTTP plumbing. Detail:
-    `.kiro/specs/multi-tenant/s4-token-entitlement-projection/` + ADR 0006.
+    `.kiro/specs/Common/Serverless-applications/multi-tenant/s4-token-entitlement-projection/` + ADR 0006.
 - Identity uses **two audience-split Cognito pools** — see `21-identity.md`.
-- Each roadmap step gets its own spec under `.kiro/specs/multi-tenant/`;
+- Each roadmap step gets its own spec under `.kiro/specs/Common/Serverless-applications/multi-tenant/`;
   `overall_roadmap.md` is the index.
