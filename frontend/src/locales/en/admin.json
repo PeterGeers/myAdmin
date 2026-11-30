@@ -1341,6 +1341,7 @@
       "col_status": "Status",
       "status_configured": "Configured",
       "status_missing": "Not configured",
+      "status_no_current": "No period for today",
       "load_error": "Could not load the fee catalog.",
       "empty": "No membership types yet — add types under Field configuration first.",
       "view_title": "Membership fee — {{type}}",

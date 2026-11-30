@@ -1337,6 +1337,7 @@
       "col_status": "Status",
       "status_configured": "Ingesteld",
       "status_missing": "Niet ingesteld",
+      "status_no_current": "Geen periode voor vandaag",
       "load_error": "Kon de bijdragencatalogus niet laden.",
       "empty": "Nog geen lidmaatschapstypes — voeg eerst types toe bij Veldconfiguratie.",
       "view_title": "Lidmaatschapsbijdrage — {{type}}",
