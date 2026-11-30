@@ -275,6 +275,14 @@ so an orphan can be repaired. Each row resolves the **current** period against t
 (`currentPeriodOf`) — the same `[start_date, end_date]` rule the derivation uses (R5.3) — so the table
 shows exactly what `membership_fee` computes for an existing member (R12.10).
 
+**Every column is filterable + sortable** (the shared table framework: `FilterableHeader` +
+`useFilterableTable`, steering 32) — not just the type name. The row carries DERIVED fields so the
+framework behaves correctly while the cells stay formatted: `registrationText` / `currentFeeText`
+(currency-free decimals → a user can filter "12"), `registrationValue` / `currentFeeValue` (numbers,
+because `useTableSort` only compares numbers as numbers), `currentRange` (range text) /
+`currentStart` (ISO → chronological sort), and `statusKey` + `statusRank` (enum filter; semantic order
+current → planned-only → not configured). Rows without a value sort last (framework nullish rule).
+
 **Flow — mirror of the Members list (steering 32).** Row click → **read-only view modal**
 (`MembershipFeeViewModal`) → explicit **Edit** → **edit modal** (`MembershipFeeEditModal`). Read-only
 first keeps a permission-sensitive money record from being changed by a stray click; the edit modal is

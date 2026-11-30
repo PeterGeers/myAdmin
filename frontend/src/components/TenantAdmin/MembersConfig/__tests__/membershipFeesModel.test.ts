@@ -159,6 +159,61 @@ describe('periodProblems / nextDay', () => {
   });
 });
 
+describe('buildFeeRows — filter/sort fields', () => {
+  it('derives the currency-free text, numeric value, range and status for each row', () => {
+    const rows = buildFeeRows(fieldConfig, catalog, 'nl', '2026-06-15');
+    const configured = rows.find((r) => r.typeCode === 'gewoon_lid')!;
+    expect(configured.registrationText).toBe('12.00');
+    expect(configured.registrationValue).toBe(12);
+    expect(configured.currentFeeText).toBe('77.90');
+    expect(configured.currentFeeValue).toBe(77.9);
+    expect(configured.currentRange).toBe('2026-01-01 – 2026-12-31');
+    expect(configured.currentStart).toBe('2026-01-01');
+    expect(configured.statusKey).toBe('current');
+    expect(configured.statusRank).toBe(0);
+  });
+
+  it('a not-configured type has empty sort fields and ranks last', () => {
+    const rows = buildFeeRows(fieldConfig, catalog, 'nl', '2026-06-15');
+    const missing = rows.find((r) => r.typeCode === 'erelid')!;
+    expect(missing.statusKey).toBe('missing');
+    expect(missing.statusRank).toBe(2);
+    expect(missing.registrationText).toBe('');
+    expect(missing.registrationValue).toBeNull();
+    expect(missing.currentFeeText).toBe('');
+    expect(missing.currentFeeValue).toBeNull();
+    expect(missing.currentRange).toBe('');
+    expect(missing.currentStart).toBeNull();
+  });
+
+  it('a configured type whose only period is in the future is "future" (rank 1)', () => {
+    const futureCatalog = {
+      currency: 'EUR',
+      rounding: 'HALF_UP' as const,
+      fees: {
+        gewoon_lid: {
+          registration_fee: '12.00',
+          periods: [
+            {
+              period: '2027',
+              fee_per_period: '77.90',
+              start_date: '2027-01-01',
+              end_date: '2027-12-31',
+              split_type: 'monthly' as const,
+            },
+          ],
+        },
+      },
+    };
+    const rows = buildFeeRows(fieldConfig, futureCatalog, 'nl', '2026-06-15');
+    const row = rows.find((r) => r.typeCode === 'gewoon_lid')!;
+    expect(row.statusKey).toBe('future');
+    expect(row.statusRank).toBe(1);
+    expect(row.registrationValue).toBe(12);
+    expect(row.currentFeeValue).toBeNull();
+  });
+});
+
 describe('formatMoney', () => {
   it('formats a decimal string and dashes an absent amount', () => {
     expect(formatMoney('77.9', 'EUR', 'en')).toMatch(/77\.90/);
