@@ -163,6 +163,59 @@ describe('MembershipFeesEditor — one row per membership type', () => {
     expect(screen.queryByTestId('membership-fees-periods-empty')).not.toBeInTheDocument();
   });
 
+  it('every column offers a filter + sort (table framework), not just the type column', async () => {
+    renderEditor();
+    await screen.findByTestId('membership-fees-row-gewoon_lid');
+
+    // one text filter per non-enum column + one enum select for the status column
+    expect(screen.getByPlaceholderText('12.00')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('77.90')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('2026')).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toBeInTheDocument();
+    // five sortable headers: type, registration, current fee, period, status
+    expect(screen.getAllByRole('button', { name: /^Sort by /i })).toHaveLength(5);
+  });
+
+  it('filters the money column on the currency-free amount', async () => {
+    renderEditor();
+    await screen.findByTestId('membership-fees-row-gewoon_lid');
+
+    fireEvent.change(screen.getByPlaceholderText('12.00'), { target: { value: '12' } });
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('membership-fees-row-erelid')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('membership-fees-row-gewoon_lid')).toBeInTheDocument();
+  });
+
+  it('sorts by the current period fee numerically (rows without one sort last)', async () => {
+    renderEditor();
+    await screen.findByTestId('membership-fees-row-gewoon_lid');
+
+    const [, , sortCurrentFee] = screen.getAllByRole('button', { name: /^Sort by /i });
+    fireEvent.click(sortCurrentFee);
+
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByTestId(/^membership-fees-row-/)
+          .map((el) => el.getAttribute('data-testid')),
+      ).toEqual(['membership-fees-row-gewoon_lid', 'membership-fees-row-erelid']),
+    );
+  });
+
+  it('filters the status column with the enum select', async () => {
+    renderEditor();
+    await screen.findByTestId('membership-fees-row-gewoon_lid');
+
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'future' } });
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('membership-fees-row-gewoon_lid')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('membership-fees-row-erelid')).toBeInTheDocument();
+  });
+
   it('flags a CONFIGURED type whose periods do not cover today (yellow, not green)', async () => {
     // The exact TEST confusion: the only period is 2027, so for today (2026) the fee/period columns
     // are empty — the status must say so instead of a misleading green "Configured".

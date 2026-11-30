@@ -21,6 +21,9 @@ export interface MembershipFeeTypeChoice {
   order: number;
 }
 
+/** The coverage state of a type's periods relative to today (drives the status badge + sort). */
+export type FeeStatusKey = 'current' | 'future' | 'missing';
+
 /** One table row: a membership type plus its configured money (or "not configured"). */
 export interface MembershipFeeRow {
   typeCode: string;
@@ -29,7 +32,24 @@ export interface MembershipFeeRow {
   entry: MembershipFeeEntry | null;
   currentPeriod: MembershipFeePeriod | null;
   configured: boolean;
+  /**
+   * Table-framework fields (filter + sort). The cells render FORMATTED strings; these carry the
+   * currency-free decimal text (a user can filter "12"), the numeric value (money sorts
+   * numerically — `useTableSort` only compares numbers as numbers), the range text, the ISO start
+   * (sorts chronologically), and the status key/rank (an enum filter + a semantic order).
+   */
+  registrationText: string;
+  registrationValue: number | null;
+  currentFeeText: string;
+  currentFeeValue: number | null;
+  currentRange: string;
+  currentStart: string | null;
+  statusKey: FeeStatusKey;
+  statusRank: number;
 }
+
+/** Semantic status order: a live fee first, a planned-only one next, unconfigured last. */
+const STATUS_RANK: Record<FeeStatusKey, number> = { current: 0, future: 1, missing: 2 };
 
 const MEMBERSHIP_TYPE_KEY = 'membership_type';
 
@@ -85,6 +105,43 @@ export function currentPeriodOf(
   );
 }
 
+function feeValueOf(raw: string | number | null | undefined): number | null {
+  const text = moneyToString(raw);
+  if (!text) return null;
+  const value = Number(text);
+  return Number.isFinite(value) ? value : null;
+}
+
+/** Assemble one row, deriving both the display state and the table filter/sort fields. */
+function makeFeeRow(
+  typeCode: string,
+  label: string,
+  allowed: boolean,
+  entry: MembershipFeeEntry | null,
+  todayIso: string,
+): MembershipFeeRow {
+  const currentPeriod = currentPeriodOf(entry, todayIso);
+  const statusKey: FeeStatusKey = entry === null ? 'missing' : currentPeriod ? 'current' : 'future';
+  const registrationText = moneyToString(entry?.registration_fee);
+  const currentFeeText = moneyToString(currentPeriod?.fee_per_period);
+  return {
+    typeCode,
+    label,
+    allowed,
+    entry,
+    currentPeriod,
+    configured: entry !== null,
+    registrationText,
+    registrationValue: feeValueOf(registrationText),
+    currentFeeText,
+    currentFeeValue: feeValueOf(currentFeeText),
+    currentRange: currentPeriod ? periodRange(currentPeriod) : '',
+    currentStart: currentPeriod?.start_date ?? null,
+    statusKey,
+    statusRank: STATUS_RANK[statusKey],
+  };
+}
+
 /** One row per membership type: the vocabulary ∪ catalog keys (catalog-only types surfaced too). */
 export function buildFeeRows(
   fieldConfig: FieldConfig | null | undefined,
@@ -95,26 +152,14 @@ export function buildFeeRows(
   const fees = catalog?.fees ?? {};
   const rows = new Map<string, MembershipFeeRow>();
   for (const choice of membershipTypeChoices(fieldConfig, lang)) {
-    const entry = fees[choice.value] ?? null;
-    rows.set(choice.value, {
-      typeCode: choice.value,
-      label: choice.label,
-      allowed: choice.allowed,
-      entry,
-      currentPeriod: currentPeriodOf(entry, todayIso),
-      configured: entry !== null,
-    });
+    rows.set(
+      choice.value,
+      makeFeeRow(choice.value, choice.label, choice.allowed, fees[choice.value] ?? null, todayIso),
+    );
   }
   for (const code of Object.keys(fees)) {
     if (rows.has(code)) continue;
-    rows.set(code, {
-      typeCode: code,
-      label: code,
-      allowed: false,
-      entry: fees[code],
-      currentPeriod: currentPeriodOf(fees[code], todayIso),
-      configured: true,
-    });
+    rows.set(code, makeFeeRow(code, code, false, fees[code], todayIso));
   }
   return [...rows.values()].sort(
     (a, b) => a.label.localeCompare(b.label) || a.typeCode.localeCompare(b.typeCode),

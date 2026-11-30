@@ -18,7 +18,6 @@ import {
   Tbody,
   Td,
   Text,
-  Th,
   Thead,
   Tr,
 } from '@chakra-ui/react';
@@ -28,7 +27,7 @@ import { FilterableHeader } from '../../filters/FilterableHeader';
 import { getFieldConfig, getMembershipFees } from '../../../services/membersApiService';
 import type { FieldConfig, MembershipFeesCatalog } from '../../../types/members';
 import type { MembershipFeeRow } from './membershipFeesModel';
-import { buildFeeRows, formatMoney, periodRange } from './membershipFeesModel';
+import { buildFeeRows, formatMoney } from './membershipFeesModel';
 import { MembershipFeeEditModal } from './MembershipFeeEditModal';
 import { MembershipFeeViewModal } from './MembershipFeeViewModal';
 
@@ -64,8 +63,30 @@ export const MembershipFeesEditor: React.FC = () => {
   }, [load]);
 
   const rows = useMemo(() => buildFeeRows(fieldConfig, catalog, lang), [fieldConfig, catalog, lang]);
+  // EVERY column is filterable + sortable (steering 32 table framework). Money filters on the
+  // currency-free decimal text and sorts on the numeric value; the period column filters on the
+  // range text and sorts on the ISO start (chronological); status is an enum filter with a
+  // semantic rank (current → planned-only → not configured).
   const { filters, setFilter, sortField, sortDirection, handleSort, processedData } =
-    useFilterableTable<FeeTableRow>(rows as FeeTableRow[], { initialFilters: { label: '' } });
+    useFilterableTable<FeeTableRow>(rows as FeeTableRow[], {
+      initialFilters: {
+        label: '',
+        registrationText: '',
+        currentFeeText: '',
+        currentRange: '',
+        statusKey: '',
+      },
+      defaultSort: { field: 'label', direction: 'asc' },
+    });
+
+  const statusOptions = useMemo(
+    () => [
+      { value: 'current', label: t('membersConfig.fees.status_configured') },
+      { value: 'future', label: t('membersConfig.fees.status_no_current') },
+      { value: 'missing', label: t('membersConfig.fees.status_missing') },
+    ],
+    [t],
+  );
 
   const currency = catalog?.currency || 'EUR';
 
@@ -112,11 +133,50 @@ export const MembershipFeesEditor: React.FC = () => {
                   sortDirection={sortField === 'label' ? sortDirection : null}
                   onSort={() => handleSort('label')}
                   placeholder={t('membersConfig.fees.col_type')}
+                  w="16rem"
                 />
-                <Th color="gray.400">{t('membersConfig.fees.col_registration')}</Th>
-                <Th color="gray.400">{t('membersConfig.fees.col_current')}</Th>
-                <Th color="gray.400">{t('membersConfig.fees.col_period')}</Th>
-                <Th color="gray.400">{t('membersConfig.fees.col_status')}</Th>
+                <FilterableHeader
+                  label={t('membersConfig.fees.col_registration')}
+                  filterValue={filters.registrationText}
+                  onFilterChange={(v) => setFilter('registrationText', v)}
+                  sortable
+                  sortDirection={sortField === 'registrationValue' ? sortDirection : null}
+                  onSort={() => handleSort('registrationValue')}
+                  placeholder="12.00"
+                  isNumeric
+                  w="10rem"
+                />
+                <FilterableHeader
+                  label={t('membersConfig.fees.col_current')}
+                  filterValue={filters.currentFeeText}
+                  onFilterChange={(v) => setFilter('currentFeeText', v)}
+                  sortable
+                  sortDirection={sortField === 'currentFeeValue' ? sortDirection : null}
+                  onSort={() => handleSort('currentFeeValue')}
+                  placeholder="77.90"
+                  isNumeric
+                  w="11rem"
+                />
+                <FilterableHeader
+                  label={t('membersConfig.fees.col_period')}
+                  filterValue={filters.currentRange}
+                  onFilterChange={(v) => setFilter('currentRange', v)}
+                  sortable
+                  sortDirection={sortField === 'currentStart' ? sortDirection : null}
+                  onSort={() => handleSort('currentStart')}
+                  placeholder="2026"
+                  w="15rem"
+                />
+                <FilterableHeader
+                  label={t('membersConfig.fees.col_status')}
+                  filterValue={filters.statusKey}
+                  onFilterChange={(v) => setFilter('statusKey', v)}
+                  filterOptions={statusOptions}
+                  sortable
+                  sortDirection={sortField === 'statusRank' ? sortDirection : null}
+                  onSort={() => handleSort('statusRank')}
+                  w="13rem"
+                />
               </Tr>
             </Thead>
             <Tbody>
@@ -144,34 +204,34 @@ export const MembershipFeesEditor: React.FC = () => {
                   </Td>
                   <Td>
                     <Text fontSize="sm">
-                      {row.entry ? formatMoney(row.entry.registration_fee, currency, lang) : '—'}
+                      {row.registrationText ? formatMoney(row.registrationText, currency, lang) : '—'}
                     </Text>
                   </Td>
                   <Td>
                     <Text fontSize="sm">
-                      {row.currentPeriod
-                        ? formatMoney(row.currentPeriod.fee_per_period, currency, lang)
-                        : '—'}
+                      {row.currentFeeText ? formatMoney(row.currentFeeText, currency, lang) : '—'}
                     </Text>
                   </Td>
                   <Td>
                     <Text fontSize="xs" color="gray.400">
-                      {row.currentPeriod ? periodRange(row.currentPeriod) : '—'}
+                      {row.currentRange || '—'}
                     </Text>
                   </Td>
                   <Td>
                     <Badge
                       colorScheme={
-                        !row.configured ? 'gray' : row.currentPeriod ? 'green' : 'yellow'
+                        row.statusKey === 'missing'
+                          ? 'gray'
+                          : row.statusKey === 'current'
+                            ? 'green'
+                            : 'yellow'
                       }
                       data-testid={`membership-fees-status-${row.typeCode}`}
-                      data-state={
-                        !row.configured ? 'missing' : row.currentPeriod ? 'current' : 'future'
-                      }
+                      data-state={row.statusKey}
                     >
-                      {!row.configured
+                      {row.statusKey === 'missing'
                         ? t('membersConfig.fees.status_missing')
-                        : row.currentPeriod
+                        : row.statusKey === 'current'
                           ? t('membersConfig.fees.status_configured')
                           : t('membersConfig.fees.status_no_current')}
                     </Badge>
