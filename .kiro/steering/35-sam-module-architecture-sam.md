@@ -249,7 +249,7 @@ Only the **application/domain service** is app-specific. The **frontend contract
 **handler edge** (auth + entitlement + tenant context), and the **repository/DynamoDB
 tenancy** are platform-standard. Migrating the next app is therefore "write its domain
 services + repository; reuse the edge and tenancy" — which is exactly what the Members
-Go/No-Go pilot (`.kiro/specs/multi-tenant/s5-members-first-migration/`) is meant to prove.
+Go/No-Go pilot (`.kiro/specs/Members/01 - members-config-projection-and-cleanup/s5-members-first-migration/`) is meant to prove.
 
 ### Shared SAM application-capability pattern (CODE shared, DATA stays per-module)
 
@@ -283,8 +283,8 @@ CRUD service/repo pattern, the client-side pivot/list adapter, the result/export
 
 - `20-platform-architecture.md` (two-plane platform, module contract, projection),
   `22-authentication.md` (verified-JWT), `31-backend-database-flask-mysql.md`, `23-aws-accounts.md`.
-- `.kiro/specs/multi-tenant/s1-prepare-platform/module-contract.md` (the four seams).
-- `.kiro/specs/multi-tenant/s5-members-first-migration/members-wireframe.md` +
+- `.kiro/specs/Common/Serverless-applications/multi-tenant/s1-prepare-platform/module-contract.md` (the four seams).
+- `.kiro/specs/Members/01 - members-config-projection-and-cleanup/s5-members-first-migration/members-wireframe.md` +
   `migration-plan.md` (the first app this governs).
 - **Deploying a SAM app (codified, not hand-typed):** each app has a committed
   `samconfig.toml` + an OIDC CI workflow; deploy via `sam deploy --config-env <env>` (never
@@ -303,7 +303,7 @@ CRUD service/repo pattern, the client-side pivot/list adapter, the result/export
 - **Public (unauthenticated) intake edge (the fenced exception above):** its own
   no-`DefaultAuthorizer` API + token-less entrypoint, slug→tenant allow-list, the five edge
   controls, the readiness gate, and the record-is-authoritative posture. First instance = the
-  Member Application Form (`.kiro/specs/Members/application-app/`, D27/D17). Real seams:
+  Member Application Form (`.kiro/specs/Members/10 - application-app/`, D27/D17). Real seams:
   `sam/members/handler/public_app.py` (edge), `sam/members/domain/tenant_directory.py` (allow-list
   slug resolver), and `MembersPublicApi` + `MembersPublicFunction` in `sam/members/template.yaml`.
   Recorded as a **companion to ADR 0007** (`docs/decisions/` — the public-unauthenticated-intake

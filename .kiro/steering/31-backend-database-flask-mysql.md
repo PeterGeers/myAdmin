@@ -59,7 +59,7 @@ Catch `DatabaseError` (base), `IntegrityError`, `ConnectionError`, `OperationalE
 
 ## Reference
 
-Full spec: #[[file:.kiro/specs/database-abstraction-layer/design.md]]
+Full spec: #[[file:.kiro/specs/Common/Database/database-abstraction-layer/design.md]]
 
 **Connecting to a DB** (local Docker vs Railway, credentials, the
 `backend/scripts/railway-db.sh` wrapper) is operational, not a coding rule — it

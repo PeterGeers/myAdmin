@@ -8,11 +8,31 @@ This project uses formal specifications for feature development. Specs provide s
 
 ## Spec Organization
 
-Specs are in `.kiro/specs/` organized by domain: `Common/` (cross-cutting, incl. `Common/Serverless-applications/` for the SAM plane — SAM apps, SNS/SES, and the `multi-tenant/` platform-evolution tree), `FIN/` (financial), `STR/` (short-term rental), `ZZP/`, and `Members/` (the Members SAM-backed module — the first app migrated onto the SAM plane; see `35-sam-module-architecture-sam.md`).
+Specs are in `.kiro/specs/`, organized by area: `FIN/` (financial), `STR/` (short-term rental), `Members/` (the Members SAM-backed module — the first app migrated onto the SAM plane; see `35-sam-module-architecture-sam.md`), `Commerce/`, `WEBSITE/`, `ZZP/`, `support-feedback/`, `code-quality-maintenance/` (cross-cutting code-quality/test-suite upkeep), and `Common/` (cross-cutting, incl. `Common/Serverless-applications/` for the SAM plane — SAM apps, SNS/SES, and the `multi-tenant/` platform-evolution tree). `myBacklog/` holds unstarted candidates; `BUGS solved/` is a legacy archive.
 
-> **Module domains vs. the SAM plane.** `Members` (like `FIN` / `STR` / `ZZP`) is a *module/domain* spec tree — it holds that module's feature specs (e.g. `Members/application-app/`, `Members/member-field-search/`). The *platform/SAM-plane* capabilities those features rely on (the handler edge, tenancy, SNS/SES, public intake) live under `Common/Serverless-applications/` and are governed by steering `35-sam-module-architecture-sam.md`. A module feature spec therefore CONSUMES SAM-plane capabilities and references their specs, rather than redefining them.
+> **Module domains vs. the SAM plane.** `Members` (like `FIN` / `STR` / `ZZP`) is a *module/domain* spec tree — it holds that module's feature specs (e.g. `Members/10 - application-app/`, `Members/member-field-search/`). The *platform/SAM-plane* capabilities those features rely on (the handler edge, tenancy, SNS/SES, public intake) live under `Common/Serverless-applications/` and are governed by steering `35-sam-module-architecture-sam.md`. A module feature spec therefore CONSUMES SAM-plane capabilities and references their specs, rather than redefining them.
 
-The `multi-tenant/` tree has its own shape: `Analysis/` holds the reasoning docs (start at `overall_roadmap.md`), and each roadmap step gets its own step folder (e.g. `s2-jwt-verification/`) with requirements/design/tasks. See ADR 0003 for the settled model (myAdmin is the base; evolve in place; import apps as SAM-backed modules).
+The `Common/Serverless-applications/multi-tenant/` tree has its own shape: `Analysis/` holds the reasoning docs (start at `overall_roadmap.md`), and each roadmap step gets its own step folder (e.g. `s2-jwt-verification/`) with requirements/design/tasks. The **S5 pilot step is the exception**: it lives in the Members tree (`Members/01 - members-config-projection-and-cleanup/s5-members-first-migration/`) because it is that module's migration. See ADR 0003 for the settled model (myAdmin is the base; evolve in place; import apps as SAM-backed modules).
+
+### Spec tree, areas and status (single source for these rules)
+
+The AREA READMEs and `.kiro/specs/README.md` are maps; the rules below live here and nowhere else.
+
+- **One area per spec.** Every spec folder sits under exactly one area (or under a sub-area such as
+  `Common/Serverless-applications/`). `myBacklog/` stays **flat** and holds unstarted candidates; a
+  candidate **graduates** into its area (as a spec folder) when work starts.
+- **Each area has a `README.md` index** — one-line status + link per spec, the at-a-glance map for
+  that area. It maps; it does not restate these rules.
+- **Active vs archived.** Active specs sit directly in the area; COMPLETED specs move to
+  `<area>/_archive/` and are recorded as `"status": "done"` in their `.config.kiro`. Archiving is the
+  last bookkeeping step of Completion (below) — do it once the release has shipped.
+- **Lifecycle state is machine-readable.** Each spec's `.config.kiro` carries `status`
+  (`active` | `done`) alongside `specId` / `specType`. The document-level status vocabulary
+  (`Draft` → `In Progress` → `Ready for Implementation` → `Complete`) and the checkbox conventions
+  are the `#specs-reference` skill; the two must agree (a `done` spec is `Complete`).
+- **Relocations use `git mv`** so history is preserved (spec folder moves, area moves, archiving).
+- **The tree index is `.kiro/specs/README.md`** — it links the areas and points back here for the
+  rules; it is not a second rulebook.
 
 ## Typical Spec Structure
 
@@ -65,7 +85,7 @@ Optional/supporting docs when useful: a `README.md` navigation guide, `analysis.
 - Specify API contracts (request/response schemas)
 - Document security, performance, and key technical decisions
 - **Reference relevant reusable patterns and frameworks NOTE when applicable**:
-  - Generic filter framework (`.kiro/specs/Common/Filters a generic approach/`)
+  - Generic filter framework (`.kiro/specs/Common/Frameworks/table-filter-framework-v2/`)
   - Authentication patterns (`backend/src/auth/`, `22-authentication.md`)
   - Multi-tenant patterns (`tenant_context.py`; module plane: `35-sam-module-architecture-sam.md`)
   - Action buttons: BankingProcessor pattern — row-click opens modal, no inline buttons.

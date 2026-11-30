@@ -5,7 +5,7 @@ inclusion: auto
 # Authentication — Verified-JWT-Only
 
 > Active-rules summary. Full reasoning:
-> `.kiro/specs/multi-tenant/s2-jwt-verification/` and `Analysis/first_thoughts.md` §1.
+> `.kiro/specs/Common/Serverless-applications/multi-tenant/s2-jwt-verification/` and `Analysis/first_thoughts.md` §1.
 > Decision of record: **ADR 0004** (verified-JWT-only; no unverified-header trust;
 > per-issuer JWKS verification). Identity model: `21-identity.md`; two-plane picture:
 > `20-platform-architecture.md`. Current phase/status: `00-index.md`.

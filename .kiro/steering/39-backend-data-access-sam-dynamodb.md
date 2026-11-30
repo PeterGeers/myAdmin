@@ -17,7 +17,7 @@ fileMatchPattern: "sam/**/*.py"
 This rule exists because its absence caused a real, repeated production bug: the raw
 `config#fields` item shape (`fields` / `overrides` / dotted `{group}.{key}` keys) was served to
 the frontend, which then reconstructed that identity and drifted from it — empty groups, missing
-fields, stuck toggles. See `.kiro/specs/Members/root-cause-analysis.md`.
+fields, stuck toggles. See `.kiro/specs/Members/01 - members-config-projection-and-cleanup/members-overview-tweaks/root-cause-analysis.md`.
 
 ## Abstraction layer
 
@@ -146,4 +146,4 @@ from sam.members.repository.projection_config_reader import MembersProjectionRea
   [`0009-config-fields-crud-change-op-server-owned`](../../docs/decisions/0009-config-fields-crud-change-op-server-owned.md)
   + spec `.kiro/specs/Members/03 - config-fields-foolproof-crud/`.
 - Flask/MySQL sibling: `31-backend-database-flask-mysql.md`.
-- Why this exists: `.kiro/specs/Members/root-cause-analysis.md`.
+- Why this exists: `.kiro/specs/Members/01 - members-config-projection-and-cleanup/members-overview-tweaks/root-cause-analysis.md`.

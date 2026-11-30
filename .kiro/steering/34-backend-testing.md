@@ -173,7 +173,7 @@ Reports are stored in `backend/tests/reports/` with timestamped filenames. The s
 
 ### Full Spec
 
-#[[file:.kiro/specs/test-maintenance-framework/design.md]]
+#[[file:.kiro/specs/Common/Frameworks/test-maintenance-framework/design.md]]
 
 ## Keep tests in sync with product code
 

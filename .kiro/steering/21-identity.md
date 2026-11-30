@@ -5,7 +5,7 @@ inclusion: auto
 # Identity — Platform Identity Model
 
 > Active-rules summary. Full reasoning:
-> `.kiro/specs/multi-tenant/Analysis/second_thoughts.md` and `myadmin_as_base.md`.
+> `.kiro/specs/Common/Serverless-applications/multi-tenant/Analysis/second_thoughts.md` and `myadmin_as_base.md`.
 > Decision of record: ADR 0003 (platform base) + ADR 0005 (two-pool identity + MySQL
 > system-of-record + projection). Current phase/status: `00-index.md`.
 
@@ -68,7 +68,7 @@ does **not** ride the token:
 **Pool selection is config-not-code.** Both planes select Pool A by the token issuer
 (`iss`) through the issuer→pool registry (`auth/pool_registry.py`, fail-fast, no
 defaults); adding a pool (Pool B later) is a registry entry. Full contract:
-`.kiro/specs/multi-tenant/s3-claims-and-projection/claim-contract.md`.
+`.kiro/specs/Common/Serverless-applications/multi-tenant/s3-claims-and-projection/claim-contract.md`.
 
 The per-user entitlement claim (roles ∩ enabled modules, stamped into the token) is the
 S4 mechanism, distinct from the tenant-level DynamoDB projection (S3) — see
