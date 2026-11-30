@@ -148,7 +148,7 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      size="xl"
+      size="4xl"
       scrollBehavior="inside"
       closeOnOverlayClick={false}
       isCentered
@@ -207,11 +207,21 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                           <Table variant="simple" size="sm" bg="gray.800">
                             <Thead>
                               <Tr>
-                                <Th color="gray.400">{t('membersConfig.fees.period_label')}</Th>
-                                <Th color="gray.400">{t('membersConfig.fees.fee_per_period')}</Th>
-                                <Th color="gray.400">{t('membersConfig.fees.start_date')}</Th>
-                                <Th color="gray.400">{t('membersConfig.fees.end_date')}</Th>
-                                <Th color="gray.400">{t('membersConfig.fees.split_type')}</Th>
+                                <Th color="gray.400" whiteSpace="nowrap">
+                                  {t('membersConfig.fees.period_label')}
+                                </Th>
+                                <Th color="gray.400" whiteSpace="nowrap">
+                                  {t('membersConfig.fees.fee_per_period')}
+                                </Th>
+                                <Th color="gray.400" whiteSpace="nowrap">
+                                  {t('membersConfig.fees.start_date')}
+                                </Th>
+                                <Th color="gray.400" whiteSpace="nowrap">
+                                  {t('membersConfig.fees.end_date')}
+                                </Th>
+                                <Th color="gray.400" whiteSpace="nowrap">
+                                  {t('membersConfig.fees.split_type')}
+                                </Th>
                                 <Th />
                               </Tr>
                             </Thead>
@@ -236,6 +246,7 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                                       as={Input}
                                       name={`periods.${index}.period`}
                                       size="sm"
+                                      w="7rem"
                                       data-testid={`membership-fees-period-${index}`}
                                     />
                                   </Td>
@@ -244,6 +255,7 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                                       as={Input}
                                       name={`periods.${index}.fee_per_period`}
                                       size="sm"
+                                      w="7rem"
                                       data-testid={`membership-fees-fee-${index}`}
                                     />
                                   </Td>
@@ -252,6 +264,7 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                                       as={Input}
                                       name={`periods.${index}.start_date`}
                                       size="sm"
+                                      w="9.5rem"
                                       placeholder="2026-01-01"
                                       data-testid={`membership-fees-start-${index}`}
                                     />
@@ -261,6 +274,7 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                                       as={Input}
                                       name={`periods.${index}.end_date`}
                                       size="sm"
+                                      w="9.5rem"
                                       placeholder="2026-12-31"
                                       data-testid={`membership-fees-end-${index}`}
                                     />
@@ -270,7 +284,9 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                                       as={Select}
                                       name={`periods.${index}.split_type`}
                                       size="sm"
+                                      w="10rem"
                                       bg="gray.700"
+                                      color="white"
                                       data-testid={`membership-fees-split-${index}`}
                                     >
                                       <option value="monthly">
@@ -287,6 +303,8 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                                       icon={<span aria-hidden>×</span>}
                                       size="xs"
                                       variant="ghost"
+                                      color="whiteAlpha.800"
+                                      _hover={{ bg: 'whiteAlpha.200' }}
                                       onClick={() => remove(index)}
                                       data-testid={`membership-fees-remove-${index}`}
                                     />
@@ -307,9 +325,6 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                 </VStack>
               </ModalBody>
               <ModalFooter>
-                <Button variant="ghost" mr={3} onClick={onClose}>
-                  {t('membersConfig.fees.cancel')}
-                </Button>
                 <Button
                   colorScheme="orange"
                   type="submit"
