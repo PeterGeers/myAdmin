@@ -42,6 +42,7 @@ import { writeMembershipFees } from '../../../services/membersApiService';
 import type { MembershipFeePeriod, MembershipFeesCatalog } from '../../../types/members';
 import type { MembershipFeeRow } from './membershipFeesModel';
 import { periodProblems, withFeeEntry } from './membershipFeesModel';
+import { defaultPeriod, nextPeriodAfter } from './membershipFeesModel';
 
 export interface MembershipFeeEditModalProps {
   isOpen: boolean;
@@ -58,17 +59,6 @@ export interface FeeFormValues {
 
 const MONEY = /^\d+(\.\d{1,2})?$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-function defaultPeriod(): MembershipFeePeriod {
-  const year = new Date().getUTCFullYear();
-  return {
-    period: String(year),
-    fee_per_period: '0.00',
-    start_date: `${year}-01-01`,
-    end_date: `${year}-12-31`,
-    split_type: 'monthly',
-  };
-}
 
 /** Seed the form from the row's configured entry, or a sensible default when absent. */
 export function initialFeeValues(row: MembershipFeeRow | null): FeeFormValues {
@@ -219,7 +209,12 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                                     />
                                   </Td>
                                   <Td>
-                                    <Field as={Input} name={`periods.${index}.fee_per_period`} size="sm" />
+                                    <Field
+                                      as={Input}
+                                      name={`periods.${index}.fee_per_period`}
+                                      size="sm"
+                                      data-testid={`membership-fees-fee-${index}`}
+                                    />
                                   </Td>
                                   <Td>
                                     <Field
@@ -227,6 +222,7 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                                       name={`periods.${index}.start_date`}
                                       size="sm"
                                       placeholder="2026-01-01"
+                                      data-testid={`membership-fees-start-${index}`}
                                     />
                                   </Td>
                                   <Td>
@@ -235,6 +231,7 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                                       name={`periods.${index}.end_date`}
                                       size="sm"
                                       placeholder="2026-12-31"
+                                      data-testid={`membership-fees-end-${index}`}
                                     />
                                   </Td>
                                   <Td>
@@ -277,7 +274,8 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                           size="sm"
                           variant="ghost"
                           alignSelf="flex-start"
-                          onClick={() => push(defaultPeriod())}
+                          type="button"
+                          onClick={() => push(nextPeriodAfter(values.periods))}
                           data-testid="membership-fees-add-period"
                         >
                           {t('membersConfig.fees.add_period')}

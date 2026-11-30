@@ -544,6 +544,11 @@ raw config editing.
    missing), row → read-only view, Edit → seeded edit modal, and Save producing the whole-object body
    with the sibling type preserved — plus **pure unit tests** for the model helpers (rows, current
    period, period problems, merge, money formatting).
+9. **Multiple periods per type (append).** The edit modal SHALL author **several** effective-dated
+   periods (R2.3 / R5), not one: adding a period SHALL seed it **contiguously after the last one**
+   (`start_date` = previous `end_date` + 1 day, `end_date` = 31 Dec of that year, inheriting the
+   previous `fee_per_period` and `split_type`) so the gap-free/overlap rule is satisfied without
+   retyping dates. Seeding a same-year default (which would overlap and block Save) SHALL NOT ship.
 
 ## Assumptions and Decisions (resolved)
 

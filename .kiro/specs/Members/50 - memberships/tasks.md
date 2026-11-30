@@ -155,11 +155,12 @@ disabled; Python venv `backend/.venv`; scratch under repo-root `.agent-output/`;
   - [x] 11.2 Frontend surface — **DONE**
     - Types (`MembershipFeesCatalog` / `MembershipFeeEntry` / `MembershipFeePeriod`; `'membership_fees'` on `MembersWritableConfigId`), API (`getMembershipFees` / `writeMembershipFees`), pure model (`membershipFeesModel.ts`: `buildFeeRows`, `currentPeriodOf`, `periodProblems`, `withFeeEntry`, `formatMoney`), `MembershipFeesEditor` (one row per type, vocabulary ⊕ catalog), `MembershipFeeViewModal` (read-only → Edit), `MembershipFeeEditModal` (Formik + Yup, whole-object save), wired as a "Membership fees" tab in `MembersAdminPanel`; EN/NL `membersConfig.fees.*`.
     - Fixed during verification: the edit modal bound raw `<Input name=…>` (never connected to Formik — fields rendered empty and edits were dropped); now `Field as={Input|Select}` per the house pattern. `Center` is not exported by this Chakra build → the loader uses `Box textAlign="center"`.
-    - _Requirements: 14.1–14.5, 14.7_
+    - **Multiple periods (R14.9):** "Add period" seeded the CURRENT calendar year, which overlapped the existing period and was rejected by the contiguous/gap-free rule — so the form was instantly invalid and the catalog looked locked to one period. `nextPeriodAfter()` now seeds the CONTIGUOUS next period (`start` = previous end + 1 day, `end` = 31 Dec of that year, fee + split inherited; mid-season splits label `2026-07`), and the add button is `type="button"` on the live `values.periods`.
+    - _Requirements: 14.1–14.5, 14.7, 14.9_
   - [x] 11.3 UI tests — **DONE**
-    - `__tests__/membershipFeesModel.test.ts` (13): choices (incl. bare-string options), current period, rows (vocabulary + catalog-only), merge (sibling type preserved, EUR/HALF_UP seeding), period problems + `nextDay` rollover, money formatting.
-    - `__tests__/MembershipFeesEditor.test.tsx` (5): one row per type, row → read-only view, Edit → seeded edit modal, Save writes the WHOLE catalog preserving the sibling type, empty catalog still lists every type. Dashboard suite updated for the new tab.
-    - `npx vitest run …` → 18 passed; `pytest sam/tests -k membership_fee` → 60 passed.
+    - `__tests__/membershipFeesModel.test.ts` (18): choices (incl. bare-string options), current period, rows (vocabulary + catalog-only), merge (sibling type preserved, EUR/HALF_UP seeding), period problems + `nextDay` rollover, money formatting, and the period seeding (`defaultPeriod` / `nextPeriodAfter` — contiguous append, mid-season split, unsorted input).
+    - `__tests__/MembershipFeesEditor.test.tsx` (6): one row per type, row → read-only view, Edit → seeded edit modal, Save writes the WHOLE catalog preserving the sibling type, **Add period appends a contiguous next period and Save writes both**, empty catalog still lists every type. Dashboard suite updated for the new tab.
+    - `npx vitest run …` → 24 passed; `pytest sam/tests -k membership_fee` → 60 passed.
     - _Requirements: 14.8_
 
 ## Task Dependency Graph

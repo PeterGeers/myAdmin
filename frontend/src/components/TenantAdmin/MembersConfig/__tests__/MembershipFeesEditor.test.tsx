@@ -112,6 +112,38 @@ describe('MembershipFeesEditor — one row per membership type', () => {
     expect(body.fees.erelid).toEqual({ registration_fee: '0.00', periods: [] });
   });
 
+  it('Add period appends a CONTIGUOUS next period (gap-free) and Save writes both', async () => {
+    renderEditor();
+    fireEvent.click(await screen.findByTestId('membership-fees-row-gewoon_lid'));
+    fireEvent.click(await screen.findByTestId('membership-fees-view-edit-btn'));
+    await screen.findByTestId('membership-fees-edit-modal');
+
+    fireEvent.click(screen.getByTestId('membership-fees-add-period'));
+
+    // The second row appears seeded AFTER the first (2026-12-31 → 2027-01-01), inheriting the fee,
+    // so the form is valid immediately — a same-year default would overlap and block Save.
+    await waitFor(() =>
+      expect(screen.getByTestId('membership-fees-period-1')).toBeInTheDocument(),
+    );
+    expect((screen.getByTestId('membership-fees-start-1') as HTMLInputElement).value).toBe(
+      '2027-01-01',
+    );
+    expect((screen.getByTestId('membership-fees-end-1') as HTMLInputElement).value).toBe(
+      '2027-12-31',
+    );
+    expect((screen.getByTestId('membership-fees-fee-1') as HTMLInputElement).value).toBe('77.90');
+
+    fireEvent.click(screen.getByTestId('membership-fees-save'));
+
+    await waitFor(() => expect(mockWriteMembershipFees).toHaveBeenCalledTimes(1));
+    const body = mockWriteMembershipFees.mock.calls[0][0] as MembershipFeesCatalog;
+    expect(body.fees.gewoon_lid.periods.map((p) => p.start_date)).toEqual([
+      '2026-01-01',
+      '2027-01-01',
+    ]);
+    expect(body.fees.erelid).toEqual({ registration_fee: '0.00', periods: [] });
+  });
+
   it('every type is listed as not-configured when the catalog is empty', async () => {
     mockGetMembershipFees.mockResolvedValue({});
     renderEditor();
