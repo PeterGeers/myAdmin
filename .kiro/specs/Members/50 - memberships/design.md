@@ -286,6 +286,17 @@ Formik and silently renders empty.
 overlaps, gaps) plus the money/date regexes; the **SAM validator is the authority** (R2.7), so a
 client/server disagreement surfaces as the server's message, never a silent write.
 
+**Period authoring — append, never overlap.** The design decision fixes the period shape as a
+calendar-year season (`periods[]` = `period`, `fee_per_period`, `start_date`, `end_date`,
+`split_type`). The editor therefore seeds a new period with `nextPeriodAfter(last)`: `start_date` =
+previous `end_date` + 1 day, `end_date` = 31 Dec of that year, inheriting the previous
+`fee_per_period` and `split_type`. A same-year default would OVERLAP the existing period and the
+contiguous/gap-free rule (client **and** SAM) would reject the whole catalog — which is exactly the
+"only one period" symptom to avoid. So raising a rate is "Add period → change the amount", and a
+mid-season split is "Add period → shorten the previous `end_date`" (the new label reads `2026-07`).
+This is why the add button is `type="button"` inside the Formik `<Form>` and the pushed value comes
+from the live `values.periods`, not a constant.
+
 **Write shape.** `withFeeEntry(catalog, typeCode, entry)` returns the **whole** catalog with one type
 replaced, money normalized to decimal strings and periods sorted by `start_date`. That merge is the
 single place the UI builds a write body, because the whole-object PUT would erase every other type if

@@ -140,6 +140,46 @@ export function nextDay(iso: string): string {
   return d.toISOString().slice(0, 10);
 }
 
+/**
+ * The season default: the calendar year containing `todayIso` (design decision — "calendar-year
+ * is the default period shape"). Used for the FIRST period of a type.
+ */
+export function defaultPeriod(
+  todayIso: string = new Date().toISOString().slice(0, 10),
+): MembershipFeePeriod {
+  const year = todayIso.slice(0, 4) || String(new Date().getUTCFullYear());
+  return {
+    period: year,
+    fee_per_period: '0.00',
+    start_date: `${year}-01-01`,
+    end_date: `${year}-12-31`,
+    split_type: 'monthly',
+  };
+}
+
+/**
+ * The CONTIGUOUS next period after the last one — `start_date` = previous `end_date` + 1 day,
+ * `end_date` = 31 Dec of that year (a mid-season split therefore stays inside the calendar-year
+ * season, the default shape). It inherits the previous fee and split type, so raising a rate is
+ * "Add period → change the amount". Seeding a same-year default instead would OVERLAP and the
+ * contiguous/gap-free rule (client + SAM) rejects it.
+ */
+export function nextPeriodAfter(periods: MembershipFeePeriod[]): MembershipFeePeriod {
+  const sorted = normalizePeriods(periods ?? []);
+  const last = sorted[sorted.length - 1];
+  const start = last?.end_date ? nextDay(last.end_date) : '';
+  if (!start) return defaultPeriod();
+  const year = start.slice(0, 4);
+  return {
+    // A year's first segment is labelled `2026`; a mid-season split gets `2026-07`.
+    period: start.endsWith('-01-01') ? year : start.slice(0, 7),
+    fee_per_period: moneyToString(last.fee_per_period) || '0.00',
+    start_date: start,
+    end_date: `${year}-12-31`,
+    split_type: last.split_type === 'none' ? 'none' : 'monthly',
+  };
+}
+
 export type PeriodProblemCode = 'order' | 'contiguity';
 
 /** Period problems: an inverted range (`order`) or an overlap/gap (`contiguity`). */

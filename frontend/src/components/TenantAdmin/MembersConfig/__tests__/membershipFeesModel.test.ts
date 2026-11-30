@@ -9,9 +9,11 @@ import type { FieldConfig, MembershipFeesCatalog } from '../../../types/members'
 import {
   buildFeeRows,
   currentPeriodOf,
+  defaultPeriod,
   formatMoney,
   membershipTypeChoices,
   nextDay,
+  nextPeriodAfter,
   periodProblems,
   withFeeEntry,
 } from '../membershipFeesModel';
@@ -161,5 +163,64 @@ describe('formatMoney', () => {
   it('formats a decimal string and dashes an absent amount', () => {
     expect(formatMoney('77.9', 'EUR', 'en')).toMatch(/77\.90/);
     expect(formatMoney(null, 'EUR', 'en')).toBe('—');
+  });
+});
+
+describe('defaultPeriod / nextPeriodAfter', () => {
+  it('seeds the calendar-year season for a first period', () => {
+    expect(defaultPeriod('2026-06-15')).toEqual({
+      period: '2026',
+      fee_per_period: '0.00',
+      start_date: '2026-01-01',
+      end_date: '2026-12-31',
+      split_type: 'monthly',
+    });
+  });
+
+  it('appends a CONTIGUOUS next year and inherits fee + split', () => {
+    const last = {
+      period: '2026',
+      fee_per_period: '77.90',
+      start_date: '2026-01-01',
+      end_date: '2026-12-31',
+      split_type: 'monthly' as const,
+    };
+    const next = nextPeriodAfter([last]);
+    expect(next.start_date).toBe('2027-01-01');
+    expect(next.end_date).toBe('2027-12-31');
+    expect(next.period).toBe('2027');
+    expect(next.fee_per_period).toBe('77.90');
+    expect(next.split_type).toBe('monthly');
+    // the whole point: the appended period is VALID (gap-free) against the existing one
+    expect(periodProblems([last, next])).toEqual([]);
+  });
+
+  it('splits mid-season: starts the day after the previous end, ends at the season boundary', () => {
+    const first = {
+      period: '2026',
+      fee_per_period: '77.90',
+      start_date: '2026-01-01',
+      end_date: '2026-06-30',
+      split_type: 'none' as const,
+    };
+    const next = nextPeriodAfter([first]);
+    expect(next.start_date).toBe('2026-07-01');
+    expect(next.end_date).toBe('2026-12-31');
+    expect(next.period).toBe('2026-07');
+    expect(next.split_type).toBe('none');
+    expect(periodProblems([first, next])).toEqual([]);
+  });
+
+  it('falls back to the calendar-year default with no usable predecessor', () => {
+    expect(nextPeriodAfter([]).period).toBe(String(new Date().getUTCFullYear()));
+    expect(
+      nextPeriodAfter([{ period: 'x', fee_per_period: '1.00', start_date: '2026-01-01', end_date: '' }]),
+    ).toBeTruthy();
+  });
+
+  it('does not double-count an unsorted list (last = highest end_date)', () => {
+    const a = { period: '2027', fee_per_period: '80.00', start_date: '2027-01-01', end_date: '2027-12-31', split_type: 'monthly' as const };
+    const b = { period: '2026', fee_per_period: '77.90', start_date: '2026-01-01', end_date: '2026-12-31', split_type: 'monthly' as const };
+    expect(nextPeriodAfter([a, b]).start_date).toBe('2028-01-01');
   });
 });
