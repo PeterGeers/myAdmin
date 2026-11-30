@@ -134,6 +134,7 @@ vi.mock('../../../hooks/useTenantAdminSurfaces', () => ({
 vi.mock('../MembersConfig', () => ({
   MembersConfigEditor: () => <div data-testid="stub-members-config-editor" />,
   MembersMailConfigEditor: () => <div data-testid="stub-members-mail-editor" />,
+  MembershipFeesEditor: () => <div data-testid="stub-members-fees-editor" />,
   ApplicationFormBuilder: ({ tenant }: { tenant: string }) => (
     <div data-testid="stub-application-form-builder">builder:{tenant}</div>
   ),

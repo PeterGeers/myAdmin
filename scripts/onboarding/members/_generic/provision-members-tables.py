@@ -19,12 +19,13 @@ repository can never diverge on the key shape.
 
 Naming (SAM-plane convention — see ``23-aws-accounts.md`` / ``35-sam-module-architecture-sam.md``)
 -------------------------------------------------------------------------------------------------
-SAM-plane tables use a ``sam-`` name prefix with the environment as a **suffix**:
-``sam-members`` (prod) / ``sam-members-test`` (test/dev). The ``sam-`` prefix stays at the
-front so module-plane IAM can scope to ``arn:aws:dynamodb:*:*:table/sam-*`` (defense in depth
-over the ``tenant_id`` LeadingKeys). The table NAME is **not** hardcoded here — it is resolved
-from ``MEMBERS_TABLE`` via ``table_design.resolve_members_table_name()`` (fail-fast; a
-missing/blank var raises rather than guessing). This script never synthesizes a name.
+SAM-plane tables are per-environment with the environment as a ``test_`` **PREFIX** (steering 35
+rule 6): ``sam-members`` (prod) / ``test_sam-members`` (test/dev). The table NAME is **not**
+hardcoded here — it is resolved from ``MEMBERS_TABLE`` via
+``table_design.resolve_members_table_name()`` (fail-fast; a missing/blank var raises rather than
+guessing). The resolved value is pinned in ``sam/members/samconfig.toml`` (``MembersTableName``).
+IAM is scoped to the **exact** ``${MembersTableName}`` ARN (not a ``table/sam-*`` wildcard), so
+the name form is not IAM-sensitive. This script never synthesizes a name.
 
 Safety guards (aws-accounts.md guardrails)
 ------------------------------------------
@@ -61,7 +62,7 @@ Usage (from repo root, WSL)
       backend/.venv/bin/python scripts/onboarding/members/_generic/provision-members-tables.py --apply
 
   # Local emulator create / reset (endpoint set → --reset allowed):
-  MEMBERS_TABLE=sam-members-test AWS_REGION=eu-west-1 \
+  MEMBERS_TABLE=test_sam-members AWS_REGION=eu-west-1 \
       AWS_ENDPOINT_URL_DYNAMODB=http://localhost:8000 \
       backend/.venv/bin/python scripts/onboarding/members/_generic/provision-members-tables.py --apply --reset
 """
@@ -79,11 +80,14 @@ import sys
 _r = os.path.abspath(__file__)
 while _r != os.path.dirname(_r):
     _r = os.path.dirname(_r)
-    if os.path.isdir(os.path.join(_r, ".git")) or os.path.isdir(os.path.join(_r, ".kiro")):
+    if os.path.isdir(os.path.join(_r, ".git")) or os.path.isdir(
+        os.path.join(_r, ".kiro")
+    ):
         break
 if _r not in sys.path:
     sys.path.insert(0, _r)
 from scripts.onboarding._lib.paths import ensure_backend_src_on_path  # noqa: E402
+
 ensure_backend_src_on_path()
 
 from botocore.exceptions import ClientError
@@ -162,7 +166,9 @@ def _delete_table(dynamodb, client, name: str) -> None:
     client.get_waiter("table_not_exists").wait(TableName=name)
 
 
-def _print_plan(table_name: str, region: str, *, apply: bool, reset: bool, local: bool) -> None:
+def _print_plan(
+    table_name: str, region: str, *, apply: bool, reset: bool, local: bool
+) -> None:
     print("=" * 60)
     print("Provision plan — SAM-plane Members table (single-table design)")
     print("=" * 60)
@@ -171,13 +177,17 @@ def _print_plan(table_name: str, region: str, *, apply: bool, reset: bool, local
     print(f"  endpoint    : {'local emulator' if local else 'real AWS'}")
     print(f"  billing     : PAY_PER_REQUEST (on-demand)")
     print(f"  key schema  : PK {td.PARTITION_KEY_ATTR} (S), SK {td.SORT_KEY_ATTR} (S)")
-    print(f"  GSI         : {td.NAME_DOB_GSI_INDEX_NAME} "
-          f"(HASH {td.PARTITION_KEY_ATTR}, RANGE {td.NAME_DOB_KEY_ATTR}) — dup-flag (D25)")
+    print(
+        f"  GSI         : {td.NAME_DOB_GSI_INDEX_NAME} "
+        f"(HASH {td.PARTITION_KEY_ATTR}, RANGE {td.NAME_DOB_KEY_ATTR}) — dup-flag (D25)"
+    )
     print(f"  mode        : {'APPLY' if apply else 'DRY-RUN (creates nothing)'}")
     print(f"  reset       : {reset}")
     print("  scope       : ONE table (members/memberships/delegates/payments/counters/")
     print("                uniqueness-guard/catalog fold into it via the SK composite)")
-    print("  additive    : legacy Members/Counters/Payments/Memberships tables untouched")
+    print(
+        "  additive    : legacy Members/Counters/Payments/Memberships tables untouched"
+    )
     print("  IAM         : bind principal to sam-* / tenant partition separately —")
     print("                see table_design.LEADING_KEYS_IAM_POLICY_PLAN")
     print("=" * 60)
@@ -225,8 +235,10 @@ def provision(
         exists = False
 
     if not exists:
-        print(f"[{table_name}] creating (PK={td.PARTITION_KEY_ATTR}, "
-              f"SK={td.SORT_KEY_ATTR}, on-demand)...")
+        print(
+            f"[{table_name}] creating (PK={td.PARTITION_KEY_ATTR}, "
+            f"SK={td.SORT_KEY_ATTR}, on-demand)..."
+        )
         _create_table(dynamodb, client, table_name)
         status = "created"
     else:
@@ -237,8 +249,10 @@ def provision(
     print("Provision summary")
     print("=" * 60)
     print(f"  table : {table_name} ({status})")
-    print("  next  : bind IAM to sam-* / tenant partition "
-          "(table_design.LEADING_KEYS_IAM_POLICY_PLAN)")
+    print(
+        "  next  : bind IAM to sam-* / tenant partition "
+        "(table_design.LEADING_KEYS_IAM_POLICY_PLAN)"
+    )
     print("=" * 60)
     return 0
 

@@ -32,6 +32,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .fixed_fields import FieldGroup, FieldType
+from .membership_fees import compute_member_fee
 
 __all__ = [
     "CALCULATED_FIELDS",
@@ -197,6 +198,53 @@ def _derive_application_year(record: Mapping[str, Any]) -> int | None:
     return joined.year if joined is not None else None
 
 
+#: Currency code → display symbol (the derived fee presents a currency-formatted string, R12.3).
+_CURRENCY_SYMBOLS = {"EUR": "€", "USD": "$", "GBP": "£"}
+
+
+def _format_money(amount, currency) -> str:
+    """Format a ``Decimal`` amount as a currency string (e.g. ``"€ 77.90"``), R12.3."""
+    code = (currency or "EUR").strip().upper()
+    symbol = _CURRENCY_SYMBOLS.get(code)
+    return f"{symbol} {amount:.2f}" if symbol else f"{code} {amount:.2f}"
+
+
+def _derive_membership_fee(record, context) -> str | None:
+    """Derive ``membership_fee`` from the tenant fee catalog (context-aware, spec R12).
+
+    Unlike the record-pure calculated fields, the fee needs the tenant's ``config#membership_fees``
+    catalog, which is NOT part of the member record — it arrives in ``context["fee_catalog"]``
+    (loaded once per invocation, R12.11). Resolves the member's ``membership_type`` → its catalog
+    entry → the applicable fee (via :func:`compute_member_fee`, the R4/R5 tenure rule) and formats
+    it as a currency string. Missing catalog / type / fee entry / covering period → ``None`` (the
+    field is simply not shown), never a raise.
+    """
+    ctx = context or {}
+    catalog = ctx.get("fee_catalog")
+    if not isinstance(catalog, Mapping):
+        return None
+    fees = catalog.get("fees")
+    if not isinstance(fees, Mapping):
+        return None
+    membership = _membership(record)
+    type_code = _s(membership.get("membership_type"))
+    if not type_code:
+        return None
+    fee_entry = fees.get(type_code)
+    if not isinstance(fee_entry, Mapping):
+        return None
+    reference = ctx.get("today") or _dt.date.today()
+    amount = compute_member_fee(
+        fee_entry,
+        membership.get("joined_date"),
+        reference,
+        rounding=catalog.get("rounding") or "HALF_UP",
+    )
+    if amount is None:
+        return None
+    return _format_money(amount, catalog.get("currency"))
+
+
 # ── The calculated-field definition ───────────────────────────────────────────────────
 
 
@@ -220,6 +268,10 @@ class CalculatedField:
     show_when: Mapping[str, Any] | None = None
     order: int = 0
     compute: Callable[[Mapping[str, Any]], Any] | None = None
+    #: CONTEXT-AWARE derivation (optional). Set for a field that needs tenant config the member
+    #: record does not carry (the fee catalog for ``membership_fee``, R12); :meth:`evaluate` then
+    #: passes the caller-supplied ``context`` to it instead of calling ``compute``.
+    context_compute: Callable[[Mapping[str, Any], Mapping[str, Any]], Any] | None = None
 
     def dotted_key(self) -> str:
         """Fully-qualified path of the calculated field, e.g. ``personal.display_name``."""
@@ -229,8 +281,16 @@ class CalculatedField:
         """The field's base display group — its explicit value, else its storage group."""
         return self.functional_group or self.group.value
 
-    def evaluate(self, record: Mapping[str, Any]) -> Any:
-        """Compute the derived value for ``record`` (``None`` when inputs are absent)."""
+    def evaluate(
+        self, record: Mapping[str, Any], context: Mapping[str, Any] | None = None
+    ) -> Any:
+        """Compute the derived value for ``record`` (``None`` when inputs are absent).
+
+        ``context`` carries tenant config a context-aware derivation needs (e.g. the fee catalog
+        for ``membership_fee``); record-pure fields ignore it.
+        """
+        if self.context_compute is not None:
+            return self.context_compute(record, context or {})
         return self.compute(record) if self.compute is not None else None
 
 
@@ -318,6 +378,16 @@ CALCULATED_FIELDS: tuple[CalculatedField, ...] = (
         order=95,
         compute=_derive_application_year,
     ),
+    CalculatedField(
+        key="membership_fee",
+        group=FieldGroup.MEMBERSHIP,  # derived; grouped under membership for ordering
+        type=FieldType.STRING,  # a currency-formatted string, never stored
+        label={"nl": "Lidmaatschapsbijdrage", "en": "Membership fee"},
+        inputs=("membership.membership_type", "membership.joined_date"),
+        functional_group="membership",
+        order=50,
+        context_compute=_derive_membership_fee,
+    ),
 )
 
 # Fail fast at import time on a duplicate calculated key, or a collision with a fixed field key —
@@ -348,11 +418,14 @@ def calculated_field_by_key(dotted_key: str) -> CalculatedField | None:
     return _CALC_BY_DOTTED.get(dotted_key)
 
 
-def compute_calculated_fields(record: Mapping[str, Any]) -> dict[str, Any]:
+def compute_calculated_fields(
+    record: Mapping[str, Any], context: Mapping[str, Any] | None = None
+) -> dict[str, Any]:
     """Compute every calculated field for ``record`` → ``{dotted_key: value|None}``.
 
     A convenience for the presentation layer (list/modal projection): derives all calculated
-    values in one pass. Never stored, never raises — a field whose inputs are absent maps to
-    ``None`` (the frontend simply omits it).
+    values in one pass. ``context`` carries tenant config a context-aware field needs (the fee
+    catalog for ``membership_fee``); record-pure fields ignore it. Never stored, never raises — a
+    field whose inputs are absent maps to ``None`` (the frontend simply omits it).
     """
-    return {c.dotted_key(): c.evaluate(record) for c in CALCULATED_FIELDS}
+    return {c.dotted_key(): c.evaluate(record, context) for c in CALCULATED_FIELDS}

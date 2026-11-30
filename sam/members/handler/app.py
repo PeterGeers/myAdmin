@@ -501,6 +501,30 @@ class _ProjectionFormSlugProvider:
 _FORM_SLUG_PROVIDER = _ProjectionFormSlugProvider()
 
 
+class _ProjectionMembershipFeesProvider:
+    """A thin fee-catalog read indirection over a per-call fresh reader (spec 50, R12.11).
+
+    The :class:`MembershipService` is a lazy module-level singleton; the derived ``membership_fee``
+    calculated field needs the tenant's ``config#membership_fees`` catalog. To reflect a freshly
+    re-projected catalog edit without rebuilding the service per request, this stable indirection
+    delegates each ``get_membership_fees`` call to a FRESH :class:`MembersProjectionReader` (one
+    partition Query, cached within that one reader for the whole member loop). Honours the overlay
+    test override seam. Empty-is-valid is owned by the reader (missing row → ``{}``).
+    """
+
+    def get_membership_fees(self, tenant_id: str):
+        if _OVERLAY_PROVIDER_OVERRIDE is not None and hasattr(
+            _OVERLAY_PROVIDER_OVERRIDE, "get_membership_fees"
+        ):
+            return _OVERLAY_PROVIDER_OVERRIDE.get_membership_fees(tenant_id)
+        return _new_projection_reader().get_membership_fees(tenant_id)
+
+
+#: The fee-catalog provider handed to the domain service — a stable indirection that reads a fresh
+#: projection each call (see :class:`_ProjectionMembershipFeesProvider`).
+_MEMBERSHIP_FEES_PROVIDER = _ProjectionMembershipFeesProvider()
+
+
 #: The default-page-size provider handed to the domain service — a stable indirection that
 #: reads a fresh projection each call (see :class:`_ProjectionDefaultPageSizeProvider`).
 _DEFAULT_PAGE_SIZE_PROVIDER: DefaultPageSizeProvider = (
@@ -573,6 +597,7 @@ def _get_membership_service() -> MembershipService:
             config_status_provider=_CONFIG_STATUS_PROVIDER,
             default_page_size_provider=_DEFAULT_PAGE_SIZE_PROVIDER,
             form_slug_provider=_FORM_SLUG_PROVIDER,
+            membership_fees_provider=_MEMBERSHIP_FEES_PROVIDER,
             scheduler_port=EventBridgeSchedulerApi(),
         )
     return _SERVICE

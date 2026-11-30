@@ -49,6 +49,22 @@ dropdown (enum) field — its allowed values.
 - Your edit saves directly to the module's own config and takes effect on the next read — there
   is no MySQL copy / projection delay for field config any more.
 
+## 1a. Membership fees — the price per type
+
+Each membership type can carry a **fee**, and the member overview shows each member's fee as a
+**read-only column** ("Lidmaatschapsbijdrage" / "Membership fee") derived from their type — the
+fee is **not stored** on the member.
+
+- The fee catalog is **one record per tenant**, keyed by the same type codes as the
+  `membership_type` dropdown. Per type you set a **registration fee** (new members only) and a
+  **fee per period** (e.g. a calendar year or a season).
+- A **new member** who joins mid-period pays a **prorated** share of the period fee (the join month
+  counts as a full month) **plus the registration fee**; an **existing member** simply shows the
+  **current period's fee** (no proration, no registration).
+- Editing fees is a **Tenant Administrator** action, saved directly to the module's config.
+- There is **no billing or payment** here — the fee is a derived, read-only figure. (VAT/tax is
+  handled by invoicing, not here.)
+
 ## 2. Scope — who may see which members (access control)
 
 Scope restricts users who should NOT see the whole dataset to only the slice they're granted. It

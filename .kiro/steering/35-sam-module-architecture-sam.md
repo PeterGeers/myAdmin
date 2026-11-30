@@ -103,6 +103,14 @@ def handler(event, context=None):
    stack can only reach `test_*` tables and a PROD stack only the unprefixed ones (defense
    in depth over the `tenant_id` LeadingKeys). See `23-aws-accounts.md` and the
    test-environment spec (`.kiro/specs/Common/test-environment/`).
+   > **Source of truth + retired suffix form.** The RESOLVED names are pinned in each module's
+   > committed `samconfig.toml` (`MembersTableName` / `GovernanceProjectionTableName` under
+   > `[prod|test].deploy.parameters`) — that file, not a docstring, is authoritative. The earlier
+   > `sam-<module>-test` **suffix** form is RETIRED: a few stale docstrings used it
+   > (`sam/members/repository/_table_schema.py`,
+   > `scripts/onboarding/members/_generic/provision-members-tables.py`) and were corrected to the
+   > `test_`-prefix form. IAM scopes the EXACT `${MembersTableName}` ARN, so the name form is not
+   > IAM-sensitive (any `table/sam-*` wildcard note is stale).
 
 ## Stack-per-environment (the SAM compute plane's TEST/PROD split)
 

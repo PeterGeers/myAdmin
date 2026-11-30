@@ -1,0 +1,165 @@
+/**
+ * membershipFeesModel — PURE unit tests (spec 50, R14).
+ *
+ * One row per membership type (vocabulary ⊕ catalog), the CURRENT period, the whole-object write
+ * merge (other types never lost), and the period contiguity/overlap rule the SAM validator enforces.
+ */
+import { describe, expect, it } from 'vitest';
+import type { FieldConfig, MembershipFeesCatalog } from '../../../types/members';
+import {
+  buildFeeRows,
+  currentPeriodOf,
+  formatMoney,
+  membershipTypeChoices,
+  nextDay,
+  periodProblems,
+  withFeeEntry,
+} from '../membershipFeesModel';
+
+const fieldConfig = {
+  fields: [
+    {
+      key: 'membership_type',
+      group: 'membership',
+      type: 'enum',
+      options: [
+        { value: 'erelid', label: { nl: 'Erelid', en: 'Honorary' }, allowed: false, order: 20 },
+        { value: 'gewoon_lid', label: { nl: 'Gewoon lid', en: 'Standard' }, allowed: true, order: 10 },
+      ],
+    },
+  ],
+} as unknown as FieldConfig;
+
+const catalog: MembershipFeesCatalog = {
+  currency: 'EUR',
+  rounding: 'HALF_UP',
+  fees: {
+    gewoon_lid: {
+      registration_fee: '12.00',
+      periods: [
+        {
+          period: '2026',
+          fee_per_period: '77.90',
+          start_date: '2026-01-01',
+          end_date: '2026-12-31',
+          split_type: 'monthly',
+        },
+      ],
+    },
+  },
+};
+
+describe('membershipTypeChoices', () => {
+  it('reads the membership_type inline options in (order, value) order', () => {
+    const choices = membershipTypeChoices(fieldConfig, 'nl');
+    expect(choices.map((c) => c.value)).toEqual(['gewoon_lid', 'erelid']);
+    expect(choices[0].label).toBe('Gewoon lid');
+    expect(choices[1].allowed).toBe(false);
+  });
+
+  it('accepts a bare string option list', () => {
+    const cfg = { fields: [{ key: 'membership_type', options: ['a', 'b'] }] } as unknown as FieldConfig;
+    expect(membershipTypeChoices(cfg).map((c) => c.value)).toEqual(['a', 'b']);
+  });
+
+  it('returns [] when the field or config is absent', () => {
+    expect(membershipTypeChoices(null)).toEqual([]);
+    expect(membershipTypeChoices({ fields: [] } as unknown as FieldConfig)).toEqual([]);
+  });
+});
+
+describe('currentPeriodOf', () => {
+  it('finds the period containing today', () => {
+    expect(currentPeriodOf(catalog.fees.gewoon_lid, '2026-06-15')?.period).toBe('2026');
+  });
+
+  it('returns null outside every period or for a missing entry', () => {
+    expect(currentPeriodOf(catalog.fees.gewoon_lid, '2027-01-01')).toBeNull();
+    expect(currentPeriodOf(null, '2026-06-15')).toBeNull();
+  });
+});
+
+describe('buildFeeRows', () => {
+  it('lists every membership type, configured or not, and catalog-only keys', () => {
+    const withOrphan = {
+      ...catalog,
+      fees: {
+        ...catalog.fees,
+        sponsor: { registration_fee: '0.00', periods: [] },
+      },
+    };
+    const rows = buildFeeRows(fieldConfig, withOrphan, 'nl', '2026-06-15');
+    const byCode = new Map(rows.map((r) => [r.typeCode, r]));
+    expect(byCode.get('gewoon_lid')?.configured).toBe(true);
+    expect(byCode.get('gewoon_lid')?.currentPeriod?.fee_per_period).toBe('77.90');
+    expect(byCode.get('erelid')?.configured).toBe(false);
+    expect(byCode.get('erelid')?.currentPeriod).toBeNull();
+    // catalog-only type is surfaced (fee authored before the vocabulary)
+    expect(byCode.get('sponsor')?.configured).toBe(true);
+  });
+});
+
+describe('withFeeEntry', () => {
+  it('replaces ONE type and preserves every other type (whole-object write)', () => {
+    const other = { registration_fee: '0.00', periods: [] };
+    const seeded = { ...catalog, fees: { ...catalog.fees, erelid: other } };
+    const body = withFeeEntry(seeded, 'gewoon_lid', {
+      registration_fee: '15',
+      periods: [
+        {
+          period: '2026',
+          fee_per_period: '80',
+          start_date: '2026-01-01',
+          end_date: '2026-12-31',
+          split_type: 'none',
+        },
+      ],
+    });
+    expect(body.fees.gewoon_lid.registration_fee).toBe('15');
+    expect(body.fees.gewoon_lid.periods[0].fee_per_period).toBe('80');
+    expect(body.fees.erelid).toEqual(other);
+    expect(body.currency).toBe('EUR');
+  });
+
+  it('seeds EUR / HALF_UP when the catalog is absent', () => {
+    const body = withFeeEntry(null, 'gewoon_lid', { registration_fee: '0', periods: [] });
+    expect(body).toEqual({ currency: 'EUR', rounding: 'HALF_UP', fees: { gewoon_lid: { registration_fee: '0', periods: [] } } });
+  });
+});
+
+describe('periodProblems / nextDay', () => {
+  const p = (s: string, e: string) => ({
+    period: s,
+    fee_per_period: '1.00',
+    start_date: s,
+    end_date: e,
+    split_type: 'monthly' as const,
+  });
+
+  it('accepts a gap-free, non-overlapping sequence', () => {
+    expect(periodProblems([p('2026-01-01', '2026-12-31'), p('2027-01-01', '2027-12-31')])).toEqual([]);
+  });
+
+  it('flags an overlap/gap as contiguity', () => {
+    expect(periodProblems([p('2026-01-01', '2026-12-31'), p('2027-02-01', '2027-12-31')])[0].code).toBe('contiguity');
+    expect(periodProblems([p('2026-01-01', '2026-12-31'), p('2026-12-31', '2027-12-31')])[0].code).toBe('contiguity');
+  });
+
+  it('flags an inverted range as order', () => {
+    const problems = periodProblems([p('2026-12-31', '2026-01-01')]);
+    expect(problems.some((x) => x.code === 'order')).toBe(true);
+  });
+
+  it('nextDay rolls over month/year boundaries', () => {
+    expect(nextDay('2026-12-31')).toBe('2027-01-01');
+    expect(nextDay('2026-02-28')).toBe('2026-03-01');
+    expect(nextDay('')).toBe('');
+  });
+});
+
+describe('formatMoney', () => {
+  it('formats a decimal string and dashes an absent amount', () => {
+    expect(formatMoney('77.9', 'EUR', 'en')).toMatch(/77\.90/);
+    expect(formatMoney(null, 'EUR', 'en')).toBe('—');
+  });
+});

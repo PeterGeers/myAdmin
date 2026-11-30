@@ -748,3 +748,39 @@ export interface ScopeDimensionOption {
   /** The member field the dimension binds to, when the config carries one (R6.3). */
   field?: string;
 }
+/** One effective-dated fee period on a membership type (spec 50, R5). */
+export interface MembershipFeePeriod {
+  /** Free-form period label (e.g. "2026" or "2025/2026"). */
+  period: string;
+  /** The fee for the WHOLE period (money as served: a decimal string). */
+  fee_per_period: string | number;
+  /** ISO date (YYYY-MM-DD) the period starts. */
+  start_date: string;
+  /** ISO date (YYYY-MM-DD) the period ends. */
+  end_date: string;
+  /** `monthly` prorates a mid-period join; `none` charges the full period fee. */
+  split_type: 'monthly' | 'none';
+}
+
+/** The money configured for ONE membership type (spec 50, R2). */
+export interface MembershipFeeEntry {
+  /** One-off fee for a NEW member (0 allowed). */
+  registration_fee: string | number;
+  /** Effective-dated history — non-overlapping, gap-free (validated on write). */
+  periods: MembershipFeePeriod[];
+}
+
+/**
+ * The tenant's whole fee catalog — `config#membership_fees` (spec 50, R2). Served by
+ * `GET /members/config/membership_fees` (TenantAdmin) and authored whole-object through
+ * `PUT /members/config/membership_fees`. Keyed by the SAME codes as the `membership_type`
+ * field's inline `options` (a soft foreign key).
+ */
+export interface MembershipFeesCatalog {
+  /** ISO-4217 code (default "EUR"). */
+  currency: string;
+  /** Rounding mode token (default "HALF_UP"). */
+  rounding: string;
+  /** Per-type money, keyed by membership-type code. */
+  fees: Record<string, MembershipFeeEntry>;
+}

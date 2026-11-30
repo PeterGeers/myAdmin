@@ -85,7 +85,10 @@ def test_route_map_covers_eighteen_behaviours_total():
     # config#fields via a Change-Op) = 50.
     # ...plus the AI template-improve route (POST /members/templates/{template_id}/ai-improve,
     # ai_improve_template; analytics group) = 51.
-    assert len(ROUTES) == 51
+    # ...plus the fee-catalog READ route for the TenantAdmin fee editor (spec 50 Task 11.1 /
+    # R14.6 — GET /members/config/membership_fees, members:admin; the SAME
+    # config#membership_fees record the derived `membership_fee` field consumes) = 52.
+    assert len(ROUTES) == 52
 
 
 def test_route_map_groups_match_the_design_c1_counts():
@@ -111,7 +114,9 @@ def test_route_map_groups_match_the_design_c1_counts():
     # PLUS the two Layer-1 look-and-feel authoring routes (spec 15 Task 8 — GET/PUT
     # /members/look-and-feel, members:admin), also grouped with the admin-config surface =
     # MEMBER is 16.
-    assert len(routes_by_group(RouteGroup.MEMBER)) == 16
+    # PLUS the fee-catalog READ route for the TenantAdmin fee editor (spec 50 Task 11.1 / R14.6
+    # — GET /members/config/membership_fees, members:admin), also admin-config = MEMBER is 17.
+    assert len(routes_by_group(RouteGroup.MEMBER)) == 17
     # Membership lifecycle is 5 after the two transition routes were retired
     # (retire-members-status-lifecycle-engine): create + list + get + update + delete.
     assert len(routes_by_group(RouteGroup.MEMBERSHIP)) == 5
@@ -150,6 +155,10 @@ def test_route_map_includes_each_named_behaviour():
         # config#fields CHANGE-OP write (spec 03 Task 2.7 — PUT /members/config/fields;
         # a Change-Op list body, declared before the generic write_config so the literal wins)
         "write_config_fields",
+        # Fee-catalog READ for the TenantAdmin fee editor (spec 50 Task 11.1 / R14.6 —
+        # GET /members/config/membership_fees, members:admin; the same record the derived
+        # membership_fee field consumes)
+        "get_membership_fees",
         # (The Application Form Builder server-side live-preview route `preview_application`
         #  POST /members/application-preview was RETIRED — spec 12 redesign C / R3, task 5.2:
         #  preview is now in-browser — so it is no longer in the route map.)

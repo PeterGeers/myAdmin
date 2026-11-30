@@ -1,0 +1,121 @@
+/**
+ * MembershipFeesEditor — the TenantAdmin fee surface (spec 50, R14; steering 32/33).
+ *
+ * Asserts the members-table-like flow: ONE ROW PER MEMBERSHIP TYPE, row click → read-only VIEW
+ * modal, explicit Edit → EDIT modal, and Save writing the WHOLE catalog (other types preserved).
+ * Services are mocked at the `membersApiService` edge; the real i18n renders the labels.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import React from 'react';
+import { I18nextProvider } from 'react-i18next';
+import { fireEvent, render, screen, waitFor } from '../../../../test-utils';
+import i18n from '../../../../i18n';
+import { MembershipFeesEditor } from '../MembershipFeesEditor';
+import type { FieldConfig, MembershipFeesCatalog } from '../../../../types/members';
+
+const mockGetFieldConfig = vi.fn();
+const mockGetMembershipFees = vi.fn();
+const mockWriteMembershipFees = vi.fn();
+
+vi.mock('../../../../services/membersApiService', () => ({
+  getFieldConfig: (...a: unknown[]) => mockGetFieldConfig(...a),
+  getMembershipFees: (...a: unknown[]) => mockGetMembershipFees(...a),
+  writeMembershipFees: (...a: unknown[]) => mockWriteMembershipFees(...a),
+}));
+
+const fieldConfig = {
+  fields: [
+    {
+      key: 'membership_type',
+      group: 'membership',
+      type: 'enum',
+      options: [
+        { value: 'gewoon_lid', label: { nl: 'Gewoon lid', en: 'Standard' }, allowed: true, order: 10 },
+        { value: 'erelid', label: { nl: 'Erelid', en: 'Honorary' }, allowed: false, order: 20 },
+      ],
+    },
+  ],
+} as unknown as FieldConfig;
+
+const catalog: MembershipFeesCatalog = {
+  currency: 'EUR',
+  rounding: 'HALF_UP',
+  fees: {
+    gewoon_lid: {
+      registration_fee: '12.00',
+      periods: [
+        {
+          period: '2026',
+          fee_per_period: '77.90',
+          start_date: '2026-01-01',
+          end_date: '2026-12-31',
+          split_type: 'monthly',
+        },
+      ],
+    },
+    erelid: { registration_fee: '0.00', periods: [] },
+  },
+};
+
+function renderEditor() {
+  return render(
+    <I18nextProvider i18n={i18n}>
+      <MembershipFeesEditor />
+    </I18nextProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockGetFieldConfig.mockResolvedValue(fieldConfig);
+  mockGetMembershipFees.mockResolvedValue(catalog);
+  mockWriteMembershipFees.mockResolvedValue({ success: true, configId: 'membership_fees', version: '7' });
+});
+
+describe('MembershipFeesEditor — one row per membership type', () => {
+  it('renders a row for every type, configured or not', async () => {
+    renderEditor();
+    expect(await screen.findByTestId('membership-fees-row-gewoon_lid')).toBeInTheDocument();
+    expect(screen.getByTestId('membership-fees-row-erelid')).toBeInTheDocument();
+  });
+
+  it('row click opens the READ-ONLY view modal (no edit form)', async () => {
+    renderEditor();
+    fireEvent.click(await screen.findByTestId('membership-fees-row-gewoon_lid'));
+    expect(await screen.findByTestId('membership-fees-view-modal')).toBeInTheDocument();
+    // The registration amount is shown, formatted for the locale.
+    expect(screen.getAllByText(/12[.,]00/).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('membership-fees-edit-modal')).not.toBeInTheDocument();
+  });
+
+  it('Edit in the view modal opens the edit modal, seeded with the entry', async () => {
+    renderEditor();
+    fireEvent.click(await screen.findByTestId('membership-fees-row-gewoon_lid'));
+    fireEvent.click(await screen.findByTestId('membership-fees-view-edit-btn'));
+    expect(await screen.findByTestId('membership-fees-edit-modal')).toBeInTheDocument();
+    expect((screen.getByTestId('membership-fees-registration') as HTMLInputElement).value).toBe('12.00');
+  });
+
+  it('Save writes the WHOLE catalog with only this type replaced', async () => {
+    renderEditor();
+    fireEvent.click(await screen.findByTestId('membership-fees-row-gewoon_lid'));
+    fireEvent.click(await screen.findByTestId('membership-fees-view-edit-btn'));
+    const input = await screen.findByTestId('membership-fees-registration');
+    fireEvent.change(input, { target: { value: '15.00' } });
+    fireEvent.click(screen.getByTestId('membership-fees-save'));
+
+    await waitFor(() => expect(mockWriteMembershipFees).toHaveBeenCalledTimes(1));
+    const body = mockWriteMembershipFees.mock.calls[0][0] as MembershipFeesCatalog;
+    expect(body.currency).toBe('EUR');
+    expect(body.fees.gewoon_lid.registration_fee).toBe('15.00');
+    // the sibling type is preserved — a partial body would erase it
+    expect(body.fees.erelid).toEqual({ registration_fee: '0.00', periods: [] });
+  });
+
+  it('every type is listed as not-configured when the catalog is empty', async () => {
+    mockGetMembershipFees.mockResolvedValue({});
+    renderEditor();
+    expect(await screen.findByTestId('membership-fees-row-gewoon_lid')).toBeInTheDocument();
+    expect(screen.getByTestId('membership-fees-row-erelid')).toBeInTheDocument();
+  });
+});

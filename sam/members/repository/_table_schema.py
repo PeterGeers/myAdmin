@@ -11,9 +11,11 @@ from typing import Any
 # --- Config (fail-fast, reuses the T0 client) ------------------------------
 
 #: The Members table-name env var. The value is the full SAM-plane table name —
-#: ``sam-members`` (prod) / ``sam-members-test`` (test/dev), the ``sam-`` prefix convention
-#: with the environment as a *suffix* — so this module never synthesizes a name: it refuses
-#: to guess (no-dangerous-fallback, mirrors ``PROJECTION_TABLE_ENV_VAR``).
+#: ``sam-members`` (prod) / ``test_sam-members`` (test/dev), the environment as a ``test_``
+#: *PREFIX* (steering 35 rule 6) — so this module never synthesizes a name: it refuses
+#: to guess (no-dangerous-fallback, mirrors ``PROJECTION_TABLE_ENV_VAR``). The resolved name is
+#: pinned in ``sam/members/samconfig.toml`` (``MembersTableName``); IAM scopes the EXACT ARN, so
+#: the name form is not IAM-sensitive.
 MEMBERS_TABLE_ENV_VAR = "MEMBERS_TABLE"
 
 

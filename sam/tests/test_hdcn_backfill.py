@@ -1006,7 +1006,7 @@ runner = _load_runner_module()
 @pytest.fixture()
 def members_env(monkeypatch):
     """MEMBERS_TABLE + region set (fail-fast resolution passes); no endpoint (irrelevant here)."""
-    monkeypatch.setenv(td.MEMBERS_TABLE_ENV_VAR, "sam-members-test")
+    monkeypatch.setenv(td.MEMBERS_TABLE_ENV_VAR, "test_sam-members")
     monkeypatch.setenv("AWS_REGION", "eu-west-1")
     monkeypatch.delenv("AWS_ENDPOINT_URL_DYNAMODB", raising=False)
     return monkeypatch
@@ -1031,7 +1031,7 @@ class TestRunnerDryRun:
         out = capsys.readouterr().out
         assert "fidelity report" in out
         assert "DRY-RUN" in out
-        assert "sam-members-test" in out  # resolved target table
+        assert "test_sam-members" in out  # resolved target table
         assert "per-field mapping summary" in out
         assert "source rows   : 4" in out
 

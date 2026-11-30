@@ -17,7 +17,10 @@ serving), the application app, and member analytics. Numbered prefixes indicate 
 | 11 - application-form-builder | active | Application form builder. | [11 - application-form-builder](11%20-%20application-form-builder) |
 | 12 - application-form-serving-redesign | active | Application form serving redesign. | [12 - application-form-serving-redesign](12%20-%20application-form-serving-redesign) |
 | 13 - application-form-rendering-polish | active | Application form rendering polish. | [13 - application-form-rendering-polish](13%20-%20application-form-rendering-polish) |
+| 14 - public-pages-multi-tenant-serving | active | Public pages multi-tenant serving. | [14 - public-pages-multi-tenant-serving](14%20-%20public-pages-multi-tenant-serving) |
+| 15 - sam-page-look-and-feel | active | SAM page look and feel. | [15 - sam-page-look-and-feel](15%20-%20sam-page-look-and-feel) |
 | 20 - member-analytics | active | Member analytics. | [20 - member-analytics](20%20-%20member-analytics) |
+| 50 - memberships | active | Membership-type vocabulary + fee catalog; derived fee calculated field. | [50 - memberships](50%20-%20memberships) |
 | members-overview-tweaks | active | Members overview tweaks. | [members-overview-tweaks](members-overview-tweaks) |
 
 > Note: `root-cause-analysis.md` is a loose working note in this area, not a spec folder.

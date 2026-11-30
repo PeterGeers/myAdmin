@@ -197,6 +197,7 @@ class MembershipService(
         default_page_size_provider: DefaultPageSizeProvider | None = None,
         consent_notice_provider: ConsentNoticeProvider | None = None,
         form_slug_provider: object | None = None,
+        membership_fees_provider: object | None = None,
         scheduler_port: SchedulerApiPort | None = None,
     ):
         self._repo = repository
@@ -209,6 +210,12 @@ class MembershipService(
         # "no EventBridge wiring" — the schedule CRUD then persists records only (preserving the
         # pure-domain / pre-5.3 behaviour), so a unit test of the CRUD need not supply one.
         self._scheduler: SchedulerApiPort | None = scheduler_port
+        # The fee-catalog read seam (spec 50 - memberships, R12.11): supplies the tenant's
+        # `config#membership_fees` catalog to the derived `membership_fee` calculated field. Any
+        # object exposing `get_membership_fees(tenant_id) -> Mapping` — in production the
+        # `_ProjectionMembershipFeesProvider` fresh-reader indirection, a fake in tests. None →
+        # the fee field is simply not shown (the service stays usable without it).
+        self._membership_fees_provider = membership_fees_provider
         self._overlay_provider = (
             overlay_provider
             if overlay_provider is not None

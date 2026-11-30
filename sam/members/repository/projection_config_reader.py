@@ -88,12 +88,14 @@ from __future__ import annotations
 from sam.members.repository._config_reader_base import (  # noqa: F401
     _CONFIG_ID_FIELDS,
     _CONFIG_ID_MAIL,
+    _CONFIG_ID_MEMBERSHIP_FEES,
     _CONFIG_ID_SCOPE,
     _ConfigReaderBase,
     _normalize_functional_groups,
 )
 from sam.members.repository._fields_overlay_reader import _FieldOverlayReadMixin
 from sam.members.repository._mail_config_reader import _MailConfigReadMixin
+from sam.members.repository._membership_fees_reader import _MembershipFeesReadMixin
 from sam.members.repository._scope_reader import _ScopeReadMixin
 
 __all__ = ["MembersProjectionReader"]
@@ -103,6 +105,7 @@ class MembersProjectionReader(
     _FieldOverlayReadMixin,
     _ScopeReadMixin,
     _MailConfigReadMixin,
+    _MembershipFeesReadMixin,
     _ConfigReaderBase,
 ):
     """Read-only Members config/grant reader backed by the governance projection (C4).
