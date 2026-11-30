@@ -1014,6 +1014,8 @@ _NON_ATTRIBUTE_DATACLASS_FIELDS: dict[str, str] = {
     "CatalogField.storage_group, not a vocabulary attribute",
     "compute": "the pure derivation function of a calculated field — its `inputs` are modelled "
     "(→ calculated_from), the callable itself is not a declared attribute",
+    "context_compute": "the CONTEXT-AWARE derivation function (e.g. the fee field's catalog-aware "
+    "compute) — like `compute`, a callable, not a declared catalog attribute",
 }
 
 

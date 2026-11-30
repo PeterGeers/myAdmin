@@ -1324,7 +1324,8 @@
       "birth_year": "Geboortejaar",
       "birth_quarter": "Geboortekwartaal",
       "years_member": "Jaren lid",
-      "application_year": "Aanmeldingsjaar"
+      "application_year": "Aanmeldingsjaar",
+      "membership_fee": "Lidmaatschapsbijdrage"
     },
     "group": {
       "personal": "Persoonlijk",

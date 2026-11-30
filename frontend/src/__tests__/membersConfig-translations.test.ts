@@ -61,6 +61,7 @@ const EXPECTED_FIELD_KEYS = [
   'birth_quarter',
   'years_member',
   'application_year',
+  'membership_fee',
 ] as const;
 
 /** BASE_FUNCTIONAL_GROUPS keys (attribute_catalog.py). */

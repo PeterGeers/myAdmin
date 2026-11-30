@@ -90,6 +90,7 @@ Account: `nonprofit-deploy` (506221081911), region `eu-west-1`.
 | `scopegrant#<email>#<dimension>` | a **user's** granted scope values (which slice they may see) | user | `user_tenant_roles` | **Tenant_Admin** (grants users their scope values) |
 | `config#scope` | the tenant's scope dimensions (access axes) | tenant | **SAM-authored** (`PUT /members/config/scope`) | **Tenant_Admin** |
 | `config#fields` | field overlay: `fields` (added variable fields) + `overrides` (fixed-field overrides) + `functional_groups` + `default_page_size` | tenant | **SAM-authored** (`PUT /members/config/fields`, Change-Op) | **Tenant_Admin** |
+| `config#membership_fees` | the fee catalog: `currency`, `rounding`, `fees{type_code → {registration_fee, periods[]}}` (spec 50) | tenant | **SAM-authored** (`PUT /members/config/membership_fees`) | **Tenant_Admin** |
 | `config#mail` | the mail-enabled gate + sender fields | tenant | **SAM-authored** (`PUT /members/config/mail`) | **Tenant_Admin** |
 | `config#views` | **RETIRED** — dead residue; no builder emits it, no code reads it (a cleanup routine only DELETES leftovers) | — | — | nobody (retired) |
 
@@ -102,9 +103,10 @@ manages `config#views` (retired).
 Two authoring paths reach this table (split ownership, spec-02):
 - `role#` / `scopegrant#` (and `tenant` / `module#`) are authored in **Flask** (UI → MySQL) and
   **projected** here read-only by `ProjectionSync` — no one edits them in DynamoDB directly.
-- `config#fields` / `config#scope` / `config#mail` are authored **directly by the SAM module**
-  via the `PUT /members/config/*` write surface (Change-Op for `fields`), which writes to this
-  table. They are NOT projected from MySQL — `ProjectionSync` emits no `config#*` row.
+- `config#fields` / `config#scope` / `config#mail` / `config#membership_fees` are authored
+  **directly by the SAM module** via the `PUT /members/config/*` write surface (Change-Op for
+  `fields`), which writes to this table. They are NOT projected from MySQL — `ProjectionSync`
+  emits no `config#*` row.
 
 `role#` / `scopegrant#` rows come from MySQL `user_tenant_roles` — the IDENTITY model, not member
 data. They are access principals; a `role#` email may or may not also be a member, with no stored
@@ -214,6 +216,47 @@ A field may carry four optional per-field attributes that drive the PUBLIC appli
 These are additive and default to "not on the form"; an unauthored field is simply absent from the
 public form. They are stored alongside the field's definition attributes on the same `config#fields`
 override/field entry.
+
+### `config#membership_fees` — the fee catalog (spec 50, derived fee field)
+
+ONE tenant-level record holding all money for the membership types. Keyed by the SAME type codes as
+the `membership_type` field's inline `options` — a **soft foreign key** joined by string-equal
+`value` (the domain layer is the authority; DynamoDB enforces nothing).
+
+```json
+{
+  "sk": "config#membership_fees",
+  "entity_type": "membership_fees",
+  "version": 3,
+  "currency": "EUR",
+  "rounding": "HALF_UP",
+  "fees": {
+    "gewoon_lid": {
+      "registration_fee": 12.00,
+      "periods": [
+        { "period": "2026", "fee_per_period": 77.90, "start_date": "2026-01-01",
+          "end_date": "2026-12-31", "split_type": "monthly" }
+      ]
+    }
+  }
+}
+```
+
+- **Money is `periods[].fee_per_period`** (named **`price_period`**); no stored `price_year`.
+  Money is `Decimal` via the boto3 resource client (never `{"N":…}` wire format).
+- **`periods[]` is the effective-dated fee history** — non-overlapping + gap-free (validated on
+  write). `split_type = "monthly"` prorates a mid-period join (join month counts as full);
+  `"none"` = full period fee regardless.
+- **Per-catalog `currency`/`rounding`** (`HALF_UP`). **No VAT/tax** and **no `counts_as_member`**
+  flag — both Out of Scope (a VAT concern is invoicing; member-account counting is deferred).
+- **Derived field, no billing.** Each member's fee is the **`membership_fee`** calculated field
+  (origin `calculated`, read-only, never stored, `membership` group). It shows the type's fee: a
+  new member joining in the current period → prorated start rate + `registration_fee`; an existing
+  member → the current period's `price_period`; missing type/fee/period → not shown. **No payment
+  record is created or read** (payment storage is out of scope).
+- **Read** once per member-request (`MembersProjectionReader.get_membership_fees`, sharing the
+  config partition read/cache); **authored** whole-object via `PUT /members/config/membership_fees`
+  (Tenant_Admin only, versioned). Owner: **Tenant_Admin**.
 
 ---
 

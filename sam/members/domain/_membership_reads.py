@@ -189,15 +189,18 @@ class ReadsMixin:
         if member is None:
             raise MemberNotFound(tenant_id, member_id)
 
+        context = self._fee_context(tenant_id)
         if self._in_scope(member, allowed_scopes):
-            return self._enrich_calculated(member)
+            return self._enrich_calculated(member, context)
         if self_service and self._owns_record(member, requester_sub):
-            return self._enrich_calculated(member)
+            return self._enrich_calculated(member, context)
         raise MemberNotFound(tenant_id, member_id)
 
     # ── Calculated-field enrichment (R4.4) ─────────────────────────────────────────────
     @staticmethod
-    def _enrich_calculated(record: Member) -> Member:
+    def _enrich_calculated(
+        record: Member, context: Mapping[str, Any] | None = None
+    ) -> Member:
         """Return a copy of ``record`` with calculated (derived) fields merged in (R4.4).
 
         Calculated fields are NEVER stored; they are computed on read from the record's fixed
@@ -211,7 +214,7 @@ class ReadsMixin:
             return record
         enriched: dict[str, Any] = {k: v for k, v in record.items()}
         for calc in CALCULATED_FIELDS:
-            value = calc.evaluate(enriched)
+            value = calc.evaluate(enriched, context)
             if value is None:
                 continue
             bucket_key = calc.group.value  # storage bucket: "personal" / "membership"
@@ -220,6 +223,26 @@ class ReadsMixin:
             bucket[calc.key] = value
             enriched[bucket_key] = bucket
         return enriched
+
+    def _fee_context(self, tenant_id: str) -> Mapping[str, Any] | None:
+        """The calculated-field context carrying the tenant fee catalog (spec 50, R12.11).
+
+        The derived ``membership_fee`` field needs the tenant's ``config#membership_fees``
+        catalog, which is NOT part of the member record. This builds the ``{"fee_catalog": {...}}``
+        context ``_enrich_calculated`` passes to every calculated field. The injected provider
+        reads a FRESH projection (cached within its reader for the whole member loop), so a batch
+        of N members triggers ONE catalog read — no per-member DB read (R12.11). A service built
+        without a provider (unit tests) returns ``None`` → the fee field is simply not shown. A
+        missing catalog is empty-is-valid (the reader returns ``{}``), never a raise.
+
+        Args:
+            tenant_id: The tenant (partition key) whose fee catalog to load.
+        """
+        provider = getattr(self, "_membership_fees_provider", None)
+        if provider is None:
+            return None
+        catalog = provider.get_membership_fees(tenant_id)
+        return {"fee_catalog": catalog} if isinstance(catalog, Mapping) else None
 
     # ── Member reads ──────────────────────────────────────────────────────────────────
 
@@ -250,8 +273,9 @@ class ReadsMixin:
             # without even scanning results.
             return []
         members = self._repo.list_members(tenant_id, filters=filters)
+        context = self._fee_context(tenant_id)
         return [
-            self._enrich_calculated(m)
+            self._enrich_calculated(m, context)
             for m in members
             if self._in_scope(m, allowed_scopes)
         ]
@@ -309,6 +333,7 @@ class ReadsMixin:
 
         rows: list[Member] = []
         next_start_key = start_key
+        fee_context = self._fee_context(tenant_id)
         while True:
             # Ask the repository for a member page; when scoping, request up to the number of
             # rows still needed so the repository can cap its own (possibly multi-Query) walk.
@@ -319,7 +344,7 @@ class ReadsMixin:
             for member in members:
                 if not self._in_scope(member, allowed_scopes):
                     continue
-                rows.append(self._enrich_calculated(member))
+                rows.append(self._enrich_calculated(member, fee_context))
                 if page_size is not None and len(rows) >= page_size:
                     # A full page of in-scope rows. The wire cursor resumes right after the LAST
                     # row we actually return (``repo_key`` sits at the repository's member page
@@ -394,9 +419,10 @@ class ReadsMixin:
         """
         if not requester_sub:
             raise MemberNotFound(tenant_id, "<self>")
+        context = self._fee_context(tenant_id)
         for member in self._repo.list_members(tenant_id):
             if self._owns_record(member, requester_sub):
-                return self._enrich_calculated(member)
+                return self._enrich_calculated(member, context)
         raise MemberNotFound(tenant_id, "<self>")
 
     # ── Membership reads (scope-checked via the parent member) ────────────────────────

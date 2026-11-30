@@ -1328,7 +1328,8 @@
       "birth_year": "Birth year",
       "birth_quarter": "Birth quarter",
       "years_member": "Years member",
-      "application_year": "Application year"
+      "application_year": "Application year",
+      "membership_fee": "Membership fee"
     },
     "group": {
       "personal": "Personal",

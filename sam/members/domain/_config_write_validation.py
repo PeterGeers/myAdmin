@@ -29,6 +29,7 @@ class ConfigWriteValidationMixin:
         validators = {
             schema.CONFIG_ID_SCOPE: self._validate_scope_body,
             schema.CONFIG_ID_MAIL: self._validate_mail_body,
+            schema.CONFIG_ID_MEMBERSHIP_FEES: self._validate_membership_fees_body,
         }
         validator = validators.get(config_id)
         if validator is None:

@@ -69,6 +69,7 @@ def test_calculated_registry_covers_the_derived_fields():
         "birth_quarter",
         "years_member",
         "application_year",
+        "membership_fee",
     }
 
 
@@ -76,7 +77,9 @@ def test_every_calculated_field_declares_inputs_and_is_computable():
     for c in CALCULATED_FIELDS:
         assert isinstance(c, CalculatedField)
         assert c.inputs, f"{c.key} must declare its inputs for traceability"
-        assert c.compute is not None, f"{c.key} must have a derivation"
+        assert c.compute is not None or c.context_compute is not None, (
+            f"{c.key} must have a derivation"
+        )
 
 
 def test_calculated_field_by_key_round_trips_and_misses_gracefully():

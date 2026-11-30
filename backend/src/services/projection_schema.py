@@ -96,6 +96,11 @@ RECORD_TYPE_CONFIG = "config"
 CONFIG_ID_SCOPE = "scope"
 CONFIG_ID_FIELDS = "fields"
 CONFIG_ID_MAIL = "mail"
+#: The fee-catalog config row (spec 50 - memberships): a tenant-level ``config#membership_fees``
+#: row holding the per-type money (``registration_fee`` + ``periods[]``), keyed by the SAME type
+#: codes as the ``membership_type`` field's inline options. SAM-authored via
+#: ``PUT /members/config/membership_fees`` (Change-Op); read by the module's config reader.
+CONFIG_ID_MEMBERSHIP_FEES = "membership_fees"
 
 #: RETIRED ``config#<id>`` sub-config id (Phase 2 step (d), R2.6). ``config#views``
 #: carried the Members named column-layouts (``view_contexts``); the only value that
