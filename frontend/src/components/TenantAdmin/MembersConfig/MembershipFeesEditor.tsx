@@ -160,10 +160,20 @@ export const MembershipFeesEditor: React.FC = () => {
                     </Text>
                   </Td>
                   <Td>
-                    <Badge colorScheme={row.configured ? 'green' : 'gray'}>
-                      {row.configured
-                        ? t('membersConfig.fees.status_configured')
-                        : t('membersConfig.fees.status_missing')}
+                    <Badge
+                      colorScheme={
+                        !row.configured ? 'gray' : row.currentPeriod ? 'green' : 'yellow'
+                      }
+                      data-testid={`membership-fees-status-${row.typeCode}`}
+                      data-state={
+                        !row.configured ? 'missing' : row.currentPeriod ? 'current' : 'future'
+                      }
+                    >
+                      {!row.configured
+                        ? t('membersConfig.fees.status_missing')
+                        : row.currentPeriod
+                          ? t('membersConfig.fees.status_configured')
+                          : t('membersConfig.fees.status_no_current')}
                     </Badge>
                   </Td>
                 </Tr>

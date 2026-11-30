@@ -163,6 +163,37 @@ describe('MembershipFeesEditor — one row per membership type', () => {
     expect(screen.queryByTestId('membership-fees-periods-empty')).not.toBeInTheDocument();
   });
 
+  it('flags a CONFIGURED type whose periods do not cover today (yellow, not green)', async () => {
+    // The exact TEST confusion: the only period is 2027, so for today (2026) the fee/period columns
+    // are empty — the status must say so instead of a misleading green "Configured".
+    mockGetMembershipFees.mockResolvedValue({
+      ...catalog,
+      fees: {
+        ...catalog.fees,
+        gewoon_lid: {
+          registration_fee: '12.00',
+          periods: [
+            {
+              period: '2027',
+              fee_per_period: '77.90',
+              start_date: '2027-01-01',
+              end_date: '2027-12-31',
+              split_type: 'monthly',
+            },
+          ],
+        },
+      },
+    });
+    renderEditor();
+    const badge = await screen.findByTestId('membership-fees-status-gewoon_lid');
+    expect(badge).toHaveAttribute('data-state', 'future');
+    // erelid has an entry with no periods → configured but never covering today
+    expect(screen.getByTestId('membership-fees-status-erelid')).toHaveAttribute(
+      'data-state',
+      'future',
+    );
+  });
+
   it('every type is listed as not-configured when the catalog is empty', async () => {
     mockGetMembershipFees.mockResolvedValue({});
     renderEditor();
