@@ -3,7 +3,7 @@
 Scope: bring the s5d member-user scope-assignment feature live in **dev/test** —
 the local Docker stack (MySQL + `dynamodb-local` + backend), local MySQL, the dev
 frontend, and *optionally* the **standing test** AWS resources (`myAdmin-test`
-pool `eu-west-1_xyrlzfqbl`, `sam-members-test` in the `nonprofit-deploy` account).
+pool `eu-west-1_xyrlzfqbl`, `test_sam-members` in the `nonprofit-deploy` account).
 
 **Explicitly OUT OF SCOPE:** Railway, production Pool A (`eu-west-1_Hdp40eWmu`),
 and any production DynamoDB / S3 data tables. Do not deploy s5d to prod from this
@@ -117,7 +117,7 @@ credentials) · `[-]` optional.
   (human — see below).
 
 ## Phase F — SAM module on TEST AWS (optional — only if validating the deployed Lambda)
-- [ ] **F1. [H][-] Provision `sam-members-test`** if absent (test tables only, never
+- [ ] **F1. [H][-] Provision `test_sam-members`** if absent (test tables only, never
   prod): `scripts/aws/provision-members-tables.py` (profile `nonprofit-deploy`, region
   `eu-west-1`).
   → NOT RUN (human-gated; needs AWS credentials).
