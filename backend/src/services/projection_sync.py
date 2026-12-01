@@ -77,6 +77,18 @@ builders and the source seam live in cohesive sub-modules:
 - :mod:`services._projection_source` — the read-only MySQL source seam
   (``TenantSource`` / ``SourceProvider`` / ``DatabaseSourceProvider``).
 
+**Split ownership: this sync authors ZERO ``config#*`` rows.** ``config#scope`` /
+``config#fields`` / ``config#mail`` are owned end-to-end by the SAM plane
+(``MembersConfigWriteRepository`` via ``PUT /members/config/{scope,fields,mail}`` — spec 02
+tasks 1.15 / 3.7 / 5.8, Req 11.1/11.2). The ``build_config_*_row`` builders are still
+exported here because builder/round-trip tests and the one-off migrations call them, but
+:meth:`ProjectionSync.sync_administration` does **not** emit them: re-wiring one back in
+would re-create the two-writer split-brain (Flask-projected content fighting the
+SAM-authored row on the same key). That boundary is enforced, not merely documented —
+``backend/scripts/check_projection_config_authorship.py`` (run in the required nightly
+suite and Backend CI) fails the build on any ``build_config_*_row`` CALL under
+``backend/src``.
+
 The **sole-writer orchestrator** — :class:`ProjectionSync`, its ``SyncResult``, the
 version/diff/apply helpers (``_supersedes`` / ``_conditional_put`` /
 ``_reconcile_scopegrants``) — stays HERE: it is the one component that WRITES, and it
@@ -354,14 +366,16 @@ class ProjectionSync:
         2. Build the base items via the pure T12 builder (empty when the tenant
            has no SAM-backed module enabled -> nothing to project).
         3. **Only when the tenant has something to project** (base items
-           non-empty, i.e. the SAM/MEMBERS module is enabled) also build the S5b
-           C2 Members rows — ``config#scope``, ``config#fields``,
-           ``config#mail`` (pivot-output-actions R0) and the per-user
-           ``scopegrant#…`` grants — by READING the tenant-scope ``members.*``
-           config through the read-only :attr:`parameter_service`. A non-SAM
-           tenant (empty base items) emits **no** C2 rows either, matching the
-           existing early-return (nothing to project). One-directional: the C2
-           builders only read; zero MySQL writes (Property 1).
+           non-empty, i.e. the SAM/MEMBERS module is enabled) also build the
+           per-user ``scopegrant#…`` grants by READING the tenant-scope
+           ``members.*`` config through the read-only :attr:`parameter_service`.
+           A non-SAM tenant (empty base items) emits **no** scopegrant rows
+           either, matching the existing early-return (nothing to project).
+           One-directional: the builder only reads; zero MySQL writes
+           (Property 1). The tenant-level ``config#*`` rows are NOT built here:
+           the SAM plane is their sole author (spec 02 1.15/3.7/5.8), so this
+           sync emits ZERO ``config#*`` rows — see the authorship note in the
+           module docstring and the guard that enforces it.
         4. **Validate the whole combined batch first** (T14) — base + C2. A
            malformed item raises
            :class:`~services.projection_validator.ProjectionValidationError`

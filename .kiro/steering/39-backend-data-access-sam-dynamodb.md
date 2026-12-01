@@ -133,6 +133,14 @@ from sam.members.repository.projection_config_reader import MembersProjectionRea
   CI (`43-cicd-deploys`).
   A new egress is added to the allow-list in a reviewed change — never by suppressing the guard
   (`--no-verify` is not the path).
+- **Flask authorship guard** (`backend/scripts/check_projection_config_authorship.py`): the
+  Flask plane may IMPORT `build_config_scope_row` / `build_config_fields_row` /
+  `build_config_mail_row` (facade, builder/round-trip tests, the one-off migrations) but must
+  never CALL them — the SAM plane is the SOLE author of every `config#*` row (spec 02
+  tasks 1.15 / 3.7 / 5.8; Req 11.1/11.2), and `ProjectionSync` emits tenant/module/role/
+  scopegrant only. AST static analysis over `backend/src`; wired into Backend CI and the
+  required nightly `full-test-suite.yml` beside the DB-abstraction guards. A sanctioned new
+  call site is a reviewed allow-list entry, never a suppression.
 - **Boundary test** (`sam/tests/test_handler_repository_boundary.py`): asserts the layering imports
   and that a handler response (over the real fixture) carries no raw-shape key.
 - Introduce the guard report-only, clear the baseline, then flip to blocking — never red every branch
