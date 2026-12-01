@@ -98,10 +98,16 @@ def _scope_config_version(tenant: Mapping[str, Any]) -> Any:
     """Return the first present, non-null version field on the tenant row, else 0.
 
     Deterministic (no clock read) so a re-sync on unchanged input reproduces the
-    same version — preserving the sync's idempotent/versioned write (R5.6). The
-    tenant row's revision is used because ``config#scope`` is tenant-level; a more
-    precise per-parameter version can supersede it once the trigger (task 6.x)
-    threads a param-change revision through.
+    same version — preserving the sync's idempotent/versioned write (R5.6).
+
+    FALLBACK, not the primary (the version-bump-trap fix has shipped): a row built
+    from ``members.*`` params is versioned by :func:`_config_row_version` — the
+    param's own ``updated_at``, MAXed when a row reads several keys — and drops back
+    to this tenant-row helper only when NO param in the row exposes a revision (an
+    un-authored row, or a source/fixture with no ``get_param_revision``). Callers
+    building a ``config#*`` row must therefore use ``_config_row_version``;
+    ``_scope_config_version`` alone re-introduces the wedge (an edit that does not
+    bump ``tenants.updated_at`` never reaches the projection).
     """
     for name in _SCOPE_VERSION_FIELDS:
         value = tenant.get(name)
