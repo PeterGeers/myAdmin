@@ -5,19 +5,24 @@
 Prioritized improvement tasks from the 2026-12-01 local code-quality review (see
 `requirements.md`). Effort: **S** <= 30 min / **M** <= 2 h / **L** > 2 h.
 
-**Status (2026-12-02, third pass):** **23 of 24** top-level tasks done — the original **1, 2, 3, 6,
+**Status (2026-12-02, third pass — final):** **23 of 24** top-level tasks done — the original **1, 2, 3, 6,
 7, 8, 10, 11, 19, 21** **plus NEW tasks 22, 23 & 24**, plus the continuation passes' **4, 5, 9, 12,
 13, 15, 16, 17, 18 & 20** — and **8 of 8 sub-tasks** done (20.1–20.8). Sole open item: **14
-(PARTIAL: 2 of the 8 >800 files split — 6 remain)**. `tests/integration` is now **535 passed / 0
-failed / 65 skipped** and its gate is BLOCKING in `pr-gate.yml` + `full-test-suite.yml` (20.8
-DONE). `tasks.meta.json` now holds **20** records — one per completed top-level task with a
-pre-existing record or completed in these passes (4, 5, 9, 12, 13, 15, 16, 17, 18, 20) — so
+(PARTIAL: 3 of the 8 >800 files split — 5 remain**: backend `scalability_routes.py` 852,
+`routes/str_routes.py` 841; SAM `domain/application_form_render.py` 957,
+`repository/projection_config_write_repository.py` 828, `domain/application_publish.py` 819;
+frontend: 0 remaining).
+`tests/integration` is **535 passed / 0 failed / 65 skipped** and `tests/api` is **1287 passed /
+36 skipped / 0 failed**. `Backend Gate` is BLOCKING in `pr-gate.yml` and listed as a required
+check in both rulesets (`release-test.json` + `release-main.json`). `tasks.meta.json` holds **20**
+records — one per completed top-level task with a pre-existing record or completed in these passes
+(4, 5, 9, 12, 13, 15, 16, 17, 18, 20); task 20's sub-tasks did not run via the task runner, so
 checkbox/meta parity still holds for every `[x]` task.
 Tasks **22–24** were added from `task-20.8-findings.md` (the `tests/api` sweep): **22** = kill the
 cross-file test pollution (DONE — `pytest tests/api -q` is 1287 passed / 36 skipped / 0 failed in
 one process); **23** = clear the remaining never-run `tests/api` files (DONE); **24** = flip the
 surface into the required gate (DONE — new `pr-gate.yml` job `Backend Gate`, applied to both
-rulesets; `tests/integration` is now blocking in that same job after the 20.8 sweep).
+rulesets).
 “Done” means implemented AND verified; the work is **COMMITTED and pushed** on
 `chore/branch-protection-as-code` (**PR #290** → `test`, then promoted `test → main`).
 Every other task in this file is still the plan.
@@ -27,26 +32,6 @@ Every task obeys the execution principles: reuse before rewrite (steering
 the same change; verify a symbol is dead before deleting; split large files along cohesion seams
 with a stable public import surface and zero behavior change; keep raw store shape inside the
 repository (steering `39`); and drag the paired tests along whenever observable behavior changes.
-
-## Task Dependency Graph
-
-```json
-{
-  "waves": [
-    { "wave": 1, "tasks": ["4", "5", "9", "12", "13", "14", "15", "16", "17", "18", "20", "22", "23"] },
-    { "wave": 2, "tasks": ["24"] }
-  ],
-  "dependencies": { "24": ["22", "23"] }
-}
-```
-
-Ordering notes: every former prerequisite is now DONE (task **8** before **9**, task **2**
-before **10**, task **6** before **11**), so the remaining tasks are all independent and
-form a single wave. Inside **20**, the sub-tasks 20.4/20.5 (api drift) and 20.6/20.7
-(reporting + integration) are independent; **20.8** (the gate) is last because it makes the
-others a hard requirement. **22** (test isolation) and **23** (the remaining `tests/api`
-files) are the follow-on backlog from the 20.8 sweep; **24** (flip to required) depends on
-BOTH 22 and 23 (a required check must be green).
 
 ## Tasks
 
@@ -607,7 +592,7 @@ BOTH 22 and 23 (a required check must be green).
 
 - [ ] 14. **Re-scope the opportunistic 500-1000 split task (was last cycle's task 15, never started).** [L] PARTIAL —
   DONE 2026-12-02: the re-scope rule is in the scan prompt (task 16 records **files > 800** and
-  the mass in the >500 band, per plane), and **3 of the 8 >800 files were split** — all with
+  the mass in the >500 band, per plane), and **4 of the 8 >800 files were split** — all with
   zero behaviour change and their paired suites green:
   - `backend/src/services/media_asset/lifecycle.py` **852 → 491**, via TWO new cohesive mixins on
     the SAME `MediaAssetService` (so every `self.db` / `self.ps` / `_delete_raw` seam and the
@@ -639,11 +624,21 @@ BOTH 22 and 23 (a required check must be green).
   `AttributeCatalog.label_key_scheme: LabelKeyScheme | None` keeps its type. Verified:
   `sam && pytest tests/test_attribute_catalog.py -q` → **100 passed**, the full SAM plane →
   green, `ruff check` + `ruff format --check` clean on both files.
-  REMAINING >800 (5, each needs its own focused pass — none is a safe tail-end extraction):
+  - `sam/members/domain/application_publish.py` **819 → 571**, via one cohesion slice:
+  `application_publish_contracts.py` (299) now holds the pipeline's PORTS (the seven
+  ``Protocol`` seams: slug reader, public-prefix reader, slug-marker claimer, artifact writer,
+  publish-state writer, public field-config reader, look-and-feel reader) and its ERROR
+  hierarchy (``PublishNotReadyReason`` / ``PublishNotReady`` / ``PublishSlugRejected`` /
+  ``PublishSlugConflict`` / ``PublishPipelineNotWired``). Contract vs orchestration is the
+  seam: nothing moved was reworded, and ``application_publish.py`` imports every name straight
+  back, so its ``__all__`` — what ``handler/app.py``, ``handler/error_mapping.py``,
+  ``_dispatch_services`` and the parity/test harnesses import — is unchanged.
+  Verified: full SAM plane → **green** (`cd sam && pytest tests -q`), `ruff check` clean and
+  `ruff format --check` unchanged on both files.
+  REMAINING >800 (4, each needs its own focused pass — none is a safe tail-end extraction):
   backend `scalability_routes.py` 852, `routes/str_routes.py` 841; SAM
-  `domain/application_form_render.py` 957, `repository/projection_config_write_repository.py` 828,
-  `domain/application_publish.py` 819. Frontend: **0** (the
-  last >800 file, `MemberPivotViews.tsx`, sits at 797 after task 10).
+  `domain/application_form_render.py` 957, `repository/projection_config_write_repository.py` 828.
+  Frontend: **0** (the last >800 file, `MemberPivotViews.tsx`, sits at 797 after task 10).
   Re-scope honoured: no task was opened for a file tasks 10/11 already cover.
 
 - [x] 15. **Verify and resolve the `chakraMock.tsx` orphan.** [S]
@@ -699,7 +694,7 @@ BOTH 22 and 23 (a required check must be green).
   Done: `vulture==2.16` pinned in `backend/requirements-test.txt` (beside the ruff pin) and in the install lines of `backend-code-quality.yml` + `full-test-suite.yml`; `scripts/dead_code_scan.py` added (resolves `backend/.venv` -> root `.venv` -> PATH, source-only scope, drops `sam/tests` + `*/.aws-sam/*`, `--include-tests` for the noisy view, exit 0/1/2); `backend/tests/unit/test_dead_code_scan.py` (12 tests); prompt §2 calls the wrapper instead of a bare `vulture`.
   Verified 2026-12-01: `python3 scripts/dead_code_scan.py` -> `TOTAL: 0`, exit 0; `--include-tests` -> 341 hits (all test/build noise); `cd backend && pytest tests/unit/test_dead_code_scan.py -q` -> 12 passed; `ruff check` + `ruff format --check` clean on the two new files.
 
-- [ ] 20. **Bring the never-run test surfaces back to green and gate them.** [L]
+- [x] 20. **Bring the never-run test surfaces back to green and gate them.** [L]
   Discovered while executing task 1 (2026-12-01): `backend/tests/api` had **37 failures on the
   untouched tree** and CI never noticed, because `full-test-suite.yml` runs `tests/unit/` only.
   The sweep has since grown: this task now covers **55 known-red tests** across two never-run
