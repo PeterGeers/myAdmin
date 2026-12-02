@@ -39,7 +39,7 @@ The test maintenance framework's frontend scanner (`python -m backend.scripts.te
 
 ## Full Guide
 
-#[[file:.kiro/specs/Common/Test approach/frontend/vitest-guide.md]]
+#[[file:.kiro/specs/Common/Frameworks/test-maintenance-framework/frontend/vitest-guide.md]]
 
 ## Keep tests in sync with product code
 

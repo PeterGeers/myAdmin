@@ -7,10 +7,11 @@ invalidation, and status for both mutaties cache and BNB cache.
 Requirements: 20.2
 Reference: .kiro/specs/code-quality-fixes-2026-06/tasks.md
 """
-import pytest
 import json
 from datetime import datetime
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
+import pytest
 
 
 @pytest.fixture
@@ -131,6 +132,10 @@ class TestCacheWarmup:
         mock_cache = MagicMock()
         mock_cache.data = [{'id': 1}, {'id': 2}]
         mock_cache.last_loaded = datetime(2024, 6, 15, 10, 30, 0)
+        mock_cache.get_stats.return_value = {
+            'total_rows': 2, 'tenants_loaded': ['test-tenant'], 'loaded': True,
+            'last_loaded': '2024-06-15T10:30:00', 'memory_mb': 1.0,
+        }
         mock_get_cache.return_value = mock_cache
 
         response = client.post('/api/cache/warmup', headers=cache_auth)
@@ -150,6 +155,10 @@ class TestCacheWarmup:
         mock_cache = MagicMock()
         mock_cache.data = None
         mock_cache.last_loaded = None
+        mock_cache.get_stats.return_value = {
+            'total_rows': 1, 'tenants_loaded': ['test-tenant'], 'loaded': True,
+            'last_loaded': '2024-06-15T11:00:00', 'memory_mb': 1.0,
+        }
         mock_get_cache.return_value = mock_cache
 
         # After get_data is called, cache becomes populated
@@ -196,6 +205,10 @@ class TestCacheStatus:
         mock_cache = MagicMock()
         mock_cache.data = [{'id': 1}, {'id': 2}, {'id': 3}]
         mock_cache.last_loaded = datetime(2024, 6, 15, 10, 30, 0)
+        mock_cache.get_stats.return_value = {
+            'total_rows': 3, 'tenants_loaded': ['test-tenant'], 'loaded': True,
+            'last_loaded': '2024-06-15T10:30:00', 'memory_mb': 1.0,
+        }
         mock_get_cache.return_value = mock_cache
 
         response = client.get('/api/cache/status',
@@ -216,6 +229,10 @@ class TestCacheStatus:
         mock_cache = MagicMock()
         mock_cache.data = None
         mock_cache.last_loaded = None
+        mock_cache.get_stats.return_value = {
+            'total_rows': 0, 'tenants_loaded': [], 'loaded': False,
+            'last_loaded': None, 'memory_mb': 0.0,
+        }
         mock_get_cache.return_value = mock_cache
 
         response = client.get('/api/cache/status',
@@ -264,6 +281,10 @@ class TestCacheRefresh:
         mock_cache = MagicMock()
         mock_cache.data = [{'id': 1}, {'id': 2}]
         mock_cache.last_loaded = datetime(2024, 6, 15, 12, 0, 0)
+        mock_cache.get_stats.return_value = {
+            'total_rows': 2, 'tenants_loaded': ['test-tenant'], 'loaded': True,
+            'last_loaded': '2024-06-15T12:00:00', 'memory_mb': 1.0,
+        }
         mock_get_cache.return_value = mock_cache
 
         response = client.post('/api/cache/refresh',
@@ -345,7 +366,7 @@ class TestBnbCacheStatus:
                                       mock_auth_sysadmin):
         """BNB cache status returns cache info."""
         mock_bnb_cache = MagicMock()
-        mock_bnb_cache.get_status.return_value = {
+        mock_bnb_cache.get_stats.return_value = {
             'cache_active': True,
             'record_count': 50,
             'last_refresh': '2024-06-15T10:00:00'

@@ -5,20 +5,30 @@ These tests verify the duplicate detection API endpoints work correctly
 with various transaction scenarios and handle errors appropriately.
 """
 
-import sys
-import os
-import pytest
 import json
-from unittest.mock import Mock, patch, MagicMock
-from datetime import datetime
+import os
+import sys
 from decimal import Decimal
+from unittest.mock import Mock, patch
+
+import pytest
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'src'))
 from app import app
-from duplicate_checker import DuplicateChecker
 from database import DatabaseManager
+from duplicate_checker import DuplicateChecker
 
 pytestmark = [pytest.mark.api]
+
+
+@pytest.fixture(autouse=True)
+def _authenticated_caller():
+    """Authenticate every request here (the endpoints are @cognito_required)."""
+    with patch(
+        "auth.cognito_utils.extract_user_credentials",
+        return_value=("test@example.com", ["Finance_CRUD"], None),
+    ), patch("auth.tenant_context.get_current_tenant", return_value="test-tenant"):
+        yield
 
 
 class TestDuplicateDetectionAPI:
@@ -36,7 +46,7 @@ class TestDuplicateDetectionAPI:
     @pytest.fixture
     def mock_database_manager(self):
         """Mock DatabaseManager for API tests."""
-        with patch('app.DatabaseManager') as mock_db_class:
+        with patch('routes.duplicate_detection_routes.DatabaseManager') as mock_db_class:
             mock_db_instance = Mock(spec=DatabaseManager)
             mock_db_class.return_value = mock_db_instance
             yield mock_db_instance
@@ -44,7 +54,7 @@ class TestDuplicateDetectionAPI:
     @pytest.fixture
     def mock_duplicate_checker(self):
         """Mock DuplicateChecker for API tests."""
-        with patch('app.DuplicateChecker') as mock_checker_class:
+        with patch('routes.duplicate_detection_routes.DuplicateChecker') as mock_checker_class:
             mock_checker_instance = Mock(spec=DuplicateChecker)
             mock_checker_class.return_value = mock_checker_instance
             yield mock_checker_instance
@@ -436,8 +446,8 @@ class TestDuplicateAPIIntegration:
     
     def test_complete_duplicate_workflow(self, client):
         """Test complete duplicate detection and decision logging workflow."""
-        with patch('app.DatabaseManager') as mock_db_class, \
-             patch('app.DuplicateChecker') as mock_checker_class:
+        with patch('routes.duplicate_detection_routes.DatabaseManager') as mock_db_class, \
+             patch('routes.duplicate_detection_routes.DuplicateChecker') as mock_checker_class:
             
             # Setup mocks
             mock_db_instance = Mock(spec=DatabaseManager)
@@ -511,8 +521,8 @@ class TestDuplicateAPIIntegration:
     
     def test_no_duplicates_workflow(self, client):
         """Test workflow when no duplicates are found."""
-        with patch('app.DatabaseManager') as mock_db_class, \
-             patch('app.DuplicateChecker') as mock_checker_class:
+        with patch('routes.duplicate_detection_routes.DatabaseManager') as mock_db_class, \
+             patch('routes.duplicate_detection_routes.DuplicateChecker') as mock_checker_class:
             
             # Setup mocks for no duplicates scenario
             mock_db_instance = Mock(spec=DatabaseManager)

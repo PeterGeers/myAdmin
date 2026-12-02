@@ -23,10 +23,12 @@ serving), the application app, and member analytics. Numbered prefixes indicate 
 | 50 - memberships | active | Membership-type vocabulary + fee catalog; derived fee calculated field. | [50 - memberships](50%20-%20memberships) |
 | members-overview-tweaks | active | Members overview tweaks. | [members-overview-tweaks](members-overview-tweaks) |
 
-> Note: `root-cause-analysis.md` is a loose working note in this area, not a spec folder.
+> Note: a loose working note lives at
+> `01 - members-config-projection-and-cleanup/members-overview-tweaks/root-cause-analysis.md` — it is
+> not a spec folder.
 
 ## Conventions
 
-Completed specs move to `_archive/` and are marked `"status": "done"` in their `.config.kiro`.
-Active specs sit directly in this folder. See the root
-[`.kiro/specs/README.md`](../README.md) for the overall model.
+Active-vs-completed placement and archiving follow steering
+[`40-spec-workflow.md`](../../steering/40-spec-workflow.md) §"Spec tree, areas and status".
+Active specs sit directly in this folder; the tree index is [`.kiro/specs/README.md`](../README.md).

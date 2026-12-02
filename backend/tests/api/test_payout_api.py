@@ -12,6 +12,18 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..',
 from str_processor import STRProcessor
 from str_database import STRDatabase
 from database import DatabaseManager
+from db_availability import database_available
+
+
+# These tests MUTATE a real database (insert into `bnb`, then DELETE those rows
+# again) and assert against the stored amounts. Mirroring
+# tests/api/test_str_limit_param.py, they need BOTH a reachable MySQL AND an
+# explicit opt-in: a dev box that merely happens to run MySQL must not silently
+# mutate whatever database happens to be configured, and CI (no DB at all — the
+# nightly job has no MySQL service) skips loudly instead of ERRORing at setup.
+# Set RUN_LIVE_STR_PAYOUT_TEST=1 against a populated test database to run them
+# (steering 42 / the #database skill).
+_LIVE_DB = os.environ.get("RUN_LIVE_STR_PAYOUT_TEST") == "1" and database_available()
 
 
 @pytest.fixture
@@ -28,7 +40,12 @@ Payout,,,,,550.00,,,
 
 @pytest.fixture
 def setup_test_bookings():
-    """Setup test bookings in database"""
+    """Setup test bookings in a REAL database (SKIPS without one — see _LIVE_DB)."""
+    if not _LIVE_DB:
+        pytest.skip(
+            "live-data payout test — needs a populated MySQL and "
+            "RUN_LIVE_STR_PAYOUT_TEST=1 (see the #database skill / steering 42)"
+        )
     db = DatabaseManager()
     str_db = STRDatabase()
     

@@ -4,11 +4,14 @@ Test suite for Tenant Admin Template Preview API endpoint
 Tests the POST /api/tenant-admin/templates/preview endpoint
 """
 
-import pytest
 import json
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch
+
+import pytest
 from flask import Flask
-from tenant_admin_routes import tenant_admin_bp
+
+from routes.tenant_admin_template_ai_routes import tenant_admin_template_ai_bp
+from routes.tenant_admin_templates import tenant_admin_templates_bp
 
 
 @pytest.fixture
@@ -16,7 +19,8 @@ def app():
     """Create Flask app for testing"""
     app = Flask(__name__)
     app.config['TESTING'] = True
-    app.register_blueprint(tenant_admin_bp)
+    app.register_blueprint(tenant_admin_templates_bp)
+    app.register_blueprint(tenant_admin_template_ai_bp)
     return app
 
 
@@ -24,9 +28,9 @@ def app():
 def auth_client(app):
     """Create test client with mocked auth (Tenant_Admin)"""
     with patch('auth.cognito_utils.extract_user_credentials') as mock_auth, \
-         patch('tenant_admin_routes.get_current_tenant', return_value='GoodwinSolutions'), \
-         patch('tenant_admin_routes.get_user_tenants', return_value=['GoodwinSolutions']), \
-         patch('tenant_admin_routes.is_tenant_admin', return_value=True):
+         patch('auth.tenant_context.get_current_tenant', return_value='GoodwinSolutions'), \
+         patch('auth.tenant_context.get_user_tenants', return_value=['GoodwinSolutions']), \
+         patch('auth.tenant_context.is_tenant_admin', return_value=True):
         mock_auth.return_value = ('admin@goodwinsolutions.com', ['Tenant_Admin'], None)
         yield app.test_client()
 
@@ -80,9 +84,9 @@ class TestTemplatePreviewEndpoint:
     def test_preview_requires_tenant_admin(self, app, valid_template_request):
         """Test that endpoint requires Tenant_Admin role"""
         with patch('auth.cognito_utils.extract_user_credentials') as mock_auth, \
-             patch('tenant_admin_routes.get_current_tenant', return_value='GoodwinSolutions'), \
-             patch('tenant_admin_routes.get_user_tenants', return_value=['GoodwinSolutions']), \
-             patch('tenant_admin_routes.is_tenant_admin', return_value=False):
+             patch('auth.tenant_context.get_current_tenant', return_value='GoodwinSolutions'), \
+             patch('auth.tenant_context.get_user_tenants', return_value=['GoodwinSolutions']), \
+             patch('auth.tenant_context.is_tenant_admin', return_value=False):
             mock_auth.return_value = ('user@example.com', ['Finance_Read'], None)
             client = app.test_client()
 

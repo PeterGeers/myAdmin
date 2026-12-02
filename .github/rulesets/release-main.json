@@ -1,0 +1,66 @@
+{
+  "_note": "Committed copy of GitHub ruleset 28312126: the PRODUCTION gate for refs/heads/main. PR-only (merge commits -- the promote runbook keeps phase history), required checks CodeQL x3 + GitGuardian + Main Source Guard + Backend Gate (pr-gate.yml), zero bypass actors. See steering 43-cicd-deploys.md.",
+  "id": 28312126,
+  "name": "release-main",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": {
+      "exclude": [],
+      "include": [
+        "refs/heads/main"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": false,
+        "required_reviewers": [],
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": false,
+        "require_extra_approval_for_unattributed_changes": true,
+        "allowed_merge_methods": [
+          "merge"
+        ]
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": false,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          {
+            "context": "Analyze (python)"
+          },
+          {
+            "context": "Analyze (javascript-typescript)"
+          },
+          {
+            "context": "Analyze (actions)"
+          },
+          {
+            "context": "GitGuardian Security Checks"
+          },
+          {
+            "context": "Backend Gate"
+          },
+          {
+            "context": "Require source branch test"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 """
-Unit tests for Phase 13: Invoice PDF Header Details & Branding Namespace.
+Unit tests for the invoice PDF header details & branding namespace.
 
 Covers:
 - parameter_schema.py contains zzp_branding namespace with all required keys (Req 20.1)

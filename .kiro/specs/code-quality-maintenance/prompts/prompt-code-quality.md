@@ -48,9 +48,12 @@ WHAT could be extracted (a cohesive helper, a sub-module, repeated blocks).
 ### 2. Dead code
 
 ```bash
-# Backend + SAM
-vulture backend/src/ backend/vulture_whitelist.py --min-confidence 80 --exclude validate_pattern/
-vulture sam/ --min-confidence 80
+# Backend + SAM — ALWAYS via the repo wrapper. It resolves the PINNED vulture from
+# backend/.venv (it is not on the root .venv PATH), scopes to source only, and drops the
+# sam/tests fixture noise (341 raw hits -> 0 real on 2026-12-01) plus *.aws-sam* build copies.
+python3 scripts/dead_code_scan.py                    # canonical: both planes, source only, >=80
+python3 scripts/dead_code_scan.py --include-tests    # reproduce the noisy all-files view
+python3 scripts/dead_code_scan.py --show-binary      # which vulture (+ version) resolved
 
 # Frontend: unused exports / files (heuristic — review before deleting)
 # Look for exported symbols never imported elsewhere, and orphaned components.

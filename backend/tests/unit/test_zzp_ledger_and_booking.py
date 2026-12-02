@@ -1,5 +1,5 @@
 """
-Unit tests for Phase 12: Ledger Parameters & Invoice Revenue Account.
+Unit tests for the ZZP ledger parameters & invoice revenue account resolution.
 
 Covers:
 - ledger_parameters.json contains all three ZZP entries (Req 17.1, 19.1)

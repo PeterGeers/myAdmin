@@ -48,6 +48,6 @@ areas (FIN, STR, Members, …), `Common` is itself a grouping of sub-areas.
 
 ## Conventions
 
-Completed specs for a sub-area move to that sub-area's `_archive/` and are marked
-`"status": "done"` in their `.config.kiro` (see `image-asset-management/_archive/` for the worked
-example). See the root [`.kiro/specs/README.md`](../README.md) for the overall model.
+Active-vs-completed placement and archiving (per sub-area — e.g. `image-asset-management/_archive/`)
+follow steering [`40-spec-workflow.md`](../../steering/40-spec-workflow.md) §"Spec tree, areas and
+status". The tree index is [`.kiro/specs/README.md`](../README.md).

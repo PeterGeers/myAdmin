@@ -41,7 +41,7 @@ authoritative list.
 - **members / events / webshop** (the h-dcn domain) — member management, events, and
   webshop / self-service, currently sharing one SAM stack, each entitled per tenant for
   tenants that want end-user capability. Members is the first app being migrated onto
-  the platform (`.kiro/specs/multi-tenant/s5-members-first-migration/`).
+  the platform (`.kiro/specs/Members/01 - members-config-projection-and-cleanup/s5-members-first-migration/`).
 
 ## Tenants and users (not the same thing)
 

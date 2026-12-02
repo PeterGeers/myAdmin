@@ -1,5 +1,5 @@
 """
-API tests for ZZP Phase 1: Contact, Product, and Field Config routes.
+API tests for the ZZP field-config routes (plus the invoice read routes on the same surface).
 
 Uses Flask test client with mocked auth decorators and service layer.
 """
@@ -338,8 +338,11 @@ def test_put_field_config_invalid_level_returns_400(mock_param_factory, zzp_clie
 
 
 def test_contact_route_zzp_not_enabled_returns_403():
+    # The directory conftest pins `has_module` → True (so module-gated routes run
+    # in a DB-less environment); this case asserts the OPPOSITE, so pin it off.
     with patch('auth.cognito_utils.cognito_required', side_effect=_passthrough_cognito), \
-         patch('auth.tenant_context.tenant_required', side_effect=_passthrough_tenant):
+         patch('auth.tenant_context.tenant_required', side_effect=_passthrough_tenant), \
+         patch('services.module_registry.has_module', return_value=False):
         import importlib
         import routes.contact_routes as cr
         importlib.reload(cr)
@@ -356,7 +359,7 @@ def test_contact_route_zzp_not_enabled_returns_403():
             assert 'not enabled' in resp.get_json()['error']
 
 
-# ── Invoice route tests (Phase 2) ───────────────────────────
+# ── Invoice route tests ───────────────────────────
 
 
 @pytest.fixture

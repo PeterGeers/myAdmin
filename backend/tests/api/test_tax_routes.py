@@ -6,7 +6,7 @@ report, and error/abort paths (processor failure → 500, exception → 500). Th
 report generators / processors are mocked; the tests assert the route's own
 observable behavior.
 
-Isolation pattern (mirrors tests/api/test_zzp_phase1_routes.py): auth decorators
+Isolation pattern (mirrors tests/api/test_zzp_field_config_routes.py): auth decorators
 are patched to pass through and inject the Flask-plane context, the route module
 is reloaded, and the blueprint is mounted on a bare Flask app — exercising the
 handler bodies without the full-app security middleware / permission resolution.

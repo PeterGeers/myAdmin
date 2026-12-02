@@ -11,6 +11,21 @@ import base64
 from flask import Flask
 from database import DatabaseManager
 from reporting_routes import reporting_bp
+from unittest.mock import patch
+
+
+@pytest.fixture(autouse=True)
+def _resolve_roles_without_db():
+    """Resolve tenant roles from a fixed role, never the MySQL role store.
+
+    `@cognito_required` resolves a user's module roles through
+    `auth.role_cache.get_tenant_roles` (MySQL is the authoritative role store);
+    with no database it raises `RoleDivergenceError` BEFORE the view runs. The
+    cases here declare `Finance_CRUD` in the JWT, so pin the resolver to the
+    same role and exercise the route's own tenant-filtering logic.
+    """
+    with patch('auth.role_cache.get_tenant_roles', return_value=['Finance_CRUD']):
+        yield
 
 
 class TestMutatiestableRouteTenantFiltering:

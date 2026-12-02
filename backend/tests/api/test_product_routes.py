@@ -240,10 +240,11 @@ class TestCreateProduct:
             headers=zzp_auth
         )
 
-        # No JSON body: route returns 400 (body required) or 500 (parse error)
+        # No JSON body: route returns 400 (body required) or 500 (parse error).
+        # The 400 body is the {"error": ...} envelope (it has no `success` key).
         assert response.status_code in (400, 500)
         data = json.loads(response.data)
-        assert data['success'] is False
+        assert 'error' in data
 
     @patch('services.module_registry.has_module', return_value=True)
     @patch('routes.product_routes._get_service')

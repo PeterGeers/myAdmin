@@ -1,11 +1,11 @@
 # Members 50 — memberships
 
-## Status: Complete (implementation) — `test → main` promotion pending
+## Status: Complete — released to production 2026-11-30
 
-All tasks 1–11 are done and merged to `test`. The only open item is the operational release step
-(Task 10.3): the ONE `test → main` merge that fires `deploy-sam-members` (prod) and the production
-Pages build. `.config.kiro` is already `"status": "done"`; the folder moves to `_archive/` once the
-promotion merge has shipped.
+Implementation and release are done: all tasks 1–11 are merged to `test`, promoted to `main`
+(PR #287 → `9e725961`), and `deploy-sam-members` (prod) + the production Pages build are green.
+Archiving (`.config.kiro` `"status": "done"` is already set) follows steering
+`40-spec-workflow.md` §"Spec tree, areas and status" — the folder moves to `Members/_archive/`.
 
 ## Summary
 

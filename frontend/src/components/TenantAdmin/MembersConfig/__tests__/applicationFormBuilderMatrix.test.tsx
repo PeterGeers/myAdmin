@@ -1,10 +1,10 @@
 /**
- * Dedicated Phase-3 R9.1 matrix suite for the Application Form Builder (spec 11, task 3.5).
+ * Dedicated R9.1 matrix suite for the Application Form Builder (spec 11, task 3.5).
  *
  * Tasks 3.1/3.2/3.3/3.4 each landed their own change-with-tests pairing
  * (`ApplicationFieldAttributes.test.tsx`, `ApplicationFormShellPanel.test.tsx`,
  * `applicationMembershipType.test.ts`, `ApplicationFormBuilder.test.tsx`). Those suites already
- * cover MOST of the R9.1 Phase-3 matrix:
+ * cover MOST of the R9.1 matrix:
  *
  *  - required toggle DISABLED + no-relax guard for a platform-required field .... ApplicationFieldAttributes
  *  - subset picker only on enum fields + out-of-set value structurally impossible  ApplicationFieldAttributes
@@ -117,7 +117,7 @@ function onFormOverlay(slice: 'fields' | 'fixed_overrides', key: string): Member
   return { [slice]: { [key]: { application_visible: true } } } as MembersConfigValue;
 }
 
-describe('Application Form Builder Phase-3 matrix (task 3.5) — all four attrs on the RIGHT overlay entry (R9.1)', () => {
+describe('Application Form Builder R9.1 matrix (task 3.5) — all four attrs on the RIGHT overlay entry (R9.1)', () => {
   it('a TENANT-added field lands application_visible + required + choices + format together under fields[key]', () => {
     // Seed with the field already on the form (application_visible=true under fields[preference]).
     const { getOverlay } = renderWithLiveOverlay(

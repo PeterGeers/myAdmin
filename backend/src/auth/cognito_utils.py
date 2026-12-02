@@ -14,7 +14,6 @@ configured (e.g., local development without Cognito access).
 Based on the implementation guide at .kiro/specs/Common/Cognito/implementation-guide.md
 """
 
-import base64
 import functools
 import json
 import logging
@@ -24,6 +23,26 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+# ── Extracted collaborators (code-quality-fixes-2026-12-01 task 11) ──────────────────
+# The response builders, the role/permission table and the unverified base64 fallback now
+# live in their own modules and are re-exported here, so every existing import of
+# `auth.cognito_utils` keeps resolving unchanged (routes, `auth/__init__`, the SAM-plane
+# readers and the tests all import this module's surface).
+from auth.cognito_base64 import (
+    _extract_with_base64,
+    _normalize_tenants_claim,
+)
+from auth.cognito_responses import (
+    cors_headers,  # noqa: F401 (surface compat)
+    create_error_response,
+    create_success_response,  # noqa: F401 (surface compat)
+    handle_options_request,  # noqa: F401 (surface compat)
+)
+from auth.cognito_roles import (
+    ROLE_PERMISSIONS,  # noqa: F401 (surface compat)
+    get_permissions_for_roles,  # noqa: F401 (surface compat)
+    validate_permissions,
+)
 
 # --- JWT Verifier Singleton ---
 
@@ -156,250 +175,6 @@ def _jwt_verification_required() -> bool:
     if os.environ.get("RAILWAY_ENVIRONMENT", "").lower() == "production":
         return True
     return os.environ.get("REQUIRE_JWT_VERIFICATION", "false").lower() == "true"
-
-
-# Role-based permission mapping
-# Official Cognito Groups only - no legacy roles
-ROLE_PERMISSIONS = {
-    # Super Admin - Full system access (wildcard permission)
-    "Administrators": ["*"],  # Legacy admin role with full access
-    "System_CRUD": ["*"],  # System-level CRUD with full access
-    # Tenant Administration - tenant-level admin access
-    "Tenant_Admin": [
-        "tenant_admin",
-        "tenant_config",
-        "tenant_users",
-        "tenant_modules",
-        "tenant_settings",
-        "tenant_credentials",
-        "tenant_storage",
-        "storage_manage",
-        "storage_read",
-        "storage_write",
-    ],
-    # System Administration - system config ONLY, NO user data access
-    "SysAdmin": [
-        "system_config",
-        "system_logs",
-        "system_audit",
-        "system_read",
-        "cache_manage",
-        "templates_manage",
-        "users_manage",
-        "scalability_read",
-        "performance_read",
-        "debug_access",
-        "admin_manage",
-        "storage_manage",
-        "storage_read",
-        "storage_write",
-    ],
-    # Finance Module - Financial data access (invoices, transactions, banking, reports)
-    "Finance_CRUD": [
-        "finance_create",
-        "finance_read",
-        "finance_update",
-        "finance_delete",
-        "finance_list",
-        "finance_export",
-        "finance_write",
-        "invoices_create",
-        "invoices_read",
-        "invoices_update",
-        "invoices_delete",
-        "invoices_list",
-        "invoices_export",
-        "transactions_create",
-        "transactions_read",
-        "transactions_update",
-        "transactions_delete",
-        "transactions_list",
-        "transactions_export",
-        "banking_read",
-        "banking_process",
-        "btw_read",
-        "btw_process",
-        "actuals_read",
-        "actuals_update",
-        "reports_read",
-        "reports_list",
-        "reports_export",
-    ],
-    "Finance_Read": [
-        "finance_read",
-        "finance_list",
-        "invoices_read",
-        "invoices_list",
-        "transactions_read",
-        "transactions_list",
-        "banking_read",
-        "actuals_read",
-        "reports_read",
-        "reports_list",
-    ],
-    "Finance_Export": [
-        "finance_export",
-        "invoices_export",
-        "transactions_export",
-        "reports_read",
-        "reports_export",
-        "actuals_read",
-    ],
-    # STR Module - Short-term rental data access (bookings, pricing, STR reports)
-    "STR_CRUD": [
-        "str_create",
-        "str_read",
-        "str_update",
-        "str_delete",
-        "str_list",
-        "str_export",
-        "bookings_create",
-        "bookings_read",
-        "bookings_update",
-        "bookings_delete",
-        "bookings_list",
-        "bookings_export",
-        "reports_read",
-        "reports_list",
-        "reports_export",
-    ],
-    "STR_Read": [
-        "str_read",
-        "str_list",
-        "bookings_read",
-        "bookings_list",
-        "reports_read",
-        "reports_list",
-    ],
-    "STR_Export": ["str_export", "bookings_export", "reports_read", "reports_export"],
-    # ZZP Module - Freelancer administration (invoicing, contacts, time tracking, debtors)
-    "ZZP_Read": [
-        "zzp_read",
-        "zzp_list",
-    ],
-    "ZZP_CRUD": [
-        "zzp_read",
-        "zzp_list",
-        "zzp_crud",
-        "zzp_export",
-        "zzp_tenant",
-    ],
-    "ZZP_Export": [
-        "zzp_read",
-        "zzp_list",
-        "zzp_export",
-    ],
-    # Members Module (S5) — generic membership administration (sam-backed).
-    # The capability VOCABULARY is owned by the Members handler routes
-    # (sam/members/handler/routes.py: CAP_MEMBERS_READ/WRITE/EXPORT/ADMIN), which
-    # the handler edge (task 3.0) gates on via has_capability. These mappings make
-    # the shared resolver (auth.entitlement_resolver) expand each Members role into
-    # exactly those capability tokens, so the entitlement carried by the token /
-    # projection answers has_capability("members:*") correctly for an entitled
-    # tenant (S5 C7, R4.2/R6.1). Follows the <Module>_<Action> role convention:
-    # Read = read-only; CRUD = full incl. admin/export; Export = read + export.
-    "Members_Read": [
-        "members:read",
-    ],
-    "Members_CRUD": [
-        "members:read",
-        "members:write",
-        "members:export",
-        "members:admin",
-    ],
-    "Members_Export": [
-        "members:read",
-        "members:export",
-    ],
-}
-
-
-def cors_headers() -> dict[str, str]:
-    """
-    Standard CORS headers for the Lambda-style response-dict path.
-
-    This helper builds the ``headers`` dict returned by ``handle_options_request``,
-    ``create_error_response`` and ``create_success_response`` — the response-dict
-    (API-Gateway / Lambda) convention, NOT the browser CORS layer served by Flask.
-    The Flask app enforces an env-driven origin allowlist (``ALLOWED_ORIGINS`` in
-    ``app.py`` via Flask-CORS with ``supports_credentials=True``); this helper is a
-    separate path and does not participate in that layer.
-
-    Security invariant (risk F3, security-assessment-2026-09-26):
-        ``Access-Control-Allow-Origin: *`` is safe here ONLY because it is paired
-        with ``Access-Control-Allow-Credentials: false``. A wildcard origin combined
-        with credentials is what browsers forbid and what leaks cross-origin. With
-        credentials off there is nothing sensitive to leak, so the wildcard is
-        non-exploitable BY DESIGN. Do NOT set ACAC to "true" on this path — if a
-        credentialed response is ever needed here, switch to an explicit allowlisted
-        origin (mirroring ``app.ALLOWED_ORIGINS``) instead of the wildcard.
-
-    Returns:
-        dict: CORS headers (wildcard origin, credentials disabled).
-    """
-    return {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "OPTIONS,GET,POST,PUT,DELETE,PATCH",
-        # R2 (S2): X-Enhanced-Groups is NOT accepted — roles come only from the
-        # verified token's cognito:groups, never from a client-supplied header.
-        "Access-Control-Allow-Headers": "Content-Type,Authorization",
-        # INVARIANT (F3): must stay "false" — the wildcard origin above is only
-        # safe while credentials are disabled. See the docstring.
-        "Access-Control-Allow-Credentials": "false",
-    }
-
-
-def handle_options_request() -> dict[str, Any]:
-    """
-    Handle CORS preflight OPTIONS request
-
-    Returns:
-        dict: Response with CORS headers
-    """
-    return {"statusCode": 200, "headers": cors_headers(), "body": ""}
-
-
-def create_error_response(
-    status_code: int, message: str, details: str | None = None
-) -> dict[str, Any]:
-    """
-    Create standardized error response
-
-    Args:
-        status_code: HTTP status code
-        message: Error message
-        details: Optional additional details
-
-    Returns:
-        dict: Error response with CORS headers
-    """
-    body = {"error": message}
-    if details:
-        body["details"] = details
-
-    return {
-        "statusCode": status_code,
-        "headers": {**cors_headers(), "Content-Type": "application/json"},
-        "body": json.dumps(body),
-    }
-
-
-def create_success_response(data: Any, status_code: int = 200) -> dict[str, Any]:
-    """
-    Create standardized success response
-
-    Args:
-        data: Response data
-        status_code: HTTP status code (default 200)
-
-    Returns:
-        dict: Success response with CORS headers
-    """
-    return {
-        "statusCode": status_code,
-        "headers": {**cors_headers(), "Content-Type": "application/json"},
-        "body": json.dumps(data) if not isinstance(data, str) else data,
-    }
 
 
 def extract_user_credentials(
@@ -551,32 +326,6 @@ def _extract_with_verifier(
     return user_email, user_roles, None
 
 
-def _normalize_tenants_claim(tenants: Any) -> list[str]:
-    """Normalize a ``custom:tenants`` claim into a list of tenant names.
-
-    Cognito may deliver ``custom:tenants`` as a real list, a JSON-encoded string,
-    or a JSON string with escaped quotes (e.g. ``[\\"ExampleTenant\\"]``). This
-    accepts all shapes and always returns a list. Purely a shape adapter — it does
-    no trust decision (the caller is responsible for using a *verified* payload).
-    """
-    if isinstance(tenants, list):
-        return tenants
-
-    if isinstance(tenants, str):
-        raw = tenants
-        try:
-            if raw.startswith("[") and "\\" in raw:
-                raw = raw.replace('\\"', '"').replace("\\'", "'")
-            parsed = json.loads(raw)
-            if isinstance(parsed, list):
-                return parsed
-            return [parsed] if parsed else []
-        except json.JSONDecodeError:
-            return [tenants] if tenants else []
-
-    return [tenants] if tenants else []
-
-
 def get_verified_tenants(jwt_token: str) -> list[str] | None:
     """Return the ``custom:tenants`` list from a **cryptographically verified** token.
 
@@ -604,148 +353,6 @@ def get_verified_tenants(jwt_token: str) -> list[str] | None:
 
     payload = verifier.verify_token(jwt_token)
     return _normalize_tenants_claim(payload.get("custom:tenants", []))
-
-
-def _extract_with_base64(
-    jwt_token: str,
-) -> tuple[str | None, list[str] | None, dict[str, Any] | None]:
-    """
-    Extract credentials using base64 payload decoding (fallback, no cryptographic verification).
-
-    Used when Cognito environment variables are not configured (e.g., local development).
-
-    Args:
-        jwt_token: Raw JWT token string (without 'Bearer ' prefix)
-
-    Returns:
-        tuple: (user_email, user_roles, error_response)
-    """
-    # Split JWT token into parts
-    parts = jwt_token.split(".")
-    if len(parts) != 3:
-        return (
-            None,
-            None,
-            create_error_response(401, "Missing or invalid Authorization header"),
-        )
-
-    # Decode payload (second part of JWT)
-    payload_encoded = parts[1]
-
-    # Add padding if necessary (base64 requires length to be multiple of 4)
-    padding = 4 - (len(payload_encoded) % 4)
-    if padding != 4:
-        payload_encoded += "=" * padding
-
-    # Decode base64
-    try:
-        payload_decoded = base64.urlsafe_b64decode(payload_encoded)
-        payload = json.loads(payload_decoded)
-    except Exception as e:
-        logger.debug(f"JWT base64 decode error: {type(e).__name__}")
-        return (
-            None,
-            None,
-            create_error_response(401, "Missing or invalid Authorization header"),
-        )
-
-    # Extract user email (try multiple fields)
-    user_email = payload.get("email") or payload.get("username") or payload.get("sub")
-
-    if not user_email:
-        return (
-            None,
-            None,
-            create_error_response(401, "No user identifier found in JWT token"),
-        )
-
-    # Extract user roles from cognito:groups claim
-    user_roles = payload.get("cognito:groups", [])
-
-    # Ensure user_roles is a list
-    if not isinstance(user_roles, list):
-        user_roles = [user_roles] if user_roles else []
-
-    # Check token expiration (optional but recommended for fallback)
-    exp = payload.get("exp")
-    if exp:
-        # JWT `exp` is seconds since the Unix epoch in UTC (RFC 7519). Use a
-        # timezone-aware UTC datetime so `.timestamp()` converts correctly
-        # regardless of the server's local timezone. A naive `utcnow()` would
-        # be interpreted as local time by `.timestamp()`, skewing the check.
-        current_time = datetime.now(timezone.utc).timestamp()
-        if current_time > exp:
-            return None, None, create_error_response(401, "Token has expired")
-
-    return user_email, user_roles, None
-
-
-def get_permissions_for_roles(user_roles: list[str]) -> list[str]:
-    """
-    Get all permissions for given roles
-
-    Args:
-        user_roles: List of user's roles
-
-    Returns:
-        list: List of permissions
-    """
-    permissions = set()
-
-    for role in user_roles:
-        role_perms = ROLE_PERMISSIONS.get(role, [])
-
-        # If role has wildcard permission, grant all access
-        if "*" in role_perms:
-            return ["*"]
-
-        permissions.update(role_perms)
-
-    return list(permissions)
-
-
-def validate_permissions(
-    user_roles: list[str], required_permissions: list[str]
-) -> tuple[bool, dict[str, Any] | None]:
-    """
-    Validate user has required permissions based on their roles
-
-    Args:
-        user_roles: List of user's Cognito groups (roles)
-        required_permissions: List of required permissions for the operation
-
-    Returns:
-        tuple: (is_authorized, error_response)
-            - is_authorized: True if user has all required permissions
-            - error_response: Error response dict if not authorized, None otherwise
-    """
-    if not user_roles:
-        return False, create_error_response(403, "No roles assigned to user")
-
-    if not required_permissions:
-        # No specific permissions required, just need to be authenticated
-        return True, None
-
-    # Get all permissions for user's roles
-    user_permissions = get_permissions_for_roles(user_roles)
-
-    # Check for wildcard permission (full access)
-    if "*" in user_permissions:
-        return True, None
-
-    # Check if user has all required permissions
-    missing_permissions = [
-        perm for perm in required_permissions if perm not in user_permissions
-    ]
-
-    if missing_permissions:
-        return False, create_error_response(
-            403,
-            "Insufficient permissions",
-            f"Missing permissions: {', '.join(missing_permissions)}",
-        )
-
-    return True, None
 
 
 def log_successful_access(

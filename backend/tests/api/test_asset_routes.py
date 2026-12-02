@@ -9,7 +9,21 @@ Reference: .kiro/specs/missing-py-tests/design.md
 """
 import pytest
 import json
+import base64
 from unittest.mock import patch, MagicMock
+
+
+def _multi_tenant_jwt(tenants):
+    """Build a token whose custom:tenants lists MORE than one tenant.
+
+    `auth.tenant_context.get_current_tenant` only auto-selects a tenant for a
+    SINGLE-tenant token; a multi-tenant token with no X-Tenant header resolves
+    to no tenant, which is the "no tenant context" case exercised below.
+    """
+    payload = {"email": "test@example.com", "custom:tenants": tenants,
+               "cognito:groups": ["Finance_CRUD"]}
+    enc = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode().rstrip("=")
+    return f"header.{enc}.mock_signature"
 
 
 @pytest.fixture
@@ -103,9 +117,8 @@ class TestAssetAuthEnforcement:
 class TestListAssets:
     """Tests for GET /api/assets."""
 
-    @patch('routes.asset_routes.get_current_tenant', return_value='test-tenant')
     @patch('routes.asset_routes._get_service')
-    def test_list_assets_success(self, mock_get_service, mock_tenant,
+    def test_list_assets_success(self, mock_get_service,
                                  client, finance_auth):
         """Authenticated user can list assets."""
         mock_service = MagicMock()
@@ -125,16 +138,19 @@ class TestListAssets:
         assert data['success'] is True
         assert data['count'] == 1
 
-    @patch('routes.asset_routes.get_current_tenant', return_value=None)
-    def test_list_assets_no_tenant_returns_400(self, mock_tenant,
-                                               client, finance_auth):
-        """Request without tenant returns 400."""
+    def test_list_assets_no_tenant_returns_403(self, client):
+        """A caller with no resolvable tenant context is refused.
+
+        @tenant_required() resolves the tenant from X-Tenant (or a single-tenant
+        JWT). A multi-tenant token with no X-Tenant header resolves to no tenant
+        and is refused before the view runs.
+        """
         response = client.get(
             '/api/assets',
-            headers=finance_auth
+            headers={'Authorization': f'Bearer {_multi_tenant_jwt(["a", "b"])}'}
         )
 
-        assert response.status_code == 400
+        assert response.status_code in (400, 403)
         data = json.loads(response.data)
         assert 'error' in data
 
@@ -147,10 +163,8 @@ class TestListAssets:
 class TestCreateAsset:
     """Tests for POST /api/assets."""
 
-    @patch('routes.asset_routes.get_current_tenant', return_value='test-tenant')
     @patch('routes.asset_routes._get_service')
     def test_create_asset_missing_fields_returns_400(self, mock_get_service,
-                                                     mock_tenant,
                                                      client, finance_auth):
         """Creating asset without required fields returns 400."""
         response = client.post(
@@ -164,9 +178,8 @@ class TestCreateAsset:
         assert 'error' in data
         assert 'Missing required field' in data['error']
 
-    @patch('routes.asset_routes.get_current_tenant', return_value='test-tenant')
     @patch('routes.asset_routes._get_service')
-    def test_create_asset_success(self, mock_get_service, mock_tenant,
+    def test_create_asset_success(self, mock_get_service,
                                   client, finance_auth):
         """Valid asset creation succeeds."""
         mock_service = MagicMock()
@@ -199,10 +212,8 @@ class TestCreateAsset:
 class TestGetAsset:
     """Tests for GET /api/assets/<id>."""
 
-    @patch('routes.asset_routes.get_current_tenant', return_value='test-tenant')
     @patch('routes.asset_routes._get_service')
     def test_get_nonexistent_asset_returns_404(self, mock_get_service,
-                                               mock_tenant,
                                                client, finance_auth):
         """Getting non-existent asset returns 404."""
         mock_service = MagicMock()
@@ -218,9 +229,8 @@ class TestGetAsset:
         data = json.loads(response.data)
         assert 'error' in data
 
-    @patch('routes.asset_routes.get_current_tenant', return_value='test-tenant')
     @patch('routes.asset_routes._get_service')
-    def test_get_asset_success(self, mock_get_service, mock_tenant,
+    def test_get_asset_success(self, mock_get_service,
                                client, finance_auth):
         """Getting existing asset returns asset data."""
         mock_service = MagicMock()

@@ -9,3 +9,9 @@ hypothesis==6.92.1
 # .kiro/specs/code-quality-maintenance/), so bump it here + in both workflows together,
 # deliberately, never as a floating range.
 ruff==0.16.5
+# vulture: CANONICAL pinned version — keep in exact sync with the `pip install vulture==…`
+# lines in .github/workflows/backend-code-quality.yml and full-test-suite.yml. The dead-code
+# gate is vulture>=80 and its baseline is CLEAN, so a floating vulture that starts reporting a
+# new item class turns the nightly suite red overnight (the same failure mode ruff documents).
+# Bump here + in both workflows together, deliberately, never as a floating range.
+vulture==2.16

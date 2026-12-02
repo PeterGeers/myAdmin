@@ -8,11 +8,27 @@ Requirements: 6.1, 6.2, 8.3
 Reference: .kiro/specs/missing-py-tests/design.md
 """
 
-import pytest
 import json
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
+import pytest
 
 from db_exceptions import DatabaseError
+
+
+@pytest.fixture(autouse=True)
+def _force_gdrive_provider():
+    """Pin these suites to the Google-Drive branch of the storage resolver.
+
+    ``list_folders`` / ``test_folder_access`` / ``get_storage_usage`` now branch
+    on ``resolve_storage_provider(tenant)`` and take an S3 path when it returns
+    ``"s3_shared"``. These tests (and their ``GoogleDriveService`` mocks) predate
+    that branch, so force the Google path rather than exercise real S3/botocore.
+    """
+    with patch(
+        "routes.tenant_admin_storage.resolve_storage_provider", return_value="gdrive"
+    ):
+        yield
 
 
 @pytest.fixture

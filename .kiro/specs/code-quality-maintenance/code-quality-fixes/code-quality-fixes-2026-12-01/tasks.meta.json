@@ -1,0 +1,75 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Introduce a shared route-error decorator and migrate the top-3 offenders.": [
+      {
+        "executionId": "ee4be8f7-9203-4d7a-8ebb-880469ef956e",
+        "chatSessionId": "sess_31e67753-c633-4635-a411-b5c5f1ac802f",
+        "timestamp": 1796156831000
+      }
+    ],
+    "2. Collapse the public application form onto ONE field model.": [
+      {
+        "executionId": "ee4be8f7-9203-4d7a-8ebb-880469ef956e",
+        "chatSessionId": "sess_31e67753-c633-4635-a411-b5c5f1ac802f",
+        "timestamp": 1796157747000
+      }
+    ],
+    "3. Test the untested money + auth surface (new debt from spec 50 / passkeys).": [
+      {
+        "executionId": "ee4be8f7-9203-4d7a-8ebb-880469ef956e",
+        "chatSessionId": "sess_31e67753-c633-4635-a411-b5c5f1ac802f",
+        "timestamp": 1796159181227
+      }
+    ],
+    "19. Make the dead-code dimension reproducible (vulture pin + scan wrapper).": [
+      {
+        "executionId": "ee4be8f7-9203-4d7a-8ebb-880469ef956e",
+        "chatSessionId": "sess_31e67753-c633-4635-a411-b5c5f1ac802f",
+        "timestamp": 1796154939000
+      }
+    ],
+    "21. Surface per-period field errors in the membership-fee editor.": [
+      {
+        "executionId": "ee4be8f7-9203-4d7a-8ebb-880469ef956e",
+        "chatSessionId": "sess_31e67753-c633-4635-a411-b5c5f1ac802f",
+        "timestamp": 1796159599671
+      }
+    ],
+    "8. Consolidate the two duplicate formatter/validator helpers.": [
+      {
+        "executionId": "ee4be8f7-9203-4d7a-8ebb-880469ef956e",
+        "chatSessionId": "sess_31e67753-c633-4635-a411-b5c5f1ac802f",
+        "timestamp": 1796160359875
+      }
+    ],
+    "6. Finish the last critical file: `sam/members/handler/app.py` (1036).": [
+      {
+        "executionId": "ee4be8f7-9203-4d7a-8ebb-880469ef956e",
+        "chatSessionId": "sess_31e67753-c633-4635-a411-b5c5f1ac802f",
+        "timestamp": 1796161242688
+      }
+    ],
+    "7. Route the one raw `fetch` in `ZZPTripQuick.tsx` through the shared api layer.": [
+      {
+        "executionId": "ee4be8f7-9203-4d7a-8ebb-880469ef956e",
+        "chatSessionId": "sess_31e67753-c633-4635-a411-b5c5f1ac802f",
+        "timestamp": 1796161871625
+      }
+    ],
+    "11. Split the three backend 900+ files.": [
+      {
+        "executionId": "ee4be8f7-9203-4d7a-8ebb-880469ef956e",
+        "chatSessionId": "sess_31e67753-c633-4635-a411-b5c5f1ac802f",
+        "timestamp": 1796162946751
+      }
+    ],
+    "10. Split the three near-critical frontend files.": [
+      {
+        "executionId": "ee4be8f7-9203-4d7a-8ebb-880469ef956e",
+        "chatSessionId": "sess_31e67753-c633-4635-a411-b5c5f1ac802f",
+        "timestamp": 1796166703551
+      }
+    ]
+  }
+}

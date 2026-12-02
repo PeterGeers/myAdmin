@@ -83,7 +83,7 @@ Members is the reference — read it, don't re-invent:
 - `sam/members/domain/attribute_catalog.py` — the derived catalog (attribute vocabulary + computed
   inventory + group set + label rule) and its import-time drift guard.
 - `sam/members/domain/field_resolver.py` — base registry ⊕ per-tenant overlay merge + ordering.
-- `.kiro/specs/Members/Parameter redesign/phase-1-catalog-backbone/` — the design (esp. §10 R9) and
+- `.kiro/specs/Members/01 - members-config-projection-and-cleanup/Parameter redesign/phase-1-catalog-backbone/` — the design (esp. §10 R9) and
   the proven-lessons rationale behind each rule above.
 
 ## Related

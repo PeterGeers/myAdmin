@@ -57,11 +57,12 @@ export const mapLookupData = (data: BankingLookupDataRaw): LookupData => {
   };
 };
 
-/** Format a number as Dutch-locale currency */
-export const formatAmount = (amount: number): string => {
-  const num = Number(amount) || 0;
-  return `€${num.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`;
-};
+/**
+ * formatAmount lives in `utils/financialReportUtils` (the ONE money formatter); re-exported here
+ * so the banking consumers (`useBankingProcessor`, the hook tests) keep importing it from this
+ * module. It is exactly that shared formatter's 2dec case.
+ */
+export { formatAmount } from '../utils/financialReportUtils';
 
 // ---------------------------------------------------------------------------
 // Hook

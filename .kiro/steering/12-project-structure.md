@@ -72,18 +72,22 @@ frontend/
 
 ## Specs (`.kiro/specs/`)
 
-Organized by domain (see `40-spec-workflow.md`): `Common/`, `FIN/`, `STR/`, and
-`multi-tenant/` (the platform evolution).
+Areas, status rules and archiving are owned by `40-spec-workflow.md`; the area map with links is
+`.kiro/specs/README.md`.
+
+The platform-evolution tree (ADR 0003) is the one whose internal shape is worth showing:
 
 ```
-.kiro/specs/multi-tenant/
+.kiro/specs/Common/Serverless-applications/multi-tenant/
 ├── Analysis/                          # reasoning docs — start at overall_roadmap.md
 ├── s0-transfer-and-brief/
 ├── s1-prepare-platform/               # module-contract.md (the four seams)
 ├── s2-jwt-verification/
 ├── s3-claims-and-projection/
-├── s4-token-entitlement-projection/
-└── s5-members-first-migration/        # the active app migration pilot
+└── s4-token-entitlement-projection/
+
+# the S5 pilot (the first app migrated onto the SAM plane) lives in the Members tree:
+.kiro/specs/Members/01 - members-config-projection-and-cleanup/s5-members-first-migration/
 ```
 
 ## Naming Conventions

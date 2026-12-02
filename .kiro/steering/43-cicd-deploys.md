@@ -29,6 +29,60 @@ gates (today: CodeQL + GitGuardian). CI mapping is separate from app source (Req
 > (`test-sam-members`) while DynamoDB tables / env prefix keep the underscore
 > (`test_sam-members`, `test_`). Intentionally different namespaces — don't "fix" either.
 
+## Branch protection is rulesets-as-code (committed config)
+
+`main` and `test` are protected by **repository rulesets**, not classic branch
+protection. Every ruleset is committed under `.github/rulesets/` (one JSON file per live
+ruleset), so "is `main` actually protected, and with what?" is answered by the repo, not
+by a settings screen.
+
+| File (ruleset id) | Ref | Enforces |
+| --- | --- | --- |
+| `protect-main-baseline.json` (24660088) | `~DEFAULT_BRANCH` | no deletion, no force-push (defence-in-depth behind `release-main`) |
+| `release-main.json` (28312126) | `refs/heads/main` | no deletion / force-push; PR-only with **merge commits**; required checks `Analyze (python)`, `Analyze (javascript-typescript)`, `Analyze (actions)`, `GitGuardian Security Checks`, `Require source branch test` |
+| `release-test.json` (28312125) | `refs/heads/test` | no deletion / force-push; PR-only (merge **or** squash); required checks the same CodeQL trio + `GitGuardian Security Checks` |
+
+All three have **zero bypass actors** — an admin cannot force-push `main` either.
+`required_approving_review_count` is **0 by decision** (a solo maintainer cannot approve
+their own PR), while `require_extra_approval_for_unattributed_changes` is **on**: a
+bot/AI-authored commit needs an extra human approval.
+
+**The "Your main branch isn't protected" banner is a FALSE POSITIVE.** GitHub renders that
+card from the *classic* protection object (`GET /branches/main/protection` → 404;
+`branches/main.protection.enabled: false`), while the rulesets are active —
+`GET /rules/branches/main` returns the full rule set and `branches/main.protected` is
+`true`. **Do NOT add a classic protection rule to silence it:** that creates a second
+source of truth, and classic rules cannot express merge-commit-only or the
+unattributed-change approval. Record it here instead.
+
+**Check for drift (owner-run):**
+
+```bash
+python3 scripts/check_branch_rulesets.py             # committed vs LIVE (warns if unreadable)
+python3 scripts/check_branch_rulesets.py --strict    # unreadable live config fails too
+python3 scripts/check_branch_rulesets.py --offline   # structural checks, no network
+```
+
+**Change a ruleset:** edit the JSON in a reviewed PR, then apply it — OWNER-RUN, because it
+changes the guard-rails on a production deploy branch (same model as `terraform apply`):
+
+```bash
+scripts/apply_branch_rulesets.sh --dry-run     # print the PUT payloads, change nothing
+scripts/apply_branch_rulesets.sh               # PUT + verify (asks for confirmation)
+```
+
+Never click-ops a ruleset change — GitHub would silently diverge from the committed file.
+CI cannot read rulesets (the `Administration` permission is not grantable to a workflow
+`GITHUB_TOKEN`, and this repo keeps no admin credentials in CI), so the live comparison is
+the owner-run command above; CI gates the committed config *structurally* via
+`backend/tests/unit/test_branch_ruleset_drift.py` (nightly Full Test Suite).
+
+> **Known gap (unchanged by this config):** the required checks above are security +
+> source-branch only. No per-PR lint/test gate can block a `test → main` merge today —
+> Backend CI and Frontend CI are `disabled_manually` and `full-test-suite.yml` is nightly.
+> Closing it means either re-enabling those CIs or adding a lean, path-scoped `pr-gate.yml`
+> (unit tests + the stdlib guards) and adding its job name to both rulesets.
+
 ## Quality gates (no deploy)
 
 > **CURRENT STATE (`gh workflow list --all`): Backend CI and Frontend CI are
@@ -175,7 +229,7 @@ a backend migration) are owner-run only, never agent-run, and never without a re
 ## Non-negotiables
 
 - **Never push straight to `main`** — production goes through a reviewed PR.
-- **Every change lands in `test` first (PR)**, passes the full test suite + manual test on TEST, then ships via ONE `test -> main` PR; `test` and `main` rulesets enforce PR-only + required checks (CodeQL x3, GitGuardian; `main` also Main Source Guard).
+- **Every change lands in `test` first (PR)**, passes the full test suite + manual test on TEST, then ships via ONE `test -> main` PR. The protection that enforces this is COMMITTED at `.github/rulesets/` (PR-only + required checks: CodeQL x3, GitGuardian; `main` also Main Source Guard) — verify with `python3 scripts/check_branch_rulesets.py`, change it with `scripts/apply_branch_rulesets.sh`, never by click-ops.
 - **No AWS secrets in CI** — OIDC + `NonprofitDeployRole` only.
 - **Branch decides the env** — resolve from `github.ref`, never hard-code `prod`/`test`.
 - **`workflow_dispatch` defaults to `test`** — a mis-click must never deploy production.

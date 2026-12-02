@@ -19,8 +19,6 @@ Applies to both planes.
 
 ### Markers
 
-### Markers
-
 Tests are auto-marked by directory, but you can also add explicit markers:
 
 - `@pytest.mark.unit` — fast, isolated, no external dependencies
@@ -38,6 +36,18 @@ def test_process_transaction_valid_csv_returns_success():
 def test_process_transaction_missing_iban_raises_error():
 def test_check_duplicate_existing_record_returns_true():
 ```
+
+**File names name the BEHAVIOUR or the module under test — never a rollout ordinal.**
+No `phase1` / `phase12` / `step2` / `task7` / `_v2` / `_old` / `_new` in a test filename: an
+ordinal encodes the order a feature happened to ship, which is meaningless to the next reader and
+rots the moment the roadmap moves. It also hides what a failure is about (a red
+`test_zzp_phase4_routes.py` tells you nothing; `test_zzp_debtor_routes.py` tells you the domain) and
+invites the gaps this repo actually accumulated (`phase1/3/4/5/12/13` — with no 2 or 6-11).
+Name by domain, e.g. `test_zzp_field_config_routes.py`, `test_zzp_debtor_routes.py`,
+`test_multitenant_isolation.py`, `test_branding_renderer.py`. Same rule for the `describe(...)`
+title inside a frontend suite (`32-frontend-ui.md` / `33-frontend-testing.md`). Historical phase
+names were swept on 2026-12-01 (code-quality-fixes task “zzp-phase naming”); a new
+ordinal-named file is a review finding, not a style preference.
 
 ### Directory Structure
 
@@ -173,7 +183,7 @@ Reports are stored in `backend/tests/reports/` with timestamped filenames. The s
 
 ### Full Spec
 
-#[[file:.kiro/specs/test-maintenance-framework/design.md]]
+#[[file:.kiro/specs/Common/Frameworks/test-maintenance-framework/design.md]]
 
 ## Keep tests in sync with product code
 

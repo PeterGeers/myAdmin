@@ -1,5 +1,5 @@
 """
-API tests for ZZP Phase 12: Invoice ledger account endpoint.
+API tests for the ZZP account-resolution endpoints (invoice ledgers + booking-param).
 
 Tests the GET /api/zzp/accounts/invoice-ledgers endpoint which returns
 accounts flagged with zzp_revenue_ledger in the chart of accounts,
@@ -72,12 +72,33 @@ def zzp_client(mock_db, mock_param_service):
          patch('services.module_registry.module_required', side_effect=_passthrough_module), \
          patch('database.DatabaseManager', return_value=mock_db):
         import importlib
+
+        import routes.zzp_debtor_routes as zd
         import routes.zzp_routes as zr
-        importlib.reload(zr)
-        zr._get_param_service = lambda: mock_param_service
+        import routes.zzp_time_routes as zt
+        import routes.zzp_trip_import_export_routes as zio
+        import routes.zzp_trip_routes as ztr
+
+        # The ZZP surface was split across FIVE blueprints (zzp / zzp_time / zzp_debtor /
+        # zzp_trip / zzp_trip_io) after these tests were written; reload every module so the
+        # passthrough auth/module decorators patched above are re-applied to each route.
+        for _mod in (zr, zt, zd, ztr, zio):
+            importlib.reload(_mod)
+        # The handlers that serve these endpoints (get_invoice_ledgers / validate_booking_param)
+        # live in `routes.zzp_debtor_routes` and instantiate `ParameterService(db)` DIRECTLY, so
+        # the seam to patch is that module attribute - the old `routes.zzp_routes._get_param_service`
+        # hook this fixture used is gone (the route moved, the seam did not move with it).
+        zd.ParameterService = lambda _db: mock_param_service
         app = Flask(__name__)
         app.config['TESTING'] = True
-        app.register_blueprint(zr.zzp_bp)
+        for _bp in (
+            zr.zzp_bp,
+            zt.zzp_time_bp,
+            zd.zzp_debtor_bp,
+            ztr.zzp_trip_bp,
+            zio.zzp_trip_io_bp,
+        ):
+            app.register_blueprint(_bp)
         yield app.test_client()
 
 
@@ -251,11 +272,16 @@ def test_validate_booking_param_debtor_account_valid(zzp_client, mock_db, mock_p
     assert data['success'] is True
     assert 'zzp.debtor_account' in data['message']
 
-    # Verify the validation query checked the correct flag
+    # Verify the validation query checked the correct flag. The JSON path is now interpolated
+    # into the STATEMENT (a fixed literal taken from the _BOOKING_ACCOUNT_FLAG_MAP whitelist,
+    # never user input) instead of being bound as a parameter - so assert it in the SQL text,
+    # and pin that the bound params are exactly the tenant + the validated account code (i.e.
+    # the change added no injection surface).
     call_args = mock_db.execute_query.call_args
     query = call_args[0][0]
     params = call_args[0][1]
-    assert '$.zzp_debtor_account' in str(params)
+    assert '$.zzp_debtor_account' in str(query)
+    assert params == ('TestTenant', '1300')
     assert 'JSON_EXTRACT' in query
 
 

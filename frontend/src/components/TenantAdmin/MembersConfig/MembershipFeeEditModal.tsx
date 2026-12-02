@@ -75,6 +75,42 @@ export function initialFeeValues(row: MembershipFeeRow | null): FeeFormValues {
   };
 }
 
+/**
+ * One table cell of a period row, carrying that field OWN validation message.
+ *
+ * The editor used to surface only the REGISTRATION-fee error and the array-level contiguity
+ * message, so a bad period cell (money / date / required) blocked Save with NO visible feedback
+ * at all. Each cell now wraps its input in a `FormControl`, so Chakra renders the message inline
+ * (`isInvalid`) and wires `aria-invalid` / `aria-describedby` for assistive tech.
+ */
+const PeriodCell: React.FC<{ error?: string; testId: string; children: React.ReactNode }> = ({
+  error,
+  testId,
+  children,
+}) => (
+  <Td>
+    <FormControl isInvalid={Boolean(error)}>
+      {children}
+      {error ? <FormErrorMessage data-testid={testId}>{error}</FormErrorMessage> : null}
+    </FormControl>
+  </Td>
+);
+
+/**
+ * Read one period cell Yup error (`errors.periods[index][field]`). The array-level contiguity
+ * failure is a STRING on `errors.periods` rather than a per-row object, so it is skipped here.
+ */
+function periodCellError(
+  periodsError: unknown,
+  index: number,
+  field: 'period' | 'fee_per_period' | 'start_date' | 'end_date',
+): string | undefined {
+  if (!Array.isArray(periodsError)) return undefined;
+  const row = periodsError[index] as Record<string, unknown> | undefined;
+  const message = row && typeof row === 'object' ? row[field] : undefined;
+  return typeof message === 'string' ? message : undefined;
+}
+
 export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
   isOpen,
   onClose,
@@ -241,7 +277,10 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                               )}
                               {values.periods.map((_p, index) => (
                                 <Tr key={`period-${index}`}>
-                                  <Td>
+                                  <PeriodCell
+                                    error={periodCellError(errors.periods, index, 'period')}
+                                    testId={`membership-fees-period-error-${index}`}
+                                  >
                                     <Field
                                       as={Input}
                                       name={`periods.${index}.period`}
@@ -249,8 +288,11 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                                       w="7rem"
                                       data-testid={`membership-fees-period-${index}`}
                                     />
-                                  </Td>
-                                  <Td>
+                                  </PeriodCell>
+                                  <PeriodCell
+                                    error={periodCellError(errors.periods, index, 'fee_per_period')}
+                                    testId={`membership-fees-fee-error-${index}`}
+                                  >
                                     <Field
                                       as={Input}
                                       name={`periods.${index}.fee_per_period`}
@@ -258,8 +300,11 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                                       w="7rem"
                                       data-testid={`membership-fees-fee-${index}`}
                                     />
-                                  </Td>
-                                  <Td>
+                                  </PeriodCell>
+                                  <PeriodCell
+                                    error={periodCellError(errors.periods, index, 'start_date')}
+                                    testId={`membership-fees-start-error-${index}`}
+                                  >
                                     <Field
                                       as={Input}
                                       name={`periods.${index}.start_date`}
@@ -268,8 +313,11 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                                       placeholder="2026-01-01"
                                       data-testid={`membership-fees-start-${index}`}
                                     />
-                                  </Td>
-                                  <Td>
+                                  </PeriodCell>
+                                  <PeriodCell
+                                    error={periodCellError(errors.periods, index, 'end_date')}
+                                    testId={`membership-fees-end-error-${index}`}
+                                  >
                                     <Field
                                       as={Input}
                                       name={`periods.${index}.end_date`}
@@ -278,7 +326,7 @@ export const MembershipFeeEditModal: React.FC<MembershipFeeEditModalProps> = ({
                                       placeholder="2026-12-31"
                                       data-testid={`membership-fees-end-${index}`}
                                     />
-                                  </Td>
+                                  </PeriodCell>
                                   <Td>
                                     <Field
                                       as={Select}

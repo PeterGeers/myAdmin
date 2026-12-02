@@ -16,17 +16,12 @@ import DOMPurify from 'dompurify';
 import type { MemberTemplateDto } from '../../../services/memberTemplateService';
 
 /**
- * A pragmatic client-side email check (R1): one `@`, a non-empty local part, a
- * dotted domain, no whitespace. This is a client-side guard against obvious
- * typos — the backend/SES remains the authority on deliverability. Deliberately
- * simple (RFC 5322 in full is not worth the complexity for a UI guard).
+ * Email validation lives in `utils/validationHelpers` (the ONE format-validation home);
+ * re-exported here so the mail flow's consumers (`MemberMailCompose`, `MemberDeliveryEditor`,
+ * the analytics barrel) keep importing it from this module. The shared predicate trims exactly
+ * as this module's copy did, so recipient parsing behaviour is unchanged (R1).
  */
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-/** Whether a trimmed token looks like a valid email address (R1). */
-export function isValidEmail(address: string): boolean {
-  return EMAIL_RE.test(address.trim());
-}
+export { isValidEmail } from '../../../utils/validationHelpers';
 
 /**
  * Split a free-text external-recipients field into individual tokens on comma,

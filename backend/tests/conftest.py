@@ -16,6 +16,12 @@ if str(src_dir) not in sys.path:
     sys.path.insert(0, str(src_dir))
 if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
+# Also expose the tests package root so cross-suite helpers (e.g.
+# `db_availability.database_available`) are importable from any test module,
+# whatever directory pytest inserts for collection.
+tests_dir = Path(__file__).parent
+if str(tests_dir) not in sys.path:
+    sys.path.insert(0, str(tests_dir))
 
 # Hypothesis profiles.
 #

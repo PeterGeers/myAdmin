@@ -1,0 +1,24 @@
+{
+  "_note": "Committed copy of GitHub ruleset 24660088: deletion + non-fast-forward on the DEFAULT branch (~DEFAULT_BRANCH). Defence-in-depth behind release-main. Keys starting with '_' are provenance -- scripts/check_branch_rulesets.py strips them before comparing. Re-apply with scripts/apply_branch_rulesets.sh (owner-run).",
+  "id": 24660088,
+  "name": "protect-main-baseline",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": {
+      "exclude": [],
+      "include": [
+        "~DEFAULT_BRANCH"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    }
+  ]
+}

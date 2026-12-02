@@ -17,6 +17,7 @@ import {
 import { createTrip, getTrips } from '../services/tripService';
 import { getVehicles } from '../services/vehicleService';
 import { getRoutePresets } from '../services/routePresetService';
+import { formatAddressLine, reverseGeocode } from '../services/geocodingService';
 import type { Vehicle, Trip, RoutePreset } from '../types/zzpTrips';
 import { RoutePresetCards } from '../components/zzp/RoutePresetCards';
 
@@ -282,19 +283,12 @@ const ZZPTripQuick: React.FC = () => {
       async (positie) => {
         const { latitude, longitude } = positie.coords;
         try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&accept-language=nl`,
-            { headers: { 'User-Agent': 'myAdmin/1.0' } }
-          );
-          const data = await res.json();
-          if (data && data.display_name) {
-            const parts = data.display_name.split(/,\s*/);
-            // Selected fields: 2=street, 1=housenumber, 8=postalcode, 4=city (0-indexed: 1,0,7,3)
-            const street = parts[1] || '';
-            const housenumber = parts[0] || '';
-            const postalcode = parts[7] || '';
-            const city = parts[3] || '';
-            setEndAddress(`${street} ${housenumber}, ${postalcode} ${city}`.trim());
+          // Reverse geocoding lives in the service layer (code-quality-fixes-2026-12-01 task 7):
+          // the raw `fetch` to Nominatim (third party, unauthenticated) is no longer in the page,
+          // so the "no raw fetch outside src/services/" ESLint guard stays clean.
+          const address = await reverseGeocode(latitude, longitude);
+          if (address) {
+            setEndAddress(formatAddressLine(address));
           } else {
             toast({ title: trips.locationError, description: trips.noAddressFound, status: 'error' });
           }

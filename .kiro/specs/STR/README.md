@@ -20,6 +20,6 @@ tourist-tax declarations.
 
 ## Conventions
 
-Completed specs move to `_archive/` and are marked `"status": "done"` in their `.config.kiro`.
-Active specs sit directly in this folder. See the root
-[`.kiro/specs/README.md`](../README.md) for the overall model.
+Active-vs-completed placement and archiving follow steering
+[`40-spec-workflow.md`](../../steering/40-spec-workflow.md) §"Spec tree, areas and status".
+Active specs sit directly in this folder; the tree index is [`.kiro/specs/README.md`](../README.md).

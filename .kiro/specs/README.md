@@ -1,22 +1,16 @@
-# Specs Index & Organization Model
+# Specs — area map
 
-This directory holds all Kiro specs for myAdmin, organized by **functional area**. This index
-documents the model and links to each area.
+Index of the spec tree. **This file is a map, not a rulebook.**
 
-## The model
+- **Tree, areas, lifecycle and archiving rules** (one area per spec, active-vs-archived,
+  `.config.kiro` `status`, `myBacklog` graduation, `git mv`) → steering
+  [`40-spec-workflow.md`](../steering/40-spec-workflow.md), §"Spec tree, areas and status".
+- **Document conventions** (requirements/design/tasks structure, status vocabulary, checkboxes) →
+  the `#specs-reference` skill, `.kiro/skills/specs-reference.md`.
 
-1. **Top level = functional areas only** (plus `myBacklog` and the legacy `BUGS solved`
-   archive). Every spec lives under exactly one area.
-2. **Status by per-area `_archive/`.** Active specs sit directly under their area; completed
-   specs move to `<area>/_archive/`. Lifecycle is also recorded in each spec's `.config.kiro`
-   via a `"status"` key (`active` | `done`), alongside `specId` / `specType`.
-3. **Each area has a `README.md` index** listing its specs with a one-line status and links —
-   the single at-a-glance map for that area.
-4. **`myBacklog` stays flat** and holds unstarted candidates. A candidate **graduates** into a
-   functional area (as a spec folder) when work on it starts.
-5. **`git mv`** is used for relocations so history is preserved.
+## Areas
 
-## Functional areas
+Each area's `README.md` is its own at-a-glance index (one-line status + link per spec).
 
 | Area | Purpose | Index |
 | --- | --- | --- |
@@ -27,19 +21,23 @@ documents the model and links to each area.
 | ZZP | Sole-trader invoicing, debtors, trip registration. | [ZZP/README.md](ZZP/README.md) |
 | WEBSITE | SaaS marketing/website surface. | [WEBSITE/README.md](WEBSITE/README.md) |
 | support-feedback | In-app support and user feedback. | [support-feedback/README.md](support-feedback/README.md) |
-| Common | Cross-cutting platform concerns (grouping of sub-areas). | [Common/README.md](Common/README.md) |
+| code-quality-maintenance | Cross-cutting code-quality and test-suite upkeep. | (folder; no area README yet) |
+| Common | Cross-cutting platform concerns. Holds `Serverless-applications/` — the SAM plane, including the `multi-tenant/` platform-evolution tree (start at `Common/Serverless-applications/multi-tenant/Analysis/overall_roadmap.md`). | [Common/README.md](Common/README.md) |
 
-## Other top-level entries
+## Working entries (not areas)
 
 | Entry | Role |
 | --- | --- |
-| `myBacklog` | Unstarted spec candidates (flat). Graduate into an area when started. **Not reorganized.** |
-| `BUGS solved` | Legacy global archive of completed bug work. **Left untouched this pass.** |
-| `code-quality-maintenance` | Cross-cutting code-quality/test-suite upkeep. |
+| `myBacklog` | Unstarted spec candidates, kept flat. Graduates into an area when work starts (rule in steering 40). |
+| `BUGS solved` | Legacy global archive of completed bug work, left as-is. Redistributing it into the owning areas' `_archive/` is future backlog work, not a rule. |
 
-## Deferred (future passes)
+## Working with specs
 
-- **Redistribute `BUGS solved`** into each owning area's `_archive/` (large, separate pass).
-- **Re-triage true status** of existing active-area specs. This pass defaults existing specs to
-  `active` and only marks the one archived spec (`Common/image-asset-management/_archive/
-  merge-duplicates-and-storage-500s`) as `done`.
+1. **Before starting** — look for an existing spec: the area's `README.md`, or a candidate in
+   `myBacklog/`; then check whether the platform/SAM-plane capability already has a spec under
+   `Common/Serverless-applications/` (module specs consume those; they do not redefine them — see
+   steering 40 and `35-sam-module-architecture-sam.md`).
+2. **Creating** — pick the area and follow steering `40-spec-workflow.md` for structure, the
+   all-planes rule and the CI/CD tasks; use the `#specs-reference` skill for document conventions.
+3. **Completing** — the `.config.kiro` status flip and the `<area>/_archive/` move are part of the
+   definition of done (steering `40-spec-workflow.md`, §"Spec tree, areas and status").

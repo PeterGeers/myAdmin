@@ -53,7 +53,7 @@ def make_client(monkeypatch):
         monkeypatch.setattr(
             tenant_module_routes.db_manager,
             "get_cursor",
-            lambda: _FakeCursorCtx(cursor),
+            lambda *args, **kwargs: _FakeCursorCtx(cursor),
         )
         monkeypatch.setattr(
             "auth.tenant_context.get_user_tenants",
@@ -195,7 +195,7 @@ def test_modules_endpoint_shape_is_unchanged(make_client, monkeypatch):
     monkeypatch.setattr(
         tenant_module_routes.db_manager,
         "get_cursor_only",
-        lambda: _OnlyCursorCtx(cursor),
+        lambda *args, **kwargs: _OnlyCursorCtx(cursor),
     )
     response = client.get(
         "/api/tenant/modules",
