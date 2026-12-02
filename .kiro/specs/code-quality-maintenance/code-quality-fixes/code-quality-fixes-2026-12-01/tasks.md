@@ -8,9 +8,8 @@ Prioritized improvement tasks from the 2026-12-01 local code-quality review (see
 **Status (2026-12-02, third pass — final):** **23 of 24** top-level tasks done — the original **1, 2, 3, 6,
 7, 8, 10, 11, 19, 21** **plus NEW tasks 22, 23 & 24**, plus the continuation passes' **4, 5, 9, 12,
 13, 15, 16, 17, 18 & 20** — and **8 of 8 sub-tasks** done (20.1–20.8). Sole open item: **14
-(PARTIAL: 4 of the 8 >800 files split — 4 remain**: backend `scalability_routes.py` 852,
-`routes/str_routes.py` 841; SAM `domain/application_form_render.py` 957,
-`repository/projection_config_write_repository.py` 828; frontend: 0 remaining).
+(PARTIAL: 6 of the 8 >800 files split — 2 remain**: backend `scalability_routes.py` 852,
+`routes/str_routes.py` 841; frontend: 0 remaining).
 `tests/integration` is **535 passed / 0 failed / 65 skipped** and `tests/api` is **1287 passed /
 36 skipped / 0 failed**, so the integration step is BLOCKING (no `continue-on-error`) in both
 `pr-gate.yml` (`Backend Gate`) and `full-test-suite.yml`. `Backend Gate` is a required check on
@@ -597,9 +596,9 @@ repository (steering `39`); and drag the paired tests along whenever observable 
 
 - [ ] 14. **Re-scope the opportunistic 500-1000 split task (was last cycle's task 15, never started).** [L] PARTIAL —
   DONE 2026-12-02: the re-scope rule is in the scan prompt (task 16 records **files > 800** and
-  the mass in the >500 band, per plane), and **4 of the 8 >800 files were split** — all with
+  the mass in the >500 band, per plane), and **6 of the 8 >800 files were split** — all with
   zero behaviour change and their paired suites green (2 landed with PR #296, the other 2 with
-  the task-14 follow-up PRs #298/#299, all squash-merged into `test`):
+  the task-14 follow-up PRs #298/#299, all squash-merged into `test`; 2 more in PR #301):
   - `backend/src/services/media_asset/lifecycle.py` **852 → 491**, via TWO new cohesive mixins on
     the SAME `MediaAssetService` (so every `self.db` / `self.ps` / `_delete_raw` seam and the
     composed public surface are unchanged): `unregistered_ops.py` (176: the
@@ -641,18 +640,41 @@ repository (steering `39`); and drag the paired tests along whenever observable 
   ``_dispatch_services`` and the parity/test harnesses import — is unchanged.
   Verified: full SAM plane → **green** (`cd sam && pytest tests -q`), `ruff check` clean and
   `ruff format --check` unchanged on both files.
-  REMAINING >800 (4, each needs its own focused pass — none is a safe tail-end extraction):
-  backend `scalability_routes.py` 852, `routes/str_routes.py` 841; SAM
-  `domain/application_form_render.py` 957, `repository/projection_config_write_repository.py` 828.
-  Frontend: **0** (the last >800 file, `MemberPivotViews.tsx`, sits at 797 after task 10).
+  - `sam/members/domain/application_form_render.py` **957 → 628**, by extracting the embedded submit
+    script: `application_form_submit_script.py` (349) owns `SUBMIT_SCRIPT`, the 300-line vanilla-JS
+    asset the published page runs. It was a STATIC string constant (no config-origin value is ever
+    interpolated into it — that IS its XSS guarantee), so it is an asset, not renderer logic; the
+    renderer imports it as `_SUBMIT_SCRIPT`, so its own surface and every call site are unchanged.
+    Verified: the constant is **byte-identical** to the original, the renderer's suites are green
+    (79 tests across `test_application_form_render`, `test_page_shell_parity` and the three
+    `test_published_form_*` preservation suites) and `ruff check` + `ruff format` are clean.
+  - `sam/members/repository/projection_config_write_repository.py` **828 → 693** — the split that
+    needed care, because that module is an import HUB (~30 sites import its verbs/errors):
+    `projection_change_op_contracts.py` (66) now owns the two op verbs (`SET` / `REMOVE`) and the
+    three caller-safe errors (`ChangeOpError` / `StaleVersionError` / `TruncationTripwireError`),
+    and `projection_change_op_paths.py` (133) owns the pure path helpers
+    (`reject_overlapping_paths` / `bucket_entry_count` / `project_bucket` — the ones that RAISE
+    `ChangeOpError`, which is exactly why the contract module sits one layer below them, not beside
+    the repository). The repository imports all five public names straight back, so
+    `from sam.members.repository.projection_config_write_repository import StaleVersionError, SET,
+    REMOVE` keeps working at every one of those sites, and it aliases the helpers back to their
+    original private names so no call site moved. Verified: the repository's guard suites are green
+    (`test_projection_config_write_repository`, `test_config_write_repository_apply_ops`,
+    `test_scope_equivalence_props`, `e2e/test_truncation_tripwire`,
+    `e2e/test_change_op_mechanics_e2e`, `e2e/test_concurrency_stale_writer_e2e`,
+    `test_config_fields_change_op_dispatch`, `test_scope_e2e`) and the FULL SAM plane is green;
+    `ruff check` + `ruff format` clean on all three files.
+  REMAINING >800 (2 — the two route modules, each needs its own focused pass):
+  backend `scalability_routes.py` 852 and `routes/str_routes.py` 841. Frontend: **0** (the
+  last >800 file, `MemberPivotViews.tsx`, sits at 797 after task 10).
   Re-scope honoured: no task was opened for a file tasks 10/11 already cover.
-  **Known constraint on the 4 that remain (probed 2026-12-02, do not retry blind):**
-  `projection_config_write_repository.py`'s tail helpers (`_reject_overlapping_paths`,
-  `_bucket_entry_count`, `_project_bucket`) raise `ChangeOpError`, which that same module
-  defines — extracting them needs the error classes co-moved (which are themselves imported
-  by handlers), so it is a real refactor, not a tail-end cut. The other three are a 490-line
-  single function (`build_form_body_html`), a route module whose handlers share decorators +
-  the blueprint, and the second route module of that pair — each needs its own pass.
+  **What the 2 that remain need (probed 2026-12-02, do not retry blind):**
+  `scalability_routes.py` has **NO dedicated route test at all** (only pooling unit tests), so the
+  split must be preceded by SysAdmin route tests for its 7 endpoints — that is the real work, and
+  it also closes a coverage hole. `str_routes.py` holds 13 handlers on ONE blueprint; its pricing
+  cluster (5 endpoints) is the clean seam, but it must **self-register on the existing `str_bp`**
+  rather than become a second blueprint, because `tests/api` builds the app from `create_app` and
+  never registers `str_bp` per-test (a second blueprint would silently lose routes there).
 
 - [x] 15. **Verify and resolve the `chakraMock.tsx` orphan.** [S]
   DONE 2026-12-02 — genuinely unreferenced, DELETED. Verified first, as the task required:
