@@ -10,7 +10,16 @@ import json
 import base64
 from flask import Flask
 from database import DatabaseManager
+from db_availability import database_available
 from auth.tenant_context import get_user_tenants, get_current_tenant, validate_tenant_access
+
+pytestmark = [pytest.mark.integration]
+
+# Needs a REAL MySQL (the tenant lookups run against the chart of accounts). Without a
+# database these FAIL; the shared bounded probe (tests/db_availability.py) makes a DB-less
+# runner skip them cleanly instead.
+if not database_available():
+    pytest.skip("needs a real MySQL", allow_module_level=True)
 
 
 class TestSTRInvoiceTenantFiltering:

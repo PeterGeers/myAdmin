@@ -60,8 +60,14 @@ _MYSQL_CLIENT_ROOTS = ("mysql", "pymysql", "mysqlclient", "aiomysql", "MySQLdb")
 
 
 def _iter_sam_py_files():
-    """Yield every .py file under sam/, skipping caches."""
-    skip = {"__pycache__", ".pytest_cache"}
+    """Yield every .py file under sam/, skipping caches and GENERATED build copies.
+
+    ``.aws-sam/`` is sam-build output (gitignored): it carries byte-copies of source that
+    are not the module plane and are absent on CI. Scanning them made this guard fail
+    locally only ("passes in CI, red on a dev box"), so they are excluded — the source
+    files themselves are still checked.
+    """
+    skip = {"__pycache__", ".pytest_cache", ".aws-sam"}
     for path in sorted(_SAM_DIR.rglob("*.py")):
         if any(part in skip for part in path.parts):
             continue

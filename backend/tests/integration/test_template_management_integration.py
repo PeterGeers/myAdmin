@@ -21,6 +21,15 @@ from database import DatabaseManager
 from services.template_preview_service import TemplatePreviewService
 from services.ai_template_assistant import AITemplateAssistant
 from google_drive_service import GoogleDriveService
+from db_availability import database_available
+
+pytestmark = [pytest.mark.integration]
+
+# Needs a REAL MySQL (template rows are written/read through the real manager). Without a
+# database this FAILS; the shared bounded probe (tests/db_availability.py) makes a DB-less
+# runner skip cleanly instead.
+if not database_available():
+    pytest.skip("needs a real MySQL", allow_module_level=True)
 
 
 # Test configuration

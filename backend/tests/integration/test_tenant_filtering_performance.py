@@ -21,6 +21,16 @@ from database import DatabaseManager
 from bnb_routes import bnb_bp
 from str_channel_routes import str_channel_bp
 from str_invoice_routes import str_invoice_bp
+from db_availability import database_available
+
+pytestmark = [pytest.mark.integration]
+
+# These MEASURE real query latency against the live schema (thresholds are evaluated on
+# wall-clock numbers), so without a MySQL the measurements are meaningless and flap. Use the
+# shared bounded probe (tests/db_availability.py) so a DB-less runner skips cleanly; in CI
+# there is no MySQL service, so this is the normal path there.
+if not database_available():
+    pytest.skip("needs a real MySQL", allow_module_level=True)
 
 @pytest.fixture(autouse=True)
 def _pin_tenant_roles(monkeypatch):
