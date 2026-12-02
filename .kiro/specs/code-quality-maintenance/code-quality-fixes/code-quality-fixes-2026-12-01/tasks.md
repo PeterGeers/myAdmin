@@ -731,6 +731,15 @@ sweep surfaced; 24 depends on 22 + 23.
   - **`tests/integration` stays REPORT-ONLY** inside the same job (`continue-on-error`): it is
     still red without a database and has NOT been swept, so flipping it required would block every
     PR. Follow-up: sweep it (like 23 did for `tests/api`), then drop `continue-on-error`.
+  - **First CI run paid for itself** (2026-12-02): `pytest tests/api` had only ever been run
+    LOCALLY, so two environment-dependent files had gone unnoticed — CI reported
+    *2 failed, 1242 passed, 32 skipped, 4 errors*. `test_payout_api.py` (4 setup ERRORs) asserts
+    against a REAL MySQL on `localhost:3306` with no guard; `test_both_endpoints.py` (2 FAILED)
+    drives a live Flask server on `:5000` and asserts nothing. Both now self-skip via the
+    established convention (steering 42): the payout file needs
+    `RUN_LIVE_STR_PAYOUT_TEST=1` **and** a reachable DB (it MUTATES `bnb`), the endpoint script
+    probes `:5000` with a 2s cap. Root cause of the miss: a dev box has both MySQL and the dev
+    server up, CI has neither.
   Verify: `scripts/apply_branch_rulesets.sh --dry-run` renders `Backend Gate`; the live rulesets
   list it; `python scripts/check_branch_rulesets.py --strict` passes (all confirmed).
   ⚠️ **Ordering note:** the `pr-gate.yml` file must be merged to `test`/`main` for the check to
