@@ -21,10 +21,7 @@ class TestGetCountryReportData:
 
         mock_cursor = MagicMock()
         mock_connection = MagicMock()
-        mock_db.get_cursor.return_value.__enter__.return_value = (
-            mock_cursor,
-            mock_connection,
-        )
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
 
         # Setup cursor responses for the 3 queries
         country_rows = [
@@ -52,10 +49,7 @@ class TestGetCountryReportData:
 
         mock_cursor = MagicMock()
         mock_connection = MagicMock()
-        mock_db.get_cursor.return_value.__enter__.return_value = (
-            mock_cursor,
-            mock_connection,
-        )
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
 
         mock_cursor.fetchall.side_effect = [[], []]
         mock_cursor.fetchone.return_value = (0,)
@@ -77,10 +71,7 @@ class TestGetCountryReportData:
 
         mock_cursor = MagicMock()
         mock_connection = MagicMock()
-        mock_db.get_cursor.return_value.__enter__.return_value = (
-            mock_cursor,
-            mock_connection,
-        )
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
 
         mock_cursor.fetchall.side_effect = [[], []]
         mock_cursor.fetchone.return_value = (0,)
@@ -98,10 +89,7 @@ class TestGetCountryReportData:
 
         mock_cursor = MagicMock()
         mock_connection = MagicMock()
-        mock_db.get_cursor.return_value.__enter__.return_value = (
-            mock_cursor,
-            mock_connection,
-        )
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
 
         mock_cursor.fetchall.side_effect = [[], []]
         mock_cursor.fetchone.return_value = (0,)
@@ -110,9 +98,9 @@ class TestGetCountryReportData:
             get_country_report_data(['tenant1'])
 
         # get_cursor() context manager entered and exited (connection released)
-        mock_db.get_cursor.assert_called_once()
-        mock_db.get_cursor.return_value.__enter__.assert_called_once()
-        mock_db.get_cursor.return_value.__exit__.assert_called_once()
+        mock_db.get_cursor_only.assert_called_once()
+        mock_db.get_cursor_only.return_value.__enter__.assert_called_once()
+        mock_db.get_cursor_only.return_value.__exit__.assert_called_once()
 
 
 class TestGenerateCountryReportHtml:

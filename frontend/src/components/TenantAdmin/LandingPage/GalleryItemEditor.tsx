@@ -1,3 +1,4 @@
+// mobile-exempt: the 56px thumbnails are fixed-size image previews, not layout columns.
 /**
  * GalleryItemEditor — Inline editor for Gallery block items.
  *

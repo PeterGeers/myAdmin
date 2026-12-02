@@ -42,8 +42,15 @@ find sam -type f -name '*.py' -not -path '*/node_modules/*' -not -path '*/__pyca
   -exec wc -l {} + | sort -rn | awk '$1 > 500 {print}' | head -40
 ```
 
-Record: files 500–1000 lines, files > 1000 lines (critical). For each large file, note
-WHAT could be extracted (a cohesive helper, a sub-module, repeated blocks).
+Record, per plane (backend / sam / frontend) and in total:
+
+- **files 500–1000 lines** and **files > 1000 lines** (critical);
+- **files > 800 lines** — the mid-band trigger task 14 uses for opportunistic splits; and
+- **total lines inside > 500-line files** — the mass, not just the count, so a cycle cannot
+  look like progress by shaving a headline number while the mid-band grows.
+
+For each large file, note WHAT could be extracted (a cohesive helper, a sub-module, repeated
+blocks).
 
 ### 2. Dead code
 
@@ -374,7 +381,10 @@ Conform to Kiro spec conventions: include `requirements.md`, `tasks.md`,
 
 **requirements.md** — findings with counts:
 
-- File length: N files 500–1000 lines, M files > 1000 (critical), by plane (backend/sam/frontend).
+- File length: N files 500–1000 lines, M files > 1000 (critical), K files > 800 lines, and T
+  total lines inside > 500-line files — all four split by plane (backend/sam/frontend). Report
+  the mid-band numbers alongside the headline count so reduction is measurable, not just the
+  > 1000-line tail.
 - Dead code: N items (with confidence).
 - Duplicate code: N patterns and their repeat counts + locations.
 - Framework/reusable-code bypasses: N sites re-implementing a shared building block, by plane (backend/sam/frontend), with the block each should adopt (incl. SAM handler→repository DynamoDB-boundary violations).

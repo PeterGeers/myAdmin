@@ -53,7 +53,7 @@ class TestDuplicateDetectionE2EIntegration:
         
         # Mock PDF reading
         with patch('builtins.open', mock_open(read_data=b'%PDF-1.4\nTest content\n%%EOF')):
-            with patch('pdf_processor.PdfReader') as mock_pdf_reader:
+            with patch('pdf_parsing_strategies.PdfReader') as mock_pdf_reader:
                 mock_reader = MagicMock()
                 mock_page = MagicMock()
                 mock_page.extract_text.return_value = 'Test invoice\nDate: 2024-03-15\nAmount: 250.00'

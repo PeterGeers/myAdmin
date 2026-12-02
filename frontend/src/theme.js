@@ -23,6 +23,24 @@ const theme = extendTheme({
                 bg: '#e55a00 !important',
                 color: 'white !important',
             },
+            // ── Touch targets (requirement 6 / steering 32) ──────────────────────────────
+            // Chakra's `size="xs"` renders a ~24px control: fine with a mouse, too small for
+            // a thumb. Below the `md` breakpoint every interactive control grows to a
+            // >= 44x44px hit area; the compact desktop layout is untouched (mobile-only rule).
+            //
+            // The selector list names the interactive primitives rather than a blanket `*`.
+            // Text inputs keep the height minimum but are exempt from the width rule (44px
+            // wide would be meaningless for a full-width field).
+            '@media (max-width: 48em)': {
+                'button, [role="button"], a[role="button"], [type="checkbox"], [type="radio"]':
+                    {
+                        minHeight: '44px',
+                        minWidth: '44px',
+                    },
+                'input:not([type="checkbox"]):not([type="radio"]), select, textarea': {
+                    minHeight: '44px',
+                },
+            },
         },
     },
     colors: {

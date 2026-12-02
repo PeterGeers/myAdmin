@@ -17,12 +17,11 @@ class TestFinancialReportIntegration:
     def test_make_ledgers_with_balance_and_transactions(self):
         """Test make_ledgers with balance and transaction data"""
         # Mock database
-        mock_db = Mock()
+        mock_db = MagicMock()
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
         
-        mock_db.get_connection.return_value = mock_conn
-        mock_conn.cursor.return_value = mock_cursor
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
         
         # Mock balance data (previous years)
         balance_data = [
@@ -106,12 +105,11 @@ class TestFinancialReportIntegration:
     def test_prepare_financial_report_data_success(self):
         """Test prepare_financial_report_data with successful data"""
         # Mock database
-        mock_db = Mock()
+        mock_db = MagicMock()
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
         
-        mock_db.get_connection.return_value = mock_conn
-        mock_conn.cursor.return_value = mock_cursor
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
         
         # Mock data
         balance_data = [
@@ -164,12 +162,11 @@ class TestFinancialReportIntegration:
     def test_prepare_financial_report_data_empty(self):
         """Test prepare_financial_report_data with no data"""
         # Mock database
-        mock_db = Mock()
+        mock_db = MagicMock()
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
         
-        mock_db.get_connection.return_value = mock_conn
-        mock_conn.cursor.return_value = mock_cursor
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
         
         # Mock empty data
         mock_cursor.fetchall.side_effect = [[], []]
@@ -189,12 +186,11 @@ class TestFinancialReportIntegration:
     def test_make_ledgers_filters_by_administration(self):
         """Test that make_ledgers correctly filters by administration"""
         # Mock database
-        mock_db = Mock()
+        mock_db = MagicMock()
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
         
-        mock_db.get_connection.return_value = mock_conn
-        mock_conn.cursor.return_value = mock_cursor
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
         
         # Mock data
         balance_data = [

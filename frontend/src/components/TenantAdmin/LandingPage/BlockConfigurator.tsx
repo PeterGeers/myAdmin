@@ -29,6 +29,9 @@ interface BlockConfiguratorProps {
   onClose: () => void;
 }
 
+/** The translator `useTypedTranslation` returns (react-i18next's `TFunction`). */
+type TranslateFn = ReturnType<typeof useTypedTranslation>['t'];
+
 export default function BlockConfigurator({ section, onUpdate, onClose }: BlockConfiguratorProps) {
   const { t } = useTypedTranslation('admin');
   const layouts = getLayoutsForType(section.type);
@@ -128,7 +131,7 @@ export default function BlockConfigurator({ section, onUpdate, onClose }: BlockC
 function renderFieldsForType(
   section: Section,
   updateProperty: (key: string, value: unknown) => void,
-  t: any,
+  t: TranslateFn,
 ) {
   const props = section.properties;
 

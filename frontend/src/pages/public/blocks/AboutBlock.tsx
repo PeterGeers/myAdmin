@@ -1,3 +1,5 @@
+// mobile-exempt: the 12px bullet dot on the timeline variant is a decorative marker, not a
+// layout dimension — it renders identically from 320px up.
 import React from 'react';
 import { Box, Container, Flex, Heading, Text, Image } from '@chakra-ui/react';
 

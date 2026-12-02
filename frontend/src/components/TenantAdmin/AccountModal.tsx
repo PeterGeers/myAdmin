@@ -198,10 +198,10 @@ const AccountModal: React.FC<AccountModalProps> = ({
             paramsObj[entry.key.trim()] = entry.value;
           }
         });
-        (saveData as any).parameters = Object.keys(paramsObj).length > 0 ? JSON.stringify(paramsObj) : null;
+        saveData.parameters = Object.keys(paramsObj).length > 0 ? JSON.stringify(paramsObj) : null;
       }
       await onSave(saveData);
-    } catch (error) {
+    } catch {
       // Error toast will be shown by parent
     } finally {
       setSaving(false);
@@ -216,7 +216,7 @@ const AccountModal: React.FC<AccountModalProps> = ({
       await onDelete(account.Account);
       onDeleteClose();
       // onClose will be called by parent after successful delete
-    } catch (error) {
+    } catch {
       // Error toast will be shown by parent
       onDeleteClose();
     } finally {

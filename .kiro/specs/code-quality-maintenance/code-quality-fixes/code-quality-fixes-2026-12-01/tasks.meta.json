@@ -70,6 +70,69 @@
         "chatSessionId": "sess_31e67753-c633-4635-a411-b5c5f1ac802f",
         "timestamp": 1796166703551
       }
+    ],
+    "4. SAM: test the two untested high-risk handler modules.": [
+      {
+        "executionId": "cline-2026-12-02-cq-continuation",
+        "chatSessionId": "cline-session-2026-12-02",
+        "timestamp": 1796245200000
+      }
+    ],
+    "15. Verify and resolve the `chakraMock.tsx` orphan.": [
+      {
+        "executionId": "cline-2026-12-02-cq-continuation",
+        "chatSessionId": "cline-session-2026-12-02",
+        "timestamp": 1796245200000
+      }
+    ],
+    "16. Make the scan prompt measure the mid-band (so next cycle tracks real reduction).": [
+      {
+        "executionId": "cline-2026-12-02-cq-continuation",
+        "chatSessionId": "cline-session-2026-12-02",
+        "timestamp": 1796245200000
+      }
+    ],
+    "17. Add the split-child coverage rule to the testing steering.": [
+      {
+        "executionId": "cline-2026-12-02-cq-continuation",
+        "chatSessionId": "cline-session-2026-12-02",
+        "timestamp": 1796245200000
+      }
+    ],
+    "18. Adopt a LIKE-pattern helper for the 8 SQL f-string fragments.": [
+      {
+        "executionId": "cline-2026-12-02-cq-continuation",
+        "chatSessionId": "cline-session-2026-12-02",
+        "timestamp": 1796245200000
+      }
+    ],
+    "5. Backend: cover the 8 route modules with no path-level test.": [
+      {
+        "executionId": "cline-2026-12-02-cq-continuation",
+        "chatSessionId": "cline-session-2026-12-02",
+        "timestamp": 1796245200000
+      }
+    ],
+    "9. Backend: test the 14 untested medium-risk services.": [
+      {
+        "executionId": "cline-2026-12-02-cq-continuation",
+        "chatSessionId": "cline-session-2026-12-02",
+        "timestamp": 1796245200000
+      }
+    ],
+    "13. Mobile: fix the fixed-pixel sites and audit the primary flows.": [
+      {
+        "executionId": "cline-2026-12-02-cq-continuation",
+        "chatSessionId": "cline-session-2026-12-02",
+        "timestamp": 1796245200000
+      }
+    ],
+    "12. Finish the tenant-admin `any` concentration (58 sites).": [
+      {
+        "executionId": "cline-2026-12-02-cq-continuation",
+        "chatSessionId": "cline-session-2026-12-02",
+        "timestamp": 1796245200000
+      }
     ]
   }
 }

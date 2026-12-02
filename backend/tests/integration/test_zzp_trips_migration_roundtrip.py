@@ -33,6 +33,32 @@ import pytest
 
 from database import DatabaseManager
 
+
+def _scratch_schema_available() -> bool:
+    """True iff the dedicated `testfinance` scratch schema exists.
+
+    The round-trip clones table definitions into that schema, so without it the test can only
+    fail on a DDL error that says nothing about the migration. CI has no MySQL at all; a dev
+    box has `finance` but not necessarily the scratch schema — both SKIP loudly (steering 42).
+    """
+
+    try:
+        with DatabaseManager().get_cursor_only() as cursor:
+            cursor.execute("SHOW DATABASES LIKE 'testfinance'")
+            return bool(cursor.fetchall())
+    except Exception:
+        return False
+
+
+pytestmark = pytest.mark.skipif(
+    not _scratch_schema_available(),
+    reason=(
+        "needs a real MySQL AND the `testfinance` scratch schema (create it once: "
+        "CREATE DATABASE testfinance); CI has no MySQL (steering 42)"
+    ),
+)
+
+
 # The migration file under test (Req 9.7 — JSON migration in src/migrations/).
 MIGRATION_FILENAME = "20260821120000_zzp_trips_tax_log_redesign.json"
 

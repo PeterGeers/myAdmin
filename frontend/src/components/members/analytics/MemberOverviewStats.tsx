@@ -61,10 +61,10 @@ import type {
   FieldConfigField,
   MemberRow,
 } from '../../../types/members';
-import type { MemberAnalyticsAreaProps } from './areas/types';
-import { mean, countExcluded } from './memberAggregations';
 import { valueFor, groupForKey } from '../fieldValue';
 import { resolveLabel } from '../labelResolver';
+import type { MemberAnalyticsAreaProps } from './areas/types';
+import { mean, countExcluded } from './memberAggregations';
 
 /**
  * Find the resolved **calculated** field descriptor for `key`, or `undefined`
@@ -161,8 +161,8 @@ const SummaryCard: React.FC<{
         borderRadius="md"
         px={4}
         py={3}
-        minW="140px"
-        flex="1"
+        flex="1 1 140px"
+        minW={0}
       >
         <Text color="gray.400" fontSize="sm">
           {title}

@@ -27,6 +27,17 @@ from google_drive_service import GoogleDriveService
 from services.credential_service import CredentialService
 from database import DatabaseManager
 
+# LIVE Google Drive (steering 42): this suite asserts against the tenant OAuth credentials
+# stored in the DB and the real Drive API. A box without them (every CI runner) must SKIP
+# loudly rather than fail — the failures say nothing about the code.
+pytestmark = pytest.mark.skipif(
+    os.environ.get("RUN_LIVE_GOOGLE_DRIVE_TEST") != "1",
+    reason=(
+        "live Google Drive: needs real tenant OAuth credentials in the DB; set "
+        "RUN_LIVE_GOOGLE_DRIVE_TEST=1 on a box that has them (steering 42)"
+    ),
+)
+
 
 @pytest.mark.integration
 class TestGoogleDriveServiceTenants:

@@ -1642,3 +1642,145 @@ def test_all_not_found_causes_return_a_byte_identical_404(monkeypatch):
     distinct_bodies = set(bodies.values())
     assert len(distinct_bodies) == 1, bodies  # byte-identical — no enumeration oracle
     assert _body(responses["unknown"])["code"] == "errors.api.notFound"
+
+
+# ── Task 4 (spec 4) — submit-request sourcing + public error shaping (public_submission.py) ──
+#
+# ``public_submission.py`` owns the THREE non-trusted submit inputs the write needs beside the
+# resolved tenant and the applicant body (session_key / locale / consent), the fail-closed raw-
+# shape guard, and the bare-key rewrite of the engine's per-field errors. None of the inputs
+# confers tenant or identity (steering 39): they are read tolerantly from the body and the
+# authoritative service owns their meaning. These pin the EDGE half of that contract.
+
+
+class TestSubmissionSourcing:
+    """The submit inputs are forwarded verbatim (or neutralised) to the authoritative service."""
+
+    def _submit(self, monkeypatch, body):
+        fake = _FakeApplicationService(ready_tenants=_READY_TENANTS)
+        monkeypatch.setattr(public_app, "_application_service", lambda: fake)
+        resp = public_app.handler(_proxy_event("POST", _APPLICATIONS, body=body))
+        return resp, fake
+
+    def test_session_key_locale_and_consent_are_forwarded_verbatim(self, monkeypatch):
+        consent = {"notice_version": 3, "accepted": True}
+        resp, fake = self._submit(
+            monkeypatch,
+            {
+                "fields": {"email": "a@b.nl"},
+                "session_key": "sess-42",
+                "locale": "en",
+                "consent": consent,
+            },
+        )
+        assert resp["statusCode"] == 200
+        assert fake.create_called_with["session_key"] == "sess-42"
+        assert fake.create_called_with["locale"] == "en"
+        assert fake.create_called_with["consent"] == consent
+
+    def test_camel_case_session_and_lang_keys_are_accepted(self, monkeypatch):
+        # The edge tolerates the SPA's camelCase / short spellings, so a client that posts
+        # `sessionId` / `lang` still gets resend-coalescing and its locale honoured.
+        resp, fake = self._submit(
+            monkeypatch,
+            {"fields": {"email": "a@b.nl"}, "sessionId": "sess-camel", "lang": "nl"},
+        )
+        assert resp["statusCode"] == 200
+        assert fake.create_called_with["session_key"] == "sess-camel"
+        assert fake.create_called_with["locale"] == "nl"
+
+    def test_absent_session_key_gets_a_server_minted_uuid_hex(self, monkeypatch):
+        # No client key → a fresh server-minted uuid4 hex, so a submission is never silently
+        # coalesced onto another caller's record.
+        _, fake = self._submit(monkeypatch, {"fields": {"email": "a@b.nl"}})
+        key = fake.create_called_with["session_key"]
+        assert isinstance(key, str) and len(key) == 32
+        int(key, 16)  # a 32-char uuid4().hex is valid hex
+
+    def test_blank_and_non_string_session_values_fall_back_to_a_fresh_key(
+        self, monkeypatch
+    ):
+        for body in (
+            {"fields": {"email": "a@b.nl"}, "session_key": "   "},
+            {"fields": {"email": "a@b.nl"}, "session_key": 42},
+        ):
+            _, fake = self._submit(monkeypatch, body)
+            key = fake.create_called_with["session_key"]
+            assert isinstance(key, str) and len(key) == 32, body
+
+    def test_blank_and_non_string_locale_fall_back_to_none(self, monkeypatch):
+        for body in (
+            {"fields": {"email": "a@b.nl"}, "locale": "  "},
+            {"fields": {"email": "a@b.nl"}, "locale": 42},
+        ):
+            _, fake = self._submit(monkeypatch, body)
+            assert fake.create_called_with["locale"] is None, body
+
+    def test_non_mapping_consent_is_not_trusted_and_falls_back_to_none(
+        self, monkeypatch
+    ):
+        # Consent is passed through verbatim ONLY as an object; a scalar ("yes") is not
+        # interpreted at the edge — the authoritative service gates on a real consent record.
+        resp, fake = self._submit(
+            monkeypatch, {"fields": {"email": "a@b.nl"}, "consent": "yes"}
+        )
+        assert resp["statusCode"] == 200
+        assert fake.create_called_with["consent"] is None
+
+
+class TestPublicShapingHelpers:
+    """The raw-shape guard and the bare-key error rewrite (steering 39 / SEC-1)."""
+
+    def test_reject_raw_shape_keys_ignores_non_string_keys(self):
+        # SEC-1: only string key names can be a raw-shape / dotted physical key. A non-string
+        # key cannot be coerced into one, so it is skipped rather than raising a false 500.
+        public_app._reject_raw_shape_keys({1, None, b"overrides"})  # must not raise
+
+    def test_public_field_key_strips_the_physical_group_prefix(self):
+        # The engine keys errors by physical identity; the public form names each control by
+        # the BARE key (no dotted `{group}.{key}` crosses the boundary).
+        assert public_app._public_field_key("personal.last_name") == "last_name"
+        assert public_app._public_field_key("overlay.region") == "region"
+        assert public_app._public_field_key("consent") == "consent"
+
+    def test_public_field_errors_array_collapses_dotted_keys_onto_one_bare_key(self):
+        from sam.members.domain.error_codes import FieldError
+
+        errors = {
+            "personal.email": FieldError(
+                code="errors.validation.invalidFormat", detail="first"
+            ),
+            "overlay.email": FieldError(
+                code="errors.validation.invalidFormat", detail="second"
+            ),
+        }
+        out = public_app._public_field_errors_array(errors)
+        # Two engine keys collapse to ONE bare-key entry; the FIRST entry wins.
+        assert len(out) == 1
+        assert out[0]["field"] == "email"
+        assert out[0]["detail"] == "first"
+
+    def test_submit_success_response_carries_no_raw_stored_shape(self, monkeypatch):
+        # SEC-1 end-to-end on the WRITE path: a successful submit response must carry no
+        # raw-shape key and no dotted physical key anywhere in its JSON tree.
+        fake = _FakeApplicationService(ready_tenants=_READY_TENANTS)
+        monkeypatch.setattr(public_app, "_application_service", lambda: fake)
+        resp = public_app.handler(
+            _proxy_event("POST", _APPLICATIONS, body={"fields": {"email": "a@b.nl"}})
+        )
+        assert resp["statusCode"] == 200
+
+        keys: set = set()
+
+        def _collect(node):
+            if isinstance(node, dict):
+                keys.update(node.keys())
+                for value in node.values():
+                    _collect(value)
+            elif isinstance(node, list):
+                for value in node:
+                    _collect(value)
+
+        _collect(_body(resp))
+        assert not (keys & set(public_app._RAW_SHAPE_KEYS))
+        assert not [key for key in keys if isinstance(key, str) and "." in key]
