@@ -49,7 +49,10 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * ```
  */
 export function isValidEmail(email: string): boolean {
-  return EMAIL_REGEX.test(email);
+  // Leading/trailing whitespace is ignored: the member-mail compose flow passes freshly
+  // split recipient tokens and its own copy used to trim before testing, so the ONE shared
+  // predicate keeps that tolerance instead of the callers caring.
+  return EMAIL_REGEX.test(email.trim());
 }
 
 

@@ -16,6 +16,7 @@ from flask.typing import ResponseReturnValue
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
 from database import DatabaseManager
+from routes.error_responses import handle_route_errors, legacy_handle_route_errors
 from services.module_registry import MODULE_REGISTRY, module_required
 from services.parameter_service import ParameterService
 from services.tax_rate_service import TaxRateService
@@ -63,108 +64,98 @@ def _get_time_service():
 @cognito_required(required_permissions=["zzp_read"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("get_field_config", "tenant", "entity")
 def get_field_config(
     user_email, user_roles, tenant, user_tenants, entity
 ) -> ResponseReturnValue:
     """Get field config for an entity, merged defaults + tenant overrides."""
-    try:
-        if entity not in VALID_ENTITIES:
-            return jsonify(
-                {
-                    "success": False,
-                    "error": f"Invalid entity '{entity}'. Must be one of: {', '.join(VALID_ENTITIES)}",
-                }
-            ), 400
+    if entity not in VALID_ENTITIES:
+        return jsonify(
+            {
+                "success": False,
+                "error": f"Invalid entity '{entity}'. Must be one of: {', '.join(VALID_ENTITIES)}",
+            }
+        ), 400
 
-        param_svc = _get_param_service()
-        config_key = ENTITY_CONFIG_KEYS[entity]
+    param_svc = _get_param_service()
+    config_key = ENTITY_CONFIG_KEYS[entity]
 
-        # Try tenant override first
-        config = param_svc.get_param("zzp", config_key, tenant=tenant)
+    # Try tenant override first
+    config = param_svc.get_param("zzp", config_key, tenant=tenant)
 
-        # Fall back to registry defaults
-        if not config:
-            param_def = MODULE_REGISTRY["ZZP"]["required_params"].get(
-                f"zzp.{config_key}", {}
-            )
-            config = dict(param_def.get("default", {}))
-        else:
-            config = dict(config)
+    # Fall back to registry defaults
+    if not config:
+        param_def = MODULE_REGISTRY["ZZP"]["required_params"].get(
+            f"zzp.{config_key}", {}
+        )
+        config = dict(param_def.get("default", {}))
+    else:
+        config = dict(config)
 
-        # Enforce always-required fields
-        for field in ENTITY_ALWAYS_REQUIRED.get(entity, []):
-            config[field] = "required"
+    # Enforce always-required fields
+    for field in ENTITY_ALWAYS_REQUIRED.get(entity, []):
+        config[field] = "required"
 
-        return jsonify({"success": True, "data": config})
-
-    except Exception as e:
-        logger.error("get_field_config error for %s/%s: %s", tenant, entity, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
+    return jsonify({"success": True, "data": config})
 
 
 @zzp_bp.route("/api/zzp/field-config/<entity>", methods=["PUT"])
 @cognito_required(required_permissions=["zzp_tenant"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("update_field_config", "tenant", "entity")
 def update_field_config(
     user_email, user_roles, tenant, user_tenants, entity
 ) -> ResponseReturnValue:
     """Update field config for an entity (tenant admin only)."""
-    try:
-        if entity not in VALID_ENTITIES:
+    if entity not in VALID_ENTITIES:
+        return jsonify(
+            {
+                "success": False,
+                "error": f"Invalid entity '{entity}'. Must be one of: {', '.join(VALID_ENTITIES)}",
+            }
+        ), 400
+
+    data = request.get_json()
+    if not data or not isinstance(data, dict):
+        return jsonify(
+            {"success": False, "error": "Request body must be a JSON object"}
+        ), 400
+
+    valid_levels = {"required", "optional", "hidden"}
+    for field, level in data.items():
+        if level not in valid_levels:
             return jsonify(
                 {
                     "success": False,
-                    "error": f"Invalid entity '{entity}'. Must be one of: {', '.join(VALID_ENTITIES)}",
+                    "error": f"Invalid level '{level}' for field '{field}'. Must be one of: {', '.join(valid_levels)}",
                 }
             ), 400
 
-        data = request.get_json()
-        if not data or not isinstance(data, dict):
+    # Prevent hiding always-required fields
+    always_req = ENTITY_ALWAYS_REQUIRED.get(entity, [])
+    for field in always_req:
+        if data.get(field) == "hidden":
             return jsonify(
-                {"success": False, "error": "Request body must be a JSON object"}
+                {
+                    "success": False,
+                    "error": f"Field '{field}' cannot be set to hidden (database constraint)",
+                }
             ), 400
 
-        valid_levels = {"required", "optional", "hidden"}
-        for field, level in data.items():
-            if level not in valid_levels:
-                return jsonify(
-                    {
-                        "success": False,
-                        "error": f"Invalid level '{level}' for field '{field}'. Must be one of: {', '.join(valid_levels)}",
-                    }
-                ), 400
+    param_svc = _get_param_service()
+    config_key = ENTITY_CONFIG_KEYS[entity]
+    param_svc.set_param(
+        "tenant",
+        tenant,
+        "zzp",
+        config_key,
+        data,
+        value_type="json",
+        created_by=user_email,
+    )
 
-        # Prevent hiding always-required fields
-        always_req = ENTITY_ALWAYS_REQUIRED.get(entity, [])
-        for field in always_req:
-            if data.get(field) == "hidden":
-                return jsonify(
-                    {
-                        "success": False,
-                        "error": f"Field '{field}' cannot be set to hidden (database constraint)",
-                    }
-                ), 400
-
-        param_svc = _get_param_service()
-        config_key = ENTITY_CONFIG_KEYS[entity]
-        param_svc.set_param(
-            "tenant",
-            tenant,
-            "zzp",
-            config_key,
-            data,
-            value_type="json",
-            created_by=user_email,
-        )
-
-        return jsonify(
-            {"success": True, "message": f"Field config updated for {entity}"}
-        )
-
-    except Exception as e:
-        logger.error("update_field_config error for %s/%s: %s", tenant, entity, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
+    return jsonify({"success": True, "message": f"Field config updated for {entity}"})
 
 
 # ── Invoice service factory ─────────────────────────────────
@@ -227,51 +218,46 @@ def _get_invoice_service() -> ZZPInvoiceService:
 @cognito_required(required_permissions=["zzp_read"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("list_invoices", "tenant")
 def list_invoices(user_email, user_roles, tenant, user_tenants) -> ResponseReturnValue:
     """List invoices with optional filters."""
-    try:
-        svc = _get_invoice_service()
-        filters = {
-            "status": request.args.get("status"),
-            "contact_id": request.args.get("contact_id"),
-            "invoice_type": request.args.get("invoice_type"),
-            "date_from": request.args.get("date_from"),
-            "date_to": request.args.get("date_to"),
-            "limit": int(request.args.get("limit", 50)),
-            "offset": int(request.args.get("offset", 0)),
-        }
-        # Remove None values
-        filters = {k: v for k, v in filters.items() if v is not None}
-        invoices = svc.list_invoices(tenant, filters)
-        return jsonify({"success": True, "data": invoices})
-    except Exception as e:
-        logger.error("list_invoices error for %s: %s", tenant, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
+    svc = _get_invoice_service()
+    filters = {
+        "status": request.args.get("status"),
+        "contact_id": request.args.get("contact_id"),
+        "invoice_type": request.args.get("invoice_type"),
+        "date_from": request.args.get("date_from"),
+        "date_to": request.args.get("date_to"),
+        "limit": int(request.args.get("limit", 50)),
+        "offset": int(request.args.get("offset", 0)),
+    }
+    # Remove None values
+    filters = {k: v for k, v in filters.items() if v is not None}
+    invoices = svc.list_invoices(tenant, filters)
+    return jsonify({"success": True, "data": invoices})
 
 
 @zzp_bp.route("/api/zzp/invoices/<int:invoice_id>", methods=["GET"])
 @cognito_required(required_permissions=["zzp_read"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("get_invoice", "tenant", "invoice_id")
 def get_invoice(
     user_email, user_roles, tenant, user_tenants, invoice_id
 ) -> ResponseReturnValue:
     """Get invoice with lines and VAT summary."""
-    try:
-        svc = _get_invoice_service()
-        invoice = svc.get_invoice(tenant, invoice_id)
-        if not invoice:
-            return jsonify({"success": False, "error": "Invoice not found"}), 404
-        return jsonify({"success": True, "data": invoice})
-    except Exception as e:
-        logger.error("get_invoice error for %s/%s: %s", tenant, invoice_id, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
+    svc = _get_invoice_service()
+    invoice = svc.get_invoice(tenant, invoice_id)
+    if not invoice:
+        return jsonify({"success": False, "error": "Invoice not found"}), 404
+    return jsonify({"success": True, "data": invoice})
 
 
 @zzp_bp.route("/api/zzp/invoices", methods=["POST"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("create_invoice", "tenant")
 def create_invoice(user_email, user_roles, tenant, user_tenants) -> ResponseReturnValue:
     """Create a draft invoice."""
     try:
@@ -283,15 +269,13 @@ def create_invoice(user_email, user_roles, tenant, user_tenants) -> ResponseRetu
         return jsonify({"success": True, "data": invoice}), 201
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("create_invoice error for %s: %s", tenant, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 @zzp_bp.route("/api/zzp/invoices/<int:invoice_id>", methods=["PUT"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("update_invoice", "tenant", "invoice_id")
 def update_invoice(
     user_email, user_roles, tenant, user_tenants, invoice_id
 ) -> ResponseReturnValue:
@@ -305,9 +289,6 @@ def update_invoice(
         return jsonify({"success": True, "data": invoice})
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("update_invoice error for %s/%s: %s", tenant, invoice_id, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 # ── Invoice from Time Entries (Req 11.5–11.6) ──────────────
@@ -317,6 +298,7 @@ def update_invoice(
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("create_invoice_from_time_entries", "tenant")
 def create_invoice_from_time_entries(
     user_email, user_roles, tenant, user_tenants
 ) -> ResponseReturnValue:
@@ -355,9 +337,6 @@ def create_invoice_from_time_entries(
         return jsonify({"success": True, "data": invoice}), 201
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("create_invoice_from_time_entries error for %s: %s", tenant, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 # ── Send & PDF Endpoints (Req 6, 8, 9) ─────────────────────
@@ -367,6 +346,7 @@ def create_invoice_from_time_entries(
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("send_invoice", "tenant", "invoice_id")
 def send_invoice(
     user_email, user_roles, tenant, user_tenants, invoice_id
 ) -> ResponseReturnValue:
@@ -380,42 +360,36 @@ def send_invoice(
         return jsonify(result), 400
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("send_invoice error for %s/%s: %s", tenant, invoice_id, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 @zzp_bp.route("/api/zzp/invoices/<int:invoice_id>/pdf", methods=["GET"])
 @cognito_required(required_permissions=["zzp_read"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("get_invoice_pdf", "tenant", "invoice_id")
 def get_invoice_pdf(
     user_email, user_roles, tenant, user_tenants, invoice_id
 ) -> ResponseReturnValue:
     """Download or regenerate invoice PDF."""
-    try:
-        svc = _get_invoice_service()
-        result = svc.get_invoice_pdf(tenant, invoice_id)
-        if not result:
-            return jsonify({"success": False, "error": "Invoice not found"}), 404
+    svc = _get_invoice_service()
+    result = svc.get_invoice_pdf(tenant, invoice_id)
+    if not result:
+        return jsonify({"success": False, "error": "Invoice not found"}), 404
 
-        # If we have a URL, redirect or return it
-        if result.get("url"):
-            return jsonify({"success": True, "data": result})
+    # If we have a URL, redirect or return it
+    if result.get("url"):
+        return jsonify({"success": True, "data": result})
 
-        # If we have content (regenerated copy), return as file
-        if result.get("content"):
-            return send_file(
-                result["content"],
-                mimetype=result.get("content_type", "application/pdf"),
-                as_attachment=True,
-                download_name=result["filename"],
-            )
+    # If we have content (regenerated copy), return as file
+    if result.get("content"):
+        return send_file(
+            result["content"],
+            mimetype=result.get("content_type", "application/pdf"),
+            as_attachment=True,
+            download_name=result["filename"],
+        )
 
-        return jsonify({"success": False, "error": "PDF not available"}), 404
-    except Exception as e:
-        logger.error("get_invoice_pdf error for %s/%s: %s", tenant, invoice_id, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
+    return jsonify({"success": False, "error": "PDF not available"}), 404
 
 
 # ── PDF Preview Endpoint ────────────────────────────────────
@@ -424,6 +398,7 @@ def get_invoice_pdf(
 @zzp_bp.route("/api/zzp/invoices/<int:invoice_id>/preview", methods=["GET"])
 @cognito_required(required_permissions=["zzp_read"])
 @tenant_required()
+@legacy_handle_route_errors("preview_invoice_pdf", "tenant", "invoice_id")
 def preview_invoice_pdf(
     user_email, user_roles, tenant, user_tenants, invoice_id
 ) -> ResponseReturnValue:
@@ -456,9 +431,6 @@ def preview_invoice_pdf(
             "preview_invoice_pdf generation error for %s/%s: %s", tenant, invoice_id, re
         )
         return jsonify({"success": False, "error": "PDF generation failed"}), 500
-    except Exception as e:
-        logger.error("preview_invoice_pdf error for %s/%s: %s", tenant, invoice_id, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 # ── Email Preview Endpoint ──────────────────────────────────
@@ -467,6 +439,7 @@ def preview_invoice_pdf(
 @zzp_bp.route("/api/zzp/invoices/<int:invoice_id>/email-preview", methods=["GET"])
 @cognito_required(required_permissions=["zzp_read"])
 @tenant_required()
+@legacy_handle_route_errors("preview_invoice_email", "tenant", "invoice_id")
 def preview_invoice_email(
     user_email, user_roles, tenant, user_tenants, invoice_id
 ) -> ResponseReturnValue:
@@ -496,9 +469,6 @@ def preview_invoice_email(
         if "not found" in str(ve).lower():
             return jsonify({"success": False, "error": "Invoice not found"}), 404
         return jsonify({"success": False, "error": "Invalid request"}), 400
-    except Exception as e:
-        logger.error("preview_invoice_email error for %s/%s: %s", tenant, invoice_id, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 # ── Credit Note Endpoint (Req 10) ──────────────────────────
@@ -508,6 +478,7 @@ def preview_invoice_email(
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("create_credit_note", "tenant", "invoice_id")
 def create_credit_note(
     user_email, user_roles, tenant, user_tenants, invoice_id
 ) -> ResponseReturnValue:
@@ -518,9 +489,6 @@ def create_credit_note(
         return jsonify({"success": True, "data": credit_note}), 201
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("create_credit_note error for %s/%s: %s", tenant, invoice_id, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 # ── Payment Check Endpoints (Req 7) ────────────────────────
@@ -530,54 +498,48 @@ def create_credit_note(
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("run_payment_check", "tenant")
 def run_payment_check(
     user_email, user_roles, tenant, user_tenants
 ) -> ResponseReturnValue:
     """Run payment matching against open invoices."""
-    try:
-        from services.payment_check_helper import PaymentCheckHelper
+    from services.payment_check_helper import PaymentCheckHelper
 
-        db = DatabaseManager()
-        helper = PaymentCheckHelper(db)
-        result = helper.run_payment_check(tenant)
-        return jsonify(result)
-    except Exception as e:
-        logger.error("run_payment_check error for %s: %s", tenant, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
+    db = DatabaseManager()
+    helper = PaymentCheckHelper(db)
+    result = helper.run_payment_check(tenant)
+    return jsonify(result)
 
 
 @zzp_bp.route("/api/zzp/payment-check/status", methods=["GET"])
 @cognito_required(required_permissions=["zzp_read"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("get_payment_check_status", "tenant")
 def get_payment_check_status(
     user_email, user_roles, tenant, user_tenants
 ) -> ResponseReturnValue:
     """Get summary of open/matched invoices."""
-    try:
-        db = DatabaseManager()
-        open_count = db.execute_query(
-            """SELECT COUNT(*) as cnt FROM invoices
+    db = DatabaseManager()
+    open_count = db.execute_query(
+        """SELECT COUNT(*) as cnt FROM invoices
                WHERE administration = %s AND status IN ('sent', 'overdue')
                  AND invoice_type = 'invoice'""",
-            (tenant,),
-        )
-        paid_count = db.execute_query(
-            """SELECT COUNT(*) as cnt FROM invoices
+        (tenant,),
+    )
+    paid_count = db.execute_query(
+        """SELECT COUNT(*) as cnt FROM invoices
                WHERE administration = %s AND status = 'paid'
                  AND invoice_type = 'invoice'""",
-            (tenant,),
-        )
-        return jsonify(
-            {
-                "success": True,
-                "open_invoices": open_count[0]["cnt"] if open_count else 0,
-                "paid_invoices": paid_count[0]["cnt"] if paid_count else 0,
-            }
-        )
-    except Exception as e:
-        logger.error("get_payment_check_status error for %s: %s", tenant, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
+        (tenant,),
+    )
+    return jsonify(
+        {
+            "success": True,
+            "open_invoices": open_count[0]["cnt"] if open_count else 0,
+            "paid_invoices": paid_count[0]["cnt"] if paid_count else 0,
+        }
+    )
 
 
 # ── Overdue Detection (Req 12.3) ───────────────────────────
@@ -587,23 +549,20 @@ def get_payment_check_status(
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("mark_overdue", "tenant")
 def mark_overdue_invoices(
     user_email, user_roles, tenant, user_tenants
 ) -> ResponseReturnValue:
     """Batch-update all sent invoices past due date to overdue."""
-    try:
-        svc = _get_invoice_service()
-        count = svc.mark_overdue(tenant)
-        return jsonify(
-            {
-                "success": True,
-                "updated": count,
-                "message": f"{count} invoice(s) marked as overdue",
-            }
-        )
-    except Exception as e:
-        logger.error("mark_overdue error for %s: %s", tenant, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
+    svc = _get_invoice_service()
+    count = svc.mark_overdue(tenant)
+    return jsonify(
+        {
+            "success": True,
+            "updated": count,
+            "message": f"{count} invoice(s) marked as overdue",
+        }
+    )
 
 
 # ── Supporting Document Upload (Req 11.8–11.10) ────────────
@@ -613,6 +572,7 @@ def mark_overdue_invoices(
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("upload_supporting_document", "tenant", "invoice_id")
 def upload_supporting_document(
     user_email, user_roles, tenant, user_tenants, invoice_id
 ) -> ResponseReturnValue:
@@ -621,61 +581,54 @@ def upload_supporting_document(
     Stores via MediaAssetService (S3) and registers the asset reference
     for the ZZP invoice entity.
     """
-    try:
-        svc = _get_invoice_service()
-        invoice = svc.get_invoice(tenant, invoice_id)
-        if not invoice:
-            return jsonify({"success": False, "error": "Invoice not found"}), 404
+    svc = _get_invoice_service()
+    invoice = svc.get_invoice(tenant, invoice_id)
+    if not invoice:
+        return jsonify({"success": False, "error": "Invoice not found"}), 404
 
-        if "file" not in request.files:
-            return jsonify({"success": False, "error": "No file provided"}), 400
+    if "file" not in request.files:
+        return jsonify({"success": False, "error": "No file provided"}), 400
 
-        file = request.files["file"]
-        if not file.filename:
-            return jsonify({"success": False, "error": "Empty filename"}), 400
+    file = request.files["file"]
+    if not file.filename:
+        return jsonify({"success": False, "error": "Empty filename"}), 400
 
-        # Read file content
-        file_content = file.read()
-        filename = file.filename
+    # Read file content
+    file_content = file.read()
+    filename = file.filename
 
-        # Store via MediaAssetService
-        from services.media_asset_service import MediaAssetService
+    # Store via MediaAssetService
+    from services.media_asset_service import MediaAssetService
 
-        db = DatabaseManager()
-        asset_svc = MediaAssetService(db)
-        result = asset_svc.store_and_register(
-            tenant=tenant,
-            file_data=file_content,
-            filename=filename,
-            category="invoices",
-            entity_type="zzp_invoice",
-            entity_id=str(invoice_id),
-            metadata={"reference_number": invoice["invoice_number"]},
-        )
+    db = DatabaseManager()
+    asset_svc = MediaAssetService(db)
+    result = asset_svc.store_and_register(
+        tenant=tenant,
+        file_data=file_content,
+        filename=filename,
+        category="invoices",
+        entity_type="zzp_invoice",
+        entity_id=str(invoice_id),
+        metadata={"reference_number": invoice["invoice_number"]},
+    )
 
-        if not result["success"]:
-            return jsonify(
-                {"success": False, "error": result.get("error", "Upload failed")}
-            ), 500
-
-        s3_key = result["asset"]["s3_key"]
-
+    if not result["success"]:
         return jsonify(
-            {
-                "success": True,
-                "data": {
-                    "filename": filename,
-                    "url": s3_key,
-                    "invoice_id": invoice_id,
-                },
-            }
-        ), 201
+            {"success": False, "error": result.get("error", "Upload failed")}
+        ), 500
 
-    except Exception as e:
-        logger.error(
-            "upload_supporting_document error for %s/%s: %s", tenant, invoice_id, e
-        )
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
+    s3_key = result["asset"]["s3_key"]
+
+    return jsonify(
+        {
+            "success": True,
+            "data": {
+                "filename": filename,
+                "url": s3_key,
+                "invoice_id": invoice_id,
+            },
+        }
+    ), 201
 
 
 # ── Copy Last Invoice Endpoint (Req 13) ────────────────────
@@ -685,6 +638,13 @@ def upload_supporting_document(
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@handle_route_errors(
+    "An internal error occurred",
+    include_error_id=False,
+    log_context=lambda args, kwargs: (
+        f"copy_last_invoice error for {kwargs.get('tenant')}/contact {kwargs.get('contact_id')}"
+    ),
+)
 def copy_last_invoice(
     user_email, user_roles, tenant, user_tenants, contact_id
 ) -> ResponseReturnValue:
@@ -695,8 +655,3 @@ def copy_last_invoice(
         return jsonify({"success": True, "data": invoice}), 201
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error(
-            "copy_last_invoice error for %s/contact %s: %s", tenant, contact_id, e
-        )
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500

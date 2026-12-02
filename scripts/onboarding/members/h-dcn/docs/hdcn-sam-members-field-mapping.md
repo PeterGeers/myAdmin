@@ -39,9 +39,11 @@
 | 13 | `membership.member_number` | Lidnummer | Member number | string | no | membership | Optional free string |
 | 14 | `membership.status` | Status | Status | enum | yes | membership | h-dcn: application, pending, active, suspended, lapsed, left |
 | 15 | `membership.membership_type` | Lidmaatschapstype | Membership type | reference | yes | membership | References Lidmaatschap Beheer catalog |
-| 16 | `membership.joined_date` | Ingangsdatum | Joined date | date | yes | membership | |
-| 17 | `membership.created_at` | Aangemaakt op | Created at | string | no | administrative | System timestamp |
-| 18 | `membership.updated_at` | Bijgewerkt op | Updated at | string | no | administrative | System timestamp |
+| 16 | `membership.membership_fee` | Lidmaatschapsbijdrage | Membership fee | reference | yes | membership | References Lidmaatschap Beheer catalog |
+| 17 | `membership.joined_date` | Ingangsdatum | Joined date | date | yes | membership | |
+| 18 | `membership.created_at` | Aangemaakt op | Created at | string | no | administrative | System timestamp |
+| 19 | `membership.updated_at` | Bijgewerkt op | Updated at | string | no | administrative | System timestamp |
+
 
 ---
 

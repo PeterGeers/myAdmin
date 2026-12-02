@@ -99,40 +99,12 @@ export function editableFields(fields: FieldConfigField[]): FieldConfigField[] {
 }
 
 /**
- * Evaluate a field's `show_when` condition against the current form values (R4.12).
- *
- * Convention (shared verbatim with the server's `evaluate_show_when`): `show_when` is a map of
- * `{ controllingKey: expected }`, ALL of which must hold (implicit AND). `expected` may be a
- * single scalar (the value must equal it) or an array (the value must be one of them). A
- * controlling key is looked up in the flat form values (the modal keeps a flat value map). An
- * absent/empty `show_when` means the field is always shown.
+ * `show_when` visibility lives in the ONE shared field-model core
+ * (`src/shared/fieldModel.ts`) so the authenticated form and the PUBLIC application form
+ * cannot drift apart; re-exported here so every existing `from './fieldForm'` import keeps
+ * working.
  */
-export function evaluateShowWhen(
-  showWhen: Record<string, unknown> | null | undefined,
-  values: Record<string, unknown>,
-): boolean {
-  if (!showWhen) return true;
-  for (const [key, expected] of Object.entries(showWhen)) {
-    const actual = lookupValue(values, key);
-    if (Array.isArray(expected)) {
-      if (!expected.map(String).includes(String(actual))) return false;
-    } else if (String(actual) !== String(expected)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-/** Look up a (possibly dotted) controlling key in the flat form values, tolerant of the bare key. */
-function lookupValue(values: Record<string, unknown>, key: string): unknown {
-  if (key in values) return values[key];
-  // A dotted key (e.g. "membership.membership_type") maps to its bare tail in the flat form.
-  if (key.includes('.')) {
-    const tail = key.slice(key.lastIndexOf('.') + 1);
-    if (tail in values) return values[tail];
-  }
-  return undefined;
-}
+export { evaluateShowWhen } from '../../shared/fieldModel';
 
 /**
  * Whether a field is a rich enum with `{ value, label, roles? }` options (R4.11). A field whose

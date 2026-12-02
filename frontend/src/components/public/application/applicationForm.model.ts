@@ -7,12 +7,13 @@
  * groups to section by, the applicant-locale label, the `show_when` visibility predicate, and the
  * flat initial form state. Keeping them pure lets the tests pin the behaviour without rendering.
  *
- * These deliberately mirror the AUTHENTICATED Members form helpers
- * (`components/members/fieldForm.ts`) — `resolveLabel`, `evaluateShowWhen`, group-and-order — so
- * the two field renderers agree on the shared field model. The public contract differs only in
- * that each field carries its DOTTED `key` and its `functional_group` as a plain string (there is
- * no separate functional-group catalog with labels on the public schema, design §3.1), so grouping
- * is by the `functional_group` value directly.
+ * `evaluateShowWhen` and `buildInitialValues` are NOT implemented here: they are the ONE shared
+ * field-model core (`src/shared/fieldModel.ts`) that the authenticated Members form uses too, and
+ * they are re-exported below so this module stays the public form's single import surface. What
+ * is public-specific lives here: the applicant locale, and the group-and-order pass — public
+ * fields carry a DOTTED `key` and their `functional_group` as a plain string (there is no separate
+ * functional-group catalog with labels on the public schema, design §3.1), so grouping is by that
+ * value directly.
  *
  * Authority is server-side (R6.6): everything here is presentation. The Yup generation (task 9.2),
  * the 422→Formik merge (task 9.3), and the readiness/404 handling (task 9.4) layer on top — this
@@ -44,37 +45,11 @@ export function resolveLocale(input: string | null | undefined): SupportedLocale
 }
 
 /**
- * Evaluate a field's `show_when` against the flat form values (R6.3), using the SAME predicate the
- * server enforces (`evaluate_show_when`): a map of `{ controllingKey: expected }`, ALL of which
- * must hold (implicit AND). `expected` is a scalar (equality) or an array (membership). A
- * controlling key is looked up by its exact (dotted) key, tolerating a bare-tail key. An
- * absent/empty `show_when` means always-shown.
+ * `show_when` visibility and the flat initial state are the ONE shared field-model core
+ * (`src/shared/fieldModel.ts`), used by the authenticated Members form too; re-exported here so
+ * this module remains the public form's single import surface. Neither is implemented here.
  */
-export function evaluateShowWhen(
-  showWhen: Record<string, unknown> | null | undefined,
-  values: Record<string, unknown>,
-): boolean {
-  if (!showWhen) return true;
-  for (const [key, expected] of Object.entries(showWhen)) {
-    const actual = lookupValue(values, key);
-    if (Array.isArray(expected)) {
-      if (!expected.map(String).includes(String(actual))) return false;
-    } else if (String(actual) !== String(expected)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-/** Look up a (possibly dotted) controlling key in the flat values, tolerant of the bare tail. */
-function lookupValue(values: Record<string, unknown>, key: string): unknown {
-  if (key in values) return values[key];
-  if (key.includes('.')) {
-    const tail = key.slice(key.lastIndexOf('.') + 1);
-    if (tail in values) return values[tail];
-  }
-  return undefined;
-}
+export { buildInitialValues, evaluateShowWhen } from '../../../shared/fieldModel';
 
 /** One ordered section the renderer draws: a functional group and its ordered fields. */
 export interface FieldGroup {
@@ -153,18 +128,6 @@ export function groupFieldsByFunctionalGroup(
     label: catalogByKey.get(key)?.label,
     fields: buckets.get(key)!.slice().sort(byOrderThenKey),
   }));
-}
-
-/**
- * Build the FLAT initial form state keyed by each field's DOTTED key (R10a.4): every field present
- * with an empty string so the control is always controlled from first render. This flat map IS the
- * submit shape (`{ dotted_key: value }`, design §3.2) — `unflattenFields` (applicationApi) converts
- * it to the nested member shape when needed for a parity check.
- */
-export function buildInitialValues(fields: PublicField[]): Record<string, string> {
-  const values: Record<string, string> = {};
-  for (const f of fields) values[f.key] = '';
-  return values;
 }
 
 /** Map a public field `type` to an HTML input type (string→text, number→number, date→date). */

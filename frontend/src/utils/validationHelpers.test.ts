@@ -12,6 +12,8 @@ describe('isValidEmail', () => {
     expect(isValidEmail('test.user@example.co.uk')).toBe(true);
     expect(isValidEmail('user+tag@example.com')).toBe(true);
     expect(isValidEmail('user_name@example-domain.com')).toBe(true);
+    // Trimming is part of the shared contract: the member-mail flow passes split tokens.
+    expect(isValidEmail('  user@example.com  ')).toBe(true);
   });
 
   test('rejects invalid email addresses', () => {

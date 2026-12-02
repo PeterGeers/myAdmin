@@ -14,6 +14,7 @@ import {
   Container,
 } from '@chakra-ui/react';
 import { authenticatedPost } from '../../../services/apiService';
+import { isValidEmail } from '../../../utils/validationHelpers';
 
 // reCAPTCHA v3 global type declaration (Task 4.9)
 declare global {
@@ -74,10 +75,6 @@ export const ContactBlock: React.FC<ContactBlockProps> = ({
     script.async = true;
     document.head.appendChild(script);
   }, [captchaEnabled, settings?.captcha_site_key]);
-
-  const isValidEmail = (value: string): boolean => {
-    return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

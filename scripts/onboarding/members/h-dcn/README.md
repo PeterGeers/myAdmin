@@ -1,10 +1,11 @@
 # `onboarding/members/h-dcn/` — h-dcn members onboarding (config + tenant tools)
 
 Everything specific to onboarding the **h-dcn** tenant into the `members` module:
-version-controlled config, the mapping contract, and the runners whose payload is h-dcn
-(the Ledenbestand importer, the catalog/config seeds). Generic, reusable runners live in
-`../_generic/`. Cross-plane secrets (the Google key + sheet/folder IDs) live git-ignored in
-`scripts/tenants/h-dcn/` — see `scripts/tenants/README.md`.
+version-controlled config, the mapping contract, the field-mapping reference, the h-dcn mail
+templates, and the runners whose payload is h-dcn (the Ledenbestand importer, the config seed,
+plus the onboard/verify wrappers). Generic, reusable runners live in `../_generic/`. Cross-plane
+secrets (the Google key + sheet/folder IDs) live git-ignored in `scripts/tenants/h-dcn/` — see
+`scripts/tenants/README.md`.
 
 Full runbook: **`ONBOARDING.md`** (ordered, runnable protocol + decisions log).
 
@@ -17,12 +18,25 @@ Full runbook: **`ONBOARDING.md`** (ordered, runnable protocol + decisions log).
 | `members_source_mapping.csv` | The authored mapping contract: one row per source column → target field / rule / disposition. |
 | `members_config_loader.py` | Loads `members_config.json`; builds the region canonicalizer. Read by the seeds + the backfill. |
 | `members_mapping_loader.py` | Parses + validates `members_source_mapping.csv` (drift + orphan guards against the config). |
+| `docs/hdcn-sam-members-field-mapping.md` | The h-dcn field-mapping reference: fixed (`personal.*` / `membership.*`) + calculated + overlay fields, Dutch/English labels, functional groups, the CSV mapping, and the DynamoDB keys/queries. |
+
+## Mail templates (`html_templates/`)
+
+Version-controlled H-DCN mail building blocks (mail-merge HTML; `{{...}}` placeholders resolved at
+send time). Both use the CloudFront-hosted H-DCN logo + the social/website footer block:
+
+| File | What it is |
+| --- | --- |
+| `html_templates/aanmeldingbevestiging.html` | NL membership-confirmation mail ("Welkom bij H-DCN"), with the H-DCN logo + Facebook/website/Instagram footer. |
+| `html_templates/referrals-for-hdcn.html` | Reusable social/website footer block (Facebook · website · Instagram) for h-dcn mails. |
 
 ## h-dcn tenant runners (payload is h-dcn)
 
 | Runner | Purpose | Writes to | When used |
 | --- | --- | --- | --- |
 | `backfill-hdcn-members.py` | **gsheet → sam-members sync.** Reads the live Google Sheet (or an export), transforms via the h-dcn mapping, writes members to `sam-members`. `--reconcile` does a match-by-member_number upsert + absence sweep. Dry-run first. | DynamoDB `sam-members` | **LIVE flow #1.** The recurring member sync. |
+| `onboard-hdcn-members.sh` | **One-command wrapper** over the two live flows: seed config → dry-run → apply `--reconcile` (dedup-guarded). | delegates (MySQL + DynamoDB) | **Convenience** — the usual entry point. |
+| `verify-hdcn-members.py` | **Read-only** verification of `sam-members` vs the source (counts, duplicate `member_number`s, drift). | nothing (read-only) | **Occasional** — post-backfill / post-reconcile check. |
 | `seed-hdcn-members-config.py` | Author h-dcn's `members.scope_dimensions` + `members.field_overlay` params in MySQL from `members_config.json`. Idempotent upsert. | MySQL `parameters` | **LIVE flow #2 (seed step).** Driven by `../_generic/project-config-to-prod.py`; re-run when the config changes. |
 | ~~`seed-hdcn-catalog.py`~~ | **RETIRED (03b).** Membership types are no longer a separate `membershiptype#` catalog; they are the `membership_type` field's own inline `options`, folded from `HDCN_MEMBERSHIP_TYPES` by the EXPAND migration (`sam/members/migration/membership_type_catalog_to_field_options.py`). The seeder + its `save_membership_type` write path were removed. | — | — |
 | `cognito-users.sample.json` | h-dcn-shaped sample input for `../_generic/load-cognito-users.py` (regions, `h-dcn-test`). Editable template, not run directly. | — | Reference / input to the Cognito load. |
@@ -35,7 +49,7 @@ Full runbook: **`ONBOARDING.md`** (ordered, runnable protocol + decisions log).
    which runs `seed-hdcn-members-config.py` then `ProjectionSync`.
 
 See `ONBOARDING.md` for the full ordered sequence (provision table → author scope dims → seed
-catalog → backfill → project config → verify).
+config → backfill → project config → verify).
 
 ## Secrets
 

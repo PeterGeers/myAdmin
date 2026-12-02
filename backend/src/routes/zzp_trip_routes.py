@@ -8,21 +8,18 @@ zzp_trip_import_export_routes.py.
 Reference: .kiro/specs/ZZP/rittenregistratie/design.md §3.1, §3.2, §3.5
 """
 
-import logging
-
 from flask import Blueprint, jsonify, request
 from flask.typing import ResponseReturnValue
 
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
 from database import DatabaseManager
+from routes.error_responses import legacy_handle_route_errors
 from services.module_registry import module_required
 from services.parameter_service import ParameterService
 from services.zzp_route_preset_service import RoutePresetService
 from services.zzp_trip_service import TripService
 from services.zzp_vehicle_service import VehicleService
-
-logger = logging.getLogger(__name__)
 
 zzp_trip_bp = Blueprint("zzp_trip", __name__)
 
@@ -52,26 +49,24 @@ def _get_route_preset_service() -> RoutePresetService:
 @cognito_required(required_permissions=["zzp_read"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("list_vehicles", "tenant")
 def list_vehicles(user_email, user_roles, tenant, user_tenants) -> ResponseReturnValue:
     """List vehicles for the tenant, optionally filtered by is_active."""
-    try:
-        svc = _get_vehicle_service()
-        is_active_param = request.args.get("is_active")
-        if is_active_param is not None:
-            active_only = is_active_param.lower() == "true"
-        else:
-            active_only = True
-        vehicles = svc.list_vehicles(tenant, active_only=active_only)
-        return jsonify({"success": True, "data": vehicles})
-    except Exception as e:
-        logger.error("list_vehicles error for %s: %s", tenant, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
+    svc = _get_vehicle_service()
+    is_active_param = request.args.get("is_active")
+    if is_active_param is not None:
+        active_only = is_active_param.lower() == "true"
+    else:
+        active_only = True
+    vehicles = svc.list_vehicles(tenant, active_only=active_only)
+    return jsonify({"success": True, "data": vehicles})
 
 
 @zzp_trip_bp.route("/api/zzp/vehicles", methods=["POST"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("create_vehicle", "tenant")
 def create_vehicle(user_email, user_roles, tenant, user_tenants) -> ResponseReturnValue:
     """Create a new vehicle."""
     try:
@@ -83,15 +78,13 @@ def create_vehicle(user_email, user_roles, tenant, user_tenants) -> ResponseRetu
         return jsonify({"success": True, "data": vehicle}), 201
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("create_vehicle error for %s: %s", tenant, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 @zzp_trip_bp.route("/api/zzp/vehicles/<int:vehicle_id>", methods=["PUT"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("update_vehicle", "tenant", "vehicle_id")
 def update_vehicle(
     user_email, user_roles, tenant, user_tenants, vehicle_id
 ) -> ResponseReturnValue:
@@ -105,15 +98,13 @@ def update_vehicle(
         return jsonify({"success": True, "data": vehicle})
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("update_vehicle error for %s/%s: %s", tenant, vehicle_id, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 @zzp_trip_bp.route("/api/zzp/vehicles/<int:vehicle_id>", methods=["DELETE"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("deactivate_vehicle", "tenant", "vehicle_id")
 def deactivate_vehicle(
     user_email, user_roles, tenant, user_tenants, vehicle_id
 ) -> ResponseReturnValue:
@@ -126,9 +117,6 @@ def deactivate_vehicle(
         )
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("deactivate_vehicle error for %s/%s: %s", tenant, vehicle_id, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 # ── Trip Endpoints (Design §3.2) ───────────────────────────
@@ -138,6 +126,7 @@ def deactivate_vehicle(
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("list_trips", "tenant")
 def list_trips(user_email, user_roles, tenant, user_tenants) -> ResponseReturnValue:
     """List trips with filtering and pagination.
 
@@ -172,15 +161,13 @@ def list_trips(user_email, user_roles, tenant, user_tenants) -> ResponseReturnVa
         )
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("list_trips error for %s: %s", tenant, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 @zzp_trip_bp.route("/api/zzp/trips", methods=["POST"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("create_trip", "tenant")
 def create_trip(user_email, user_roles, tenant, user_tenants) -> ResponseReturnValue:
     """Create a new trip record. Includes gap warnings if odometer gap detected."""
     try:
@@ -200,15 +187,13 @@ def create_trip(user_email, user_roles, tenant, user_tenants) -> ResponseReturnV
         return jsonify(response), 201
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("create_trip error for %s: %s", tenant, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 @zzp_trip_bp.route("/api/zzp/trips/gap-fill", methods=["POST"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("create_gap_fill", "tenant")
 def create_gap_fill(
     user_email, user_roles, tenant, user_tenants
 ) -> ResponseReturnValue:
@@ -243,15 +228,13 @@ def create_gap_fill(
         return jsonify({"success": True, "data": result}), 201
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("create_gap_fill error for %s: %s", tenant, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 @zzp_trip_bp.route("/api/zzp/trips/gaps", methods=["GET"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("list_gaps", "tenant")
 def list_gaps(user_email, user_roles, tenant, user_tenants) -> ResponseReturnValue:
     """List unresolved gap-fill entries (purpose = 'Niet geregistreerd').
 
@@ -265,15 +248,13 @@ def list_gaps(user_email, user_roles, tenant, user_tenants) -> ResponseReturnVal
         return jsonify({"success": True, "data": gaps})
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("list_gaps error for %s: %s", tenant, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 @zzp_trip_bp.route("/api/zzp/trips/summary", methods=["GET"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("get_trip_summary", "tenant")
 def get_trip_summary(
     user_email, user_roles, tenant, user_tenants
 ) -> ResponseReturnValue:
@@ -300,15 +281,13 @@ def get_trip_summary(
         return jsonify({"success": True, "data": summary})
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("get_trip_summary error for %s: %s", tenant, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 @zzp_trip_bp.route("/api/zzp/trips/<int:trip_id>", methods=["GET"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("get_trip", "tenant", "trip_id")
 def get_trip(
     user_email, user_roles, tenant, user_tenants, trip_id
 ) -> ResponseReturnValue:
@@ -321,15 +300,13 @@ def get_trip(
         return jsonify({"success": True, "data": trip})
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("get_trip error for %s/%s: %s", tenant, trip_id, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 @zzp_trip_bp.route("/api/zzp/trips/<int:trip_id>", methods=["PUT"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("update_trip", "tenant", "trip_id")
 def update_trip(
     user_email, user_roles, tenant, user_tenants, trip_id
 ) -> ResponseReturnValue:
@@ -355,15 +332,13 @@ def update_trip(
         return jsonify({"success": True, "data": trip})
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("update_trip error for %s/%s: %s", tenant, trip_id, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 @zzp_trip_bp.route("/api/zzp/trips/<int:trip_id>", methods=["DELETE"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("cancel_trip", "tenant", "trip_id")
 def cancel_trip(
     user_email, user_roles, tenant, user_tenants, trip_id
 ) -> ResponseReturnValue:
@@ -387,15 +362,13 @@ def cancel_trip(
         return jsonify({"success": True, "data": {"id": trip_id, "is_cancelled": True}})
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("cancel_trip error for %s/%s: %s", tenant, trip_id, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 @zzp_trip_bp.route("/api/zzp/trips/<int:trip_id>/history", methods=["GET"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("get_trip_history", "tenant", "trip_id")
 def get_trip_history(
     user_email, user_roles, tenant, user_tenants, trip_id
 ) -> ResponseReturnValue:
@@ -409,9 +382,6 @@ def get_trip_history(
         return jsonify({"success": True, "data": history})
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("get_trip_history error for %s/%s: %s", tenant, trip_id, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 # ── Route Preset Endpoints (Design §3.5) ──────────────────
@@ -421,23 +391,21 @@ def get_trip_history(
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("list_route_presets", "tenant")
 def list_route_presets(
     user_email, user_roles, tenant, user_tenants
 ) -> ResponseReturnValue:
     """List route presets (top X by usage in last 6 months + manual presets)."""
-    try:
-        svc = _get_route_preset_service()
-        presets = svc.get_suggestions(tenant)
-        return jsonify({"success": True, "data": presets})
-    except Exception as e:
-        logger.error("list_route_presets error for %s: %s", tenant, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
+    svc = _get_route_preset_service()
+    presets = svc.get_suggestions(tenant)
+    return jsonify({"success": True, "data": presets})
 
 
 @zzp_trip_bp.route("/api/zzp/route-presets", methods=["POST"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("create_route_preset", "tenant")
 def create_route_preset(
     user_email, user_roles, tenant, user_tenants
 ) -> ResponseReturnValue:
@@ -451,15 +419,13 @@ def create_route_preset(
         return jsonify({"success": True, "data": preset}), 201
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("create_route_preset error for %s: %s", tenant, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 @zzp_trip_bp.route("/api/zzp/route-presets/<int:preset_id>", methods=["PUT"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("update_route_preset", "tenant", "preset_id")
 def update_route_preset(
     user_email, user_roles, tenant, user_tenants, preset_id
 ) -> ResponseReturnValue:
@@ -473,15 +439,13 @@ def update_route_preset(
         return jsonify({"success": True, "data": preset})
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("update_route_preset error for %s/%s: %s", tenant, preset_id, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500
 
 
 @zzp_trip_bp.route("/api/zzp/route-presets/<int:preset_id>", methods=["DELETE"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
+@legacy_handle_route_errors("delete_route_preset", "tenant", "preset_id")
 def delete_route_preset(
     user_email, user_roles, tenant, user_tenants, preset_id
 ) -> ResponseReturnValue:
@@ -492,6 +456,3 @@ def delete_route_preset(
         return jsonify({"success": True, "data": {"id": preset_id, "deleted": True}})
     except ValueError as ve:
         return jsonify({"success": False, "error": str(ve)}), 400
-    except Exception as e:
-        logger.error("delete_route_preset error for %s/%s: %s", tenant, preset_id, e)
-        return jsonify({"success": False, "error": "An internal error occurred"}), 500

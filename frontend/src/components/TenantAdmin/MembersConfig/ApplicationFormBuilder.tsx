@@ -52,28 +52,22 @@ import {
   useToast,
 } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
-import { GroupSaveBar } from './GroupSaveBar';
 import {
-  getMembersFieldConfig,
   saveMembersMailConfig,
   saveFieldConfigChangeOps,
 } from '../../../services/membersConfigService';
-import { deriveFieldConfigChangeOps } from './fieldConfigChangeOps';
-import { flatViewToOverlay } from './flatViewToOverlay';
 import { uploadImage } from '../../../services/landingPageApi';
 import {
-  publishApplicationForm,
-  setApplicationFormSlug,
-  setApplicationFormPrefix,
-  getLookAndFeelSettings,
   setLookAndFeelSetting,
   type LookAndFeelSettingsValues,
 } from '../../../services/members/membersConfigApi';
+import type { MembersConfigValue } from '../../../types/membersConfig';
+import type { FieldConfig } from '../../../types/members';
+import { GroupSaveBar } from './GroupSaveBar';
+import { deriveFieldConfigChangeOps } from './fieldConfigChangeOps';
 import type { SupportedAttribute } from './pageStyles';
 import type { ExtraAttribute, ExtraLookAndFeelValues } from './LookAndFeelEditor';
 import { computeReadiness } from './applicationReadiness';
-import type { MembersConfigValue } from '../../../types/membersConfig';
-import type { FieldConfig } from '../../../types/members';
 import { ApplicationFieldModalList } from './ApplicationFieldModalList';
 import { ApplicationFieldModal } from './ApplicationFieldModal';
 import { ApplicationFormShellPanel } from './ApplicationFormShellPanel';
@@ -89,46 +83,13 @@ import {
   resolveConsentVersion,
   toShellMailBody,
 } from './applicationShellForm';
+import { useApplicationFormLoad } from './useApplicationFormLoad';
+import { useApplicationFormWrites } from './useApplicationFormWrites';
 
 interface Props {
   tenant: string;
 }
 
-/**
- * The two NEW look-and-feel attributes the bugfix `bugfix-published-form-styling` adds
- * (`logo`/`header_title`). They are authored through dedicated editor controls and ride a
- * separate working map. (The earlier `columns` attribute was removed — the form grid is now a
- * fully width-driven responsive auto-fit grid, so a column count has no effect.)
- */
-const EXTRA_LOOKANDFEEL_ATTRIBUTES: readonly ExtraAttribute[] = [
-  'logo',
-  'header_title',
-];
-
-/**
- * Split a resolved `look_and_feel` slice into the seven preview-rendered attributes and the three
- * new values-only attributes. The seven feed the preview's `renderPageStyles` (which rejects any
- * key outside the seven today); the three new ones feed the separate `extraLookAndFeel` working
- * map. Values-only in both halves — never CSS.
- */
-function splitLookAndFeel(settings: LookAndFeelSettingsValues): {
-  seven: LookAndFeelSettingsValues;
-  extra: ExtraLookAndFeelValues;
-} {
-  const seven: LookAndFeelSettingsValues = {};
-  const extra: ExtraLookAndFeelValues = {};
-  for (const [key, value] of Object.entries(settings)) {
-    // Backward-compat: a stored slice may still carry a legacy `columns` key. It is no longer a
-    // supported attribute (the grid is width-driven), so drop it — don't resurface or resend it.
-    if (key === 'columns') continue;
-    if ((EXTRA_LOOKANDFEEL_ATTRIBUTES as readonly string[]).includes(key)) {
-      extra[key as ExtraAttribute] = value as string | null;
-    } else {
-      seven[key as keyof LookAndFeelSettingsValues] = value as string | null;
-    }
-  }
-  return { seven, extra };
-}
 
 export const ApplicationFormBuilder: React.FC<Props> = ({ tenant }) => {
   const { i18n } = useTranslation();
@@ -227,80 +188,33 @@ export const ApplicationFormBuilder: React.FC<Props> = ({ tenant }) => {
   // that group's GroupSaveBar error slot rather than as a bare toast. Cleared on edit + re-save.
   const [addressError, setAddressError] = useState<string | null>(null);
 
-  const load = async () => {
-    setLoading(true);
-    setError(null);
-    // A fresh load reflects the authoritative stored state; any "unpublished changes" accounting
-    // restarts from the loaded publish stamp.
-    setSavedSincePublish(false);
-    try {
-      // Load the resolved field config FIRST — the SAM read resolves the stored `config#fields`
-      // overlay INTO each `fields[]` entry (`application_required`, `format`, `functional_group`,
-      // `origin`, …) and no longer surfaces the raw `field_overlay` key (steering 39). GET and PUT
-      // are the SAME SAM row, so a save is loss-free. A failed fetch resolves to null (panels
-      // show "unavailable") and NEVER blocks authoring. The retired Flask `members.field_overlay`
-      // param is no longer read here — SAM `config#fields` is the single source of truth.
-      const cfg = await getMembersFieldConfig();
-      setFieldConfig(cfg);
-      // Seed the ONE working overlay from the RESOLVED field config. Task 5.3 (steering 39)
-      // stopped the backend surfacing the raw `field_overlay` key, so we reconstruct the
-      // authoring-wire overlay (`fields` / `fixed_overrides` / `functional_groups`) from the
-      // resolved `fields[]` / `functional_groups` the response DOES carry, via
-      // `flatViewToOverlay(cfg)` — mirroring `MembersConfigEditor`. Baseline == the same seed, so
-      // a clean load is NOT dirty and the diff-based save emits an op only for an identity the
-      // user actually edits.
-      const overlayValue = flatViewToOverlay(cfg);
-      setOverlay(overlayValue);
-      setBaseline(JSON.stringify(overlayValue));
-      // The public slug is sourced from the SAM `config#fields.slug` served on the field-config
-      // response (`cfg.slug`), NOT from the Flask landing plane (bugfix-slug-lifecycle R2.1/R2.2 —
-      // the retired cross-plane `getSlug()` read is gone). A SAM screen reflects SAM state: when
-      // `cfg.slug` is absent/null the panel shows "no public address yet", and `shell.slug` +
-      // `computeReadiness` are driven by the SAM slug only — never a landing-plane slug. The slug
-      // is now AUTHORED from this screen via `handleSetSlug` (the SAM slug-author endpoint), so
-      // after a successful set a fresh load reflects the persisted SAM slug. Pass no fallback so
-      // the ONLY source is `cfg.slug` (deriveFormSlug returns null when absent).
-      const shellValues = mailConfigToShellValues(cfg, null);
-      setShell(shellValues);
-      setShellBaseline(shellValues);
-      // Seed the Public-address group's deferred drafts from the authoritative SAM state so a
-      // fresh load is NOT dirty and editing starts from the persisted value. The stored copies are
-      // what the drafts are diffed against for `slugDirty`/`prefixDirty`.
-      const loadedSlug = (cfg?.slug ?? '').trim();
-      const loadedPrefix = (cfg?.public_prefix ?? '').trim();
-      setStoredSlug(loadedSlug);
-      setStoredPrefix(loadedPrefix);
-      setSlugDraft(loadedSlug);
-      setPrefixDraft(loadedPrefix);
-      setAddressError(null);
-      // Seed the working look-and-feel VALUES from the SAM-owned `look_and_feel` slice (spec 15
-      // task 12.2). Best-effort and NON-BLOCKING: a failed read resolves to the empty map (→
-      // Layer-2 defaults) and NEVER blocks authoring (same posture as the field-config load). The
-      // read is values-only; it never carries CSS.
-      try {
-        const lf = await getLookAndFeelSettings();
-        // Split the resolved slice: the three NEW attributes (`logo`/`header_title`/`columns`)
-        // ride a SEPARATE working map (the preview path renders only the seven today — routing
-        // these three through its `renderPageStyles` map would reject). The seven preview-rendered
-        // attributes seed `lookAndFeel`; the three new ones seed `extraLookAndFeel`.
-        const { seven, extra } = splitLookAndFeel(lf.settings ?? {});
-        setLookAndFeel(seven);
-        setExtraLookAndFeel(extra);
-        setLookAndFeelBaseline(JSON.stringify({ seven, extra }));
-      } catch {
-        setLookAndFeel({});
-        setExtraLookAndFeel({});
-        setLookAndFeelBaseline(JSON.stringify({ seven: {}, extra: {} }));
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLoading(false);
-    }
-  };
+  // The fetch/seed sequence lives in the loader hook (code-quality-fixes-2026-12-01 task 10):
+  // the state stays here so every setter keeps its identity; the hook only orders the reads.
+  const load = useApplicationFormLoad({
+    setLoading,
+    setError,
+    setSavedSincePublish,
+    setFieldConfig,
+    setOverlay,
+    setBaseline,
+    setShell,
+    setShellBaseline,
+    setStoredSlug,
+    setStoredPrefix,
+    setSlugDraft,
+    setPrefixDraft,
+    setAddressError,
+    setLookAndFeel,
+    setExtraLookAndFeel,
+    setLookAndFeelBaseline,
+  });
 
+  // Intentionally tenant-gated: `load` is a fresh closure each render (it reads the state it
+  // seeds), so listing it would re-trigger the whole fetch on every render. The load must run
+  // on mount and on a tenant change only - hence the single dependency.
   useEffect(() => {
     load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenant]);
 
   const dirty = useMemo(() => JSON.stringify(overlay) !== baseline, [overlay, baseline]);
@@ -542,119 +456,30 @@ export const ApplicationFormBuilder: React.FC<Props> = ({ tenant }) => {
    * re-loads so the displayed public URL + the Publish-readiness slug signal reflect the persisted
    * SAM state (never an optimistic local value), and the stored baselines re-seed clean.
    */
-  const handleSaveAddress = async () => {
-    setAddressError(null);
-    setSettingSlug(true);
-    setSettingPrefix(true);
-    try {
-      // Prefix FIRST (the slug must sit under it). Only when the prefix draft changed.
-      if (prefixDirty) {
-        const nextPrefix = prefixDraft.trim();
-        await setApplicationFormPrefix(nextPrefix ? nextPrefix : null);
-      }
-      // Slug SECOND. Only when the slug draft changed.
-      if (slugDirty) {
-        const nextSlug = slugDraft.trim();
-        await setApplicationFormSlug(nextSlug ? nextSlug : null);
-      }
-      toast({
-        title: t('Publiek adres opgeslagen', 'Public address saved'),
-        status: 'success',
-        duration: 3000,
-      });
-      // Re-load so the SAM-sourced display + readiness reflect the persisted config#fields values,
-      // and the stored baselines re-seed clean (clearing the group's dirty state).
-      await load();
-    } catch (e) {
-      // Caller-safe: surface the structured ApiError message (validation 400/422, foreign-owner
-      // 409) INLINE on this group — the backend already returns a caller-safe envelope. The draft
-      // is left intact (still dirty) so the admin can fix the value and press Save again.
-      setAddressError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setSettingSlug(false);
-      setSettingPrefix(false);
-    }
-  };
-
-  /**
-   * Author / change / clear the tenant's SAM-owned public slug PREFIX (slug-prefix SAM-owned):
-   * the `members:admin` control that calls `setApplicationFormPrefix` (POST
-   * /members/application-form/prefix). The prefix is the SEC-4 stem every form slug must sit under;
-   * it lives only on the SAM plane (`config#fields.public_prefix`). On success a fresh load reflects
-   * the persisted prefix (so the slug control's validation and the displayed value stay in step). A
-   * validation failure surfaces as a caller-safe error toast.
-   */
-  /**
-   * Lift a look-and-feel edit into builder state (spec 15 task 12.2). Pure + synchronous — it
-   * updates the ONE working `lookAndFeel` map so BOTH the editor and the preview reflect the edit
-   * on the very next render (Req 7.2), with NO server round-trip. An explicit `null` clears the
-   * attribute (the preview then falls back to the Layer-2 default for it, Req 7.3). Values-only.
-   */
-  const handleLookAndFeelChange = (attribute: SupportedAttribute, value: string | null) => {
-    setLookAndFeel((prev) => {
-      const next = { ...prev };
-      if (value === null) {
-        // Clear → revert to the Layer-2 default (store null so the preview resolves the default).
-        next[attribute] = null;
-      } else {
-        next[attribute] = value;
-      }
-      return next;
-    });
-  };
-
-  /**
-   * Lift a NEW-attribute look-and-feel edit (`logo`/`header_title`/`columns`) into the
-   * `extraLookAndFeel` working map (bugfix `bugfix-published-form-styling`, Task 11/12). Pure +
-   * synchronous. As of Task 12 these three ARE reflected in the preview: the merged
-   * `previewLookAndFeel` feeds all ten to `renderPageStyles`, so an unsaved edit to logo/title/
-   * columns previews live on the very next render (Req 2.6/7.2), no server round-trip. An explicit
-   * `null` clears the attribute (preview reverts to the Layer-2 default). Values-only.
-   */
-  const handleExtraLookAndFeelChange = (attribute: ExtraAttribute, value: string | null) => {
-    setExtraLookAndFeel((prev) => ({ ...prev, [attribute]: value }));
-  };
-
-  /**
-   * Deliberately publish the application form (spec 12 R5 / OQ1 = option 1): the ONE explicit
-   * go-live action. It calls `POST /members/application-form/publish` — NEVER triggered by a Save
-   * (save ≠ publish). The SAM route re-renders the live artifact from the tenant's CURRENT stored
-   * `config#fields`/`config#mail`, so publishing an unsaved draft would publish stale state; the
-   * builder therefore saves nothing here — it publishes what is SAVED, and the unpublished-changes
-   * hint tells the admin to Save first if they have pending edits.
-   *
-   * NOTE (spec 12 Phase 2/3): the live S3 write is DORMANT until the hosting migration + IAM land
-   * and the SAM route (task 2.1) ships; until then the call may 404 — surfaced as a normal error
-   * toast, not a crash. The button + readiness + save≠publish UX are account-agnostic and land now.
-   */
-  const handlePublish = async () => {
-    setPublishing(true);
-    try {
-      const res = await publishApplicationForm();
-      if (res.success) {
-        toast({ title: t('Gepubliceerd', 'Published'), status: 'success', duration: 3000 });
-        // A successful publish makes the live form match the saved config → no unpublished changes.
-        setSavedSincePublish(false);
-        await load();
-      } else {
-        toast({
-          title: 'Error',
-          description: t('Publiceren is mislukt', 'Publish failed'),
-          status: 'error',
-          duration: 6000,
-        });
-      }
-    } catch (e) {
-      toast({
-        title: 'Error',
-        description: e instanceof Error ? e.message : String(e),
-        status: 'error',
-        duration: 6000,
-      });
-    } finally {
-      setPublishing(false);
-    }
-  };
+  // The four WRITE handlers (public address, the two look-and-feel lifts, publish) live in
+  // `useApplicationFormWrites` (code-quality-fixes-2026-12-01 task 10); state stays here so every
+  // setter keeps its identity.
+  const {
+    handleSaveAddress,
+    handleLookAndFeelChange,
+    handleExtraLookAndFeelChange,
+    handlePublish,
+  } = useApplicationFormWrites({
+    setAddressError,
+    setSettingSlug,
+    setSettingPrefix,
+    setLookAndFeel,
+    setExtraLookAndFeel,
+    setPublishing,
+    setSavedSincePublish,
+    prefixDirty,
+    slugDirty,
+    prefixDraft,
+    slugDraft,
+    toast,
+    t,
+    load,
+  });
 
   if (loading) {
     return (
