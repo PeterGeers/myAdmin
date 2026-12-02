@@ -19,6 +19,28 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
+def _drain_pending_results(conn) -> None:
+    """Consume any unread result set so releasing ``conn`` cannot raise.
+
+    ``MySQLCursor.close()`` calls ``handle_unread_result()``, which raises
+    ``InternalError("Unread result found")`` when a statement was executed but its rows
+    were never fetched. Several call sites legitimately do that — a ``SELECT 1``
+    connectivity probe, an existence check that only reads ``rowcount``, or
+    ``fetch=False`` on a read — and the error would surface at close time as an opaque
+    request-level failure ("Database initialization failed: Unread result found").
+
+    Draining here (a) keeps those call sites working and (b) hands the connection back
+    to the pool clean, so the next borrower cannot fail with the same error.
+
+    Best-effort by design: draining must never mask the caller's own outcome.
+    """
+    try:
+        if getattr(conn, "unread_result", False):
+            conn.consume_results()
+    except Exception as exc:  # draining is best-effort cleanup
+        logger.debug("Could not drain unread results before closing: %s", exc)
+
+
 class DatabaseManager(DatabaseBankingQueriesMixin):
     _scalability_manager = None
     _use_scalability = True
@@ -283,6 +305,15 @@ class DatabaseManager(DatabaseBankingQueriesMixin):
                         conn.rollback()
                         raise
                     finally:
+                        # Drain any result the caller left pending BEFORE closing.
+                        # ``MySQLCursor.close()`` calls ``handle_unread_result()``,
+                        # which RAISES ``InternalError("Unread result found")`` when a
+                        # statement was executed but never fetched — so a harmless
+                        # "execute without fetching" (a ``SELECT 1`` probe, an
+                        # existence check, ``fetch=False`` on a read) would otherwise
+                        # surface as a request-level failure at close time. Draining
+                        # also keeps the pooled connection clean for the next borrower.
+                        _drain_pending_results(conn)
                         cursor.close()
 
                         # Record performance metrics
@@ -331,6 +362,9 @@ class DatabaseManager(DatabaseBankingQueriesMixin):
             conn.rollback()
             raise
         finally:
+            # See the scalability-branch comment above: drain before close so an
+            # unfetched statement cannot turn ``cursor.close()`` into an exception.
+            _drain_pending_results(conn)
             cursor.close()
             conn.close()
 
