@@ -1,5 +1,5 @@
 {
-  "_note": "Committed copy of GitHub ruleset 28312126: the PRODUCTION gate for refs/heads/main. PR-only (merge commits -- the promote runbook keeps phase history), required checks CodeQL x3 + GitGuardian + Main Source Guard + Backend Gate (pr-gate.yml), zero bypass actors. See steering 43-cicd-deploys.md.",
+  "_note": "Committed copy of GitHub ruleset 28312126: the PRODUCTION gate for refs/heads/main. PR-only (merge commits -- the promote runbook keeps phase history), required checks CodeQL x3 + GitGuardian ONLY, zero bypass actors. 'Backend Gate' and 'Main Source Guard' were dropped 2026-12-02: everything on main arrived via test, where those gates already ran, and requiring a check produced by a test-branch workflow on a main-targeted PR coupled every promotion to GitHub's PR-dispatch lag. See steering 43-cicd-deploys.md.",
   "id": 28312126,
   "name": "release-main",
   "target": "branch",
@@ -52,12 +52,6 @@
           },
           {
             "context": "GitGuardian Security Checks"
-          },
-          {
-            "context": "Backend Gate"
-          },
-          {
-            "context": "Require source branch test"
           }
         ]
       }

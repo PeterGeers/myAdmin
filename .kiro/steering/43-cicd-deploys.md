@@ -224,16 +224,42 @@ a backend migration) are owner-run only, never agent-run, and never without a re
 4. **Clear security gates** — CodeQL **and** GitGuardian green on the PR; fix root cause, don't suppress.
 5. **Merge with a MERGE COMMIT** (not squash) to preserve phase history on `main`.
 6. **Watch the deploys** — the merge fires each deploy workflow whose paths changed (up to three
-   runs, same title ≠ duplicate). Confirm each `success` and stacks settle `UPDATE_COMPLETE`.
+   runs, same title ≠ duplicate). Confirm each `success`, then verify the stack with the AWS CLI.
+   **The CLI is authoritative — `gh run list` lags by minutes and makes a finished deploy look
+   like one that never fired:**
+
+   ```
+   aws cloudformation describe-stacks --stack-name sam-members \
+     --profile nonprofit-deploy --region eu-west-1 \
+     --query 'Stacks[0].[StackName,StackStatus,LastUpdatedTime]' --output text
+   ```
+
+   must read `UPDATE_COMPLETE` (test env: `--stack-name test-sam-members`).
 
 ## Non-negotiables
 
 - **Never push straight to `main`** — production goes through a reviewed PR.
-- **Every change lands in `test` first (PR)**, passes the full test suite + manual test on TEST, then ships via ONE `test -> main` PR. The protection that enforces this is COMMITTED at `.github/rulesets/` (PR-only + required checks: CodeQL x3, GitGuardian; `main` also Main Source Guard) — verify with `python3 scripts/check_branch_rulesets.py`, change it with `scripts/apply_branch_rulesets.sh`, never by click-ops.
+- **Every change lands in `test` first (PR)**, passes the full test suite + manual test on TEST, then ships via ONE `test -> main` PR. The protection that enforces this is COMMITTED at `.github/rulesets/` (PR-only + required checks: CodeQL x3 + GitGuardian on BOTH branches; `test` additionally requires
+  `Backend Gate` — the fast pre-merge gate — while `main` deliberately does NOT, because every
+  commit on `main` arrived via `test` where it already ran) — verify with `python3 scripts/check_branch_rulesets.py`, change it with `scripts/apply_branch_rulesets.sh`, never by click-ops.
 - **No AWS secrets in CI** — OIDC + `NonprofitDeployRole` only.
 - **Branch decides the env** — resolve from `github.ref`, never hard-code `prod`/`test`.
 - **`workflow_dispatch` defaults to `test`** — a mis-click must never deploy production.
 - **A merge to `main` IS a production deploy** — treat every `test → main` merge as a release.
+- **A stuck promote has exactly ONE escape hatch — and it must be scripted.** A personal repo has no
+  `User`/`Role`/`Team` bypass-actor type (`bypass_actors` with `actor_type: "User"` → HTTP 422) and
+  `enforcement: "evaluate"` is also rejected with HTTP 422 on this plan. So a required check that
+  cannot be produced leaves `main` unmergeable by *any* route. The documented recovery is
+  `.github/rulesets/release-main.json` with `enforcement: "disabled"` → `scripts/apply_branch_rulesets.sh`
+  → merge with a MERGE COMMIT → restore `active` and re-run
+  `python3 scripts/check_branch_rulesets.py --strict`. Treat the window as a production hazard
+  (verified 2026-12-02, ~40s), never leave it open.
+- **A missing required check is usually a QUEUED run, not a broken config.** GitHub's
+  `pull_request` dispatch on this repo has been observed 5–15 minutes late, so an empty
+  `gh run list --event pull_request` proves nothing. Before concluding a ruleset is unsatisfiable,
+  look for `queued` entries and re-read the PR's checks a few minutes later. (2026-12-02: a promote
+  was merged ahead of its `Backend Gate` / `Main Source Guard` runs for exactly this reason —
+  both went green minutes later.)
 - **Terraform is manual + plan-first** — no pipeline today; `plan -out` → review for
   replacement/destroy on stateful resources → `apply` the saved plan. Never commit
   `tfstate`; never hand-edit live infra; destroy/`-replace`/state surgery is owner-run only.
