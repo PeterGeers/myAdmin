@@ -10,9 +10,25 @@ Reference: .kiro/specs/code-quality-fixes-2026-06/tasks.md
 """
 
 import io
-import pytest
 import json
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _isolated_upload_dir(tmp_path, monkeypatch):
+    """Point the STR upload folder at a per-test tmp dir.
+
+    The real ``uploads/`` directory is not writable in every environment (it can
+    be root-owned on a dev box), which turned genuine route tests into
+    ``PermissionError`` 500s. A tmp dir makes the suite hermetic.
+    """
+    import routes.str_routes as str_routes_mod
+
+    monkeypatch.setattr(
+        str_routes_mod, "UPLOAD_FOLDER", str(tmp_path), raising=False
+    )
 
 
 @pytest.fixture
@@ -208,7 +224,7 @@ class TestSTRUpload:
         # client. The response carries a generic message + correlation error_id.
         assert "Parse error" not in result["error"]
         assert result["error"] == "STR request failed"
-        assert "error_id" in result and result["error_id"]
+        assert result.get("error_id")
 
 
 # ============================================================================
@@ -351,10 +367,7 @@ class TestPricingRecommendations:
         mock_db_cls.return_value = mock_db
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
-        mock_db.get_cursor.return_value.__enter__.return_value = (
-            mock_cursor,
-            mock_conn,
-        )
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
         mock_cursor.fetchall.return_value = [
             {
                 "listing_name": "Beach House",
@@ -393,10 +406,7 @@ class TestPricingRecommendations:
         mock_db_cls.return_value = mock_db
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
-        mock_db.get_cursor.return_value.__enter__.return_value = (
-            mock_cursor,
-            mock_conn,
-        )
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
         mock_cursor.fetchall.return_value = []
 
         response = client.get("/api/pricing/recommendations", headers=str_auth)
@@ -408,7 +418,7 @@ class TestPricingRecommendations:
     @patch("routes.str_routes.DatabaseManager")
     def test_recommendations_db_exception(self, mock_db_cls, client, str_auth):
         """Database exception returns 500."""
-        mock_db_cls.return_value.get_cursor.side_effect = Exception(
+        mock_db_cls.return_value.get_cursor_only.side_effect = Exception(
             "Connection refused"
         )
 
@@ -434,10 +444,7 @@ class TestPricingHistorical:
         mock_db_cls.return_value = mock_db
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
-        mock_db.get_cursor.return_value.__enter__.return_value = (
-            mock_cursor,
-            mock_conn,
-        )
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
         # First call returns historical, second returns recommended
         mock_cursor.fetchall.side_effect = [
             [
@@ -469,7 +476,7 @@ class TestPricingHistorical:
     @patch("routes.str_routes.DatabaseManager")
     def test_historical_db_exception(self, mock_db_cls, client, str_auth):
         """Database exception returns 500."""
-        mock_db_cls.return_value.get_cursor.side_effect = Exception("Timeout")
+        mock_db_cls.return_value.get_cursor_only.side_effect = Exception("Timeout")
 
         response = client.get("/api/pricing/historical", headers=str_auth)
         assert response.status_code == 500
@@ -491,10 +498,7 @@ class TestPricingListings:
         mock_db_cls.return_value = mock_db
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
-        mock_db.get_cursor.return_value.__enter__.return_value = (
-            mock_cursor,
-            mock_conn,
-        )
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
         mock_cursor.fetchall.return_value = [
             {"listing_name": "Beach House", "active": True},
             {"listing_name": "City Apartment", "active": True},
@@ -510,7 +514,7 @@ class TestPricingListings:
     @patch("routes.str_routes.DatabaseManager")
     def test_listings_db_exception(self, mock_db_cls, client, str_auth):
         """Database exception returns 500."""
-        mock_db_cls.return_value.get_cursor.side_effect = Exception("DB error")
+        mock_db_cls.return_value.get_cursor_only.side_effect = Exception("DB error")
 
         response = client.get("/api/pricing/listings", headers=str_auth)
         assert response.status_code == 500
@@ -532,10 +536,7 @@ class TestPricingMultipliers:
         mock_db_cls.return_value = mock_db
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
-        mock_db.get_cursor.return_value.__enter__.return_value = (
-            mock_cursor,
-            mock_conn,
-        )
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
         mock_cursor.fetchall.return_value = [
             {
                 "price_date": "2024-07-15",
@@ -572,7 +573,7 @@ class TestPricingMultipliers:
     @patch("routes.str_routes.DatabaseManager")
     def test_multipliers_db_exception(self, mock_db_cls, client, str_auth):
         """Database exception returns 500."""
-        mock_db_cls.return_value.get_cursor.side_effect = Exception("DB error")
+        mock_db_cls.return_value.get_cursor_only.side_effect = Exception("DB error")
 
         response = client.get("/api/pricing/multipliers?listing=Test", headers=str_auth)
         assert response.status_code == 500
@@ -834,10 +835,7 @@ class TestSTRFutureTrend:
         mock_db_cls.return_value = mock_db
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
-        mock_db.get_cursor.return_value.__enter__.return_value = (
-            mock_cursor,
-            mock_conn,
-        )
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
         mock_cursor.fetchall.return_value = [
             {
                 "date": "2024-07-01",
@@ -858,7 +856,7 @@ class TestSTRFutureTrend:
     @patch("routes.str_routes.DatabaseManager")
     def test_future_trend_db_exception(self, mock_db_cls, client, str_auth):
         """Database exception returns 500."""
-        mock_db_cls.return_value.get_cursor.side_effect = Exception("DB error")
+        mock_db_cls.return_value.get_cursor_only.side_effect = Exception("DB error")
 
         response = client.get("/api/str/future-trend", headers=str_auth)
         assert response.status_code == 500

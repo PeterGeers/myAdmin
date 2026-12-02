@@ -1,5 +1,5 @@
 """
-API tests for ZZP Phase 3: Invoice send and PDF download endpoints.
+API tests for the ZZP invoice delivery endpoints (send + PDF download).
 
 Uses Flask test client with mocked auth decorators and service layer.
 """

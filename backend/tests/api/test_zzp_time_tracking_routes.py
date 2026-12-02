@@ -1,5 +1,5 @@
 """
-API tests for ZZP Phase 5: Time tracking endpoints.
+API tests for the ZZP time-tracking endpoints.
 """
 
 import pytest

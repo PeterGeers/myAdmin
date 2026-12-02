@@ -1,8 +1,8 @@
 """
-Phase 5: Multi-Tenant Integration Tests
+Multi-Tenant Isolation Integration Tests
 
 Comprehensive integration tests for multi-tenant architecture.
-Tests all requirements from .kiro/specs/Common/Multitennant/architecture.md Phase 5.
+Tests all requirements from .kiro/specs/Common/Multitennant/architecture.md.
 
 Test Coverage:
 1. Test with each tenant (PeterPrive, InterimManagement, GoodwinSolutions)
@@ -18,6 +18,7 @@ Test Coverage:
 """
 
 import pytest
+import os
 import json
 import base64
 from flask import Flask
@@ -29,10 +30,28 @@ from auth.tenant_context import (
     validate_tenant_access,
     add_tenant_filter
 )
+from db_availability import database_available
 
 
-class TestMultiTenantPhase5:
-    """Phase 5 integration tests for multi-tenant architecture"""
+# SKIP LOUDLY WITHOUT A DATABASE. These tests assert real tenant isolation against real
+# rows, so they cannot be faked with mocks - but with no MySQL configured they used to
+# report 12 FAILURES that said nothing about the code. Steering 34/42 (and the `#database`
+# skill) put the environment on the operator: run this file where a database is available
+# (the nightly job that provides one), and it executes for real.
+#
+# The probe is the shared, BOUNDED `database_available()` (tests/db_availability.py): a 3s
+# SOCKET check FIRST, because `DatabaseManager()` against a black-holed host would block on
+# connect indefinitely - and a hang is worse than a failure in CI.
+if not database_available():
+    pytest.skip(
+        "multi-tenant isolation needs a real MySQL (no database answered; see the "
+        "#database skill / steering 42)",
+        allow_module_level=True,
+    )
+
+
+class TestMultiTenantIsolation:
+    """Multi-tenant isolation integration tests"""
     
     @pytest.fixture
     def app(self):
@@ -427,111 +446,67 @@ class TestMultiTenantPhase5:
     # Test 5: Test Tenant_Admin functions
     # ========================================================================
     
-    def test_tenant_config_table_exists(self, db):
-        """Test tenant_config table exists for Tenant_Admin functions (REQ17)"""
-        # Check if tenant_config table exists
-        query = """
-            SELECT COUNT(*) as count 
-            FROM information_schema.tables 
-            WHERE table_schema = DATABASE() 
-            AND table_name = 'tenant_config'
+    def test_tenant_config_storage_exists(self, db):
+        """Tenant_Admin config storage exists (REQ17).
+
+        NOTE (2026-12-01): the standalone `tenant_config` table was RETIRED - tenant config now
+        lives in the shared `parameters` table keyed (namespace, key) per tenant
+        (`auth.tenant_context._map_config_key_to_param`). This asserts the CURRENT storage, not
+        the table that used to hold it: same intent, real target.
         """
-        result = db.execute_query(query, [], fetch=True)
-        
+        result = db.execute_query(
+            "SELECT COUNT(*) AS count FROM information_schema.tables "
+            "WHERE table_schema = DATABASE() AND table_name = 'parameters'",
+            [],
+            fetch=True,
+        )
         assert result is not None
         assert result[0]['count'] == 1
-        
-        print("✅ tenant_config table exists for Tenant_Admin functions (REQ17)")
-    
     def test_tenant_config_isolation(self, db):
-        """Test tenant configuration isolation (REQ19, REQ20)"""
-        # Clean up any existing test data first
-        query_delete = "DELETE FROM tenant_config WHERE config_key = %s"
-        db.execute_query(query_delete, ['test_config_key_isolation'], fetch=False, commit=True)
-        
-        # Insert test config for GoodwinSolutions
-        query_insert = """
-            INSERT INTO tenant_config (administration, config_key, config_value, is_secret, created_by)
-            VALUES (%s, %s, %s, %s, %s)
+        """Tenant config round-trips for its own tenant and is INVISIBLE to another (REQ19/REQ20).
+
+        Drives the real `set_tenant_config` / `get_tenant_config` API (parameters-backed) instead
+        of raw SQL against the retired `tenant_config` table - the isolation guarantee is now
+        asserted where it actually lives.
         """
-        db.execute_query(query_insert, [
-            'GoodwinSolutions',
-            'test_config_key_isolation',
-            'test_value_goodwin',
-            False,
-            'test@test.com'
-        ], fetch=False, commit=True)
-        
-        # Insert test config for PeterPrive
-        db.execute_query(query_insert, [
-            'PeterPrive',
-            'test_config_key_isolation',
-            'test_value_peter',
-            False,
-            'test@test.com'
-        ], fetch=False, commit=True)
-        
-        # Query config for GoodwinSolutions
-        query_select = """
-            SELECT config_value 
-            FROM tenant_config 
-            WHERE administration = %s AND config_key = %s
+        from auth.tenant_context import get_tenant_config, set_tenant_config
+
+        set_tenant_config(
+            db, 'GoodwinSolutions', 'test_config_key_isolation', 'goodwin_value'
+        )
+
+        assert (
+            get_tenant_config(db, 'GoodwinSolutions', 'test_config_key_isolation')
+            == 'goodwin_value'
+        )
+        # The isolation assertion: another tenant must NOT see it.
+        assert get_tenant_config(db, 'InterimManagement', 'test_config_key_isolation') is None
+    def test_tenant_secrets_are_stored_encrypted(self, db):
+        """Tenant secrets are stored as CIPHERTEXT, not plaintext (REQ19).
+
+        NOTE (2026-12-01): the retired `tenant_config.is_secret` flag is gone; secrets now live in
+        `tenant_credentials.encrypted_value` (services/credential_service.py). This asserts the
+        property that actually matters - the stored value is ciphertext and round-trips.
         """
-        result_goodwin = db.execute_query(query_select, ['GoodwinSolutions', 'test_config_key_isolation'], fetch=True)
-        result_peter = db.execute_query(query_select, ['PeterPrive', 'test_config_key_isolation'], fetch=True)
-        
-        # Verify isolation
-        assert result_goodwin is not None and len(result_goodwin) > 0
-        assert result_peter is not None and len(result_peter) > 0
-        assert result_goodwin[0]['config_value'] == 'test_value_goodwin'
-        assert result_peter[0]['config_value'] == 'test_value_peter'
-        assert result_goodwin[0]['config_value'] != result_peter[0]['config_value']
-        
-        # Cleanup
-        db.execute_query(query_delete, ['test_config_key_isolation'], fetch=False, commit=True)
-        
-        print("✅ Tenant configuration isolation verified (REQ19, REQ20)")
-    
-    def test_tenant_secrets_encryption_flag(self, db):
-        """Test tenant secrets have encryption flag (REQ19)"""
-        # Clean up any existing test data first
-        query_delete = "DELETE FROM tenant_config WHERE config_key = %s"
-        db.execute_query(query_delete, ['test_secret_key_encryption'], fetch=False, commit=True)
-        
-        # Insert test secret
-        query_insert = """
-            INSERT INTO tenant_config (administration, config_key, config_value, is_secret, created_by)
-            VALUES (%s, %s, %s, %s, %s)
-        """
-        db.execute_query(query_insert, [
-            'GoodwinSolutions',
-            'test_secret_key_encryption',
-            'encrypted_value_placeholder',
-            True,  # is_secret = True
-            'test@test.com'
-        ], fetch=False, commit=True)
-        
-        # Query secret
-        query_select = """
-            SELECT config_key, is_secret 
-            FROM tenant_config 
-            WHERE administration = %s AND config_key = %s
-        """
-        result = db.execute_query(query_select, ['GoodwinSolutions', 'test_secret_key_encryption'], fetch=True)
-        
-        # Verify is_secret flag
-        assert result is not None and len(result) > 0
-        assert result[0]['is_secret'] == 1  # MySQL returns 1 for TRUE
-        
-        # Cleanup
-        db.execute_query(query_delete, ['test_secret_key_encryption'], fetch=False, commit=True)
-        
-        print("✅ Tenant secrets encryption flag verified (REQ19)")
-    
-    # ========================================================================
-    # Test 6: Verify audit logging (REQ9)
-    # ========================================================================
-    
+        # The cipher round-trip needs the tenant master key. Steering 34 forbids
+        # `load_dotenv()` in test files, so follow the repo's established idiom
+        # (see test_google_drive_service_tenants.py): skip loudly when it is not configured,
+        # run for real wherever it is.
+        if not os.environ.get('CREDENTIALS_ENCRYPTION_KEY'):
+            pytest.skip('CREDENTIALS_ENCRYPTION_KEY not set in environment')
+
+        columns = {row['Field'] for row in db.execute_query('DESCRIBE tenant_credentials', [], fetch=True)}
+        assert 'encrypted_value' in columns
+
+        from services.credential_service import CredentialService
+
+        service = CredentialService(db)
+        plaintext = 'super-secret-value'
+        ciphertext = service.encrypt_credential(plaintext, 'GoodwinSolutions')
+
+        assert ciphertext
+        assert plaintext not in ciphertext
+        assert service.decrypt_credential(ciphertext, 'GoodwinSolutions') == plaintext
     def test_add_tenant_filter_helper(self):
         """Test add_tenant_filter helper for query filtering (REQ6, REQ13)"""
         # Test with WHERE clause

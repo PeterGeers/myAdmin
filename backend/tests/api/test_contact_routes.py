@@ -259,9 +259,10 @@ class TestCreateContact:
             json=None
         )
 
+        # The 400 body is the {"error": ...} envelope (it has no `success` key).
         assert response.status_code in (400, 500)
         data = json.loads(response.data)
-        assert data['success'] is False
+        assert 'error' in data
 
     @patch('services.module_registry.has_module', return_value=True)
     @patch('routes.contact_routes._get_service')

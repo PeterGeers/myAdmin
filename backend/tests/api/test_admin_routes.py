@@ -233,7 +233,7 @@ class TestCreateUser:
 
     @patch("admin_routes.cognito_client")
     def test_create_user_duplicate_returns_400(
-        self, mock_cognito, client, mock_auth_sysadmin
+        self, mock_cognito, client, mock_auth_sysadmin, mock_resolved_pool
     ):
         """Duplicate user should return 400."""
         mock_cognito.admin_create_user.side_effect = ClientError(

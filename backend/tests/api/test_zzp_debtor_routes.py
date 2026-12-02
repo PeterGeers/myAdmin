@@ -1,8 +1,34 @@
 """
-API tests for ZZP Phase 4: Credit notes, payment check, debtor/creditor endpoints.
+API tests for the ZZP debtor/creditor + payment routes (credit notes, payment check,
 """
 
 import pytest
+
+
+def _stub_queries(*, rekeningschema=(), mutaties=(), contacts=(), invoices=()):
+    """An `execute_query` side_effect that answers by SQL marker, not by call order.
+
+    The debtor endpoints run SEVERAL queries per request (account resolution -> ledger
+    aggregate -> contact/invoice enrichment), so one blanket `return_value` feeds the wrong
+    shape to the wrong query (that is exactly how this suite drifted: the handlers became
+    ledger-balance-driven and started reading `ledger_balance` off rows that were invoice
+    rows). Matching on the statement text keeps each test stating WHAT it feeds, and stays
+    correct if the handler grows or reorders its queries.
+    """
+
+    def _run(sql, _params=None):
+        text = str(sql).lower()
+        if 'rekeningschema' in text:  # debtor/creditor account resolution
+            return list(rekeningschema)
+        if 'from mutaties' in text:  # per-client ledger balance
+            return list(mutaties)
+        if 'from contacts' in text:  # contact enrichment
+            return list(contacts)
+        if 'from invoices i' in text:  # invoice enrichment
+            return list(invoices)
+        return []
+
+    return _run
 import json
 import sys
 import os
@@ -59,14 +85,33 @@ def zzp_client(mock_invoice_service, mock_db):
     with patch('auth.cognito_utils.cognito_required', side_effect=_passthrough_cognito), \
          patch('auth.tenant_context.tenant_required', side_effect=_passthrough_tenant), \
          patch('services.module_registry.module_required', side_effect=_passthrough_module), \
-         patch('database.DatabaseManager', return_value=mock_db):
+         patch('database.DatabaseManager', return_value=mock_db), \
+         patch('services.zzp_invoice_service.ZZPInvoiceService',
+               return_value=mock_invoice_service):
         import importlib
+
+        import routes.zzp_debtor_routes as zd
         import routes.zzp_routes as zr
-        importlib.reload(zr)
+        import routes.zzp_time_routes as zt
+        import routes.zzp_trip_import_export_routes as zio
+        import routes.zzp_trip_routes as ztr
+
+        # The ZZP surface was split across FIVE blueprints (zzp / zzp_time / zzp_debtor /
+        # zzp_trip / zzp_trip_io) after these tests were written; reload every module so the
+        # passthrough auth/module decorators patched above are re-applied to each route.
+        for _mod in (zr, zt, zd, ztr, zio):
+            importlib.reload(_mod)
         zr._get_invoice_service = lambda: mock_invoice_service
         app = Flask(__name__)
         app.config['TESTING'] = True
-        app.register_blueprint(zr.zzp_bp)
+        for _bp in (
+            zr.zzp_bp,
+            zt.zzp_time_bp,
+            zd.zzp_debtor_bp,
+            ztr.zzp_trip_bp,
+            zio.zzp_trip_io_bp,
+        ):
+            app.register_blueprint(_bp)
         yield app.test_client()
 
 
@@ -92,16 +137,21 @@ def test_create_credit_note_draft_invoice_returns_400(zzp_client, mock_invoice_s
 
 
 def test_get_receivables_returns_grouped_data(zzp_client, mock_db):
-    mock_db.execute_query.return_value = [
-        {'id': 1, 'invoice_number': 'INV-0001', 'invoice_date': '2026-04-15',
-         'due_date': '2026-05-15', 'grand_total': 121.0, 'currency': 'EUR',
-         'status': 'sent', 'contact_id': 1, 'client_id': 'ACME',
-         'company_name': 'Acme Corp'},
-        {'id': 2, 'invoice_number': 'INV-0002', 'invoice_date': '2026-04-20',
-         'due_date': '2026-05-20', 'grand_total': 242.0, 'currency': 'EUR',
-         'status': 'overdue', 'contact_id': 1, 'client_id': 'ACME',
-         'company_name': 'Acme Corp'},
-    ]
+    # The endpoint is LEDGER-driven: the mutaties aggregate supplies each client's outstanding
+    # balance (and therefore the response total); the invoice rows only enrich the group.
+    mock_db.execute_query.side_effect = _stub_queries(
+        mutaties=[{'client_id': 'ACME', 'ledger_balance': 363.0}],
+        invoices=[
+            {'id': 1, 'invoice_number': 'INV-0001', 'invoice_date': '2026-04-15',
+             'due_date': '2026-05-15', 'grand_total': 121.0, 'currency': 'EUR',
+             'status': 'sent', 'contact_id': 1, 'client_id': 'ACME',
+             'company_name': 'Acme Corp'},
+            {'id': 2, 'invoice_number': 'INV-0002', 'invoice_date': '2026-04-20',
+             'due_date': '2026-05-20', 'grand_total': 242.0, 'currency': 'EUR',
+             'status': 'overdue', 'contact_id': 1, 'client_id': 'ACME',
+             'company_name': 'Acme Corp'},
+        ],
+    )
     resp = zzp_client.get('/api/zzp/debtors/receivables')
     assert resp.status_code == 200
     data = resp.get_json()
@@ -109,7 +159,6 @@ def test_get_receivables_returns_grouped_data(zzp_client, mock_db):
     assert data['total_outstanding'] == 363.0
     assert len(data['data']) == 1
     assert len(data['data'][0]['invoices']) == 2
-
 
 def test_get_receivables_empty_returns_zero(zzp_client, mock_db):
     mock_db.execute_query.return_value = []
@@ -122,32 +171,36 @@ def test_get_receivables_empty_returns_zero(zzp_client, mock_db):
 
 
 def test_get_payables_returns_data(zzp_client, mock_db):
-    mock_db.execute_query.return_value = [
-        {'id': 3, 'invoice_number': 'CN-0001', 'invoice_date': '2026-04-15',
-         'due_date': '2026-05-15', 'grand_total': -500.0, 'currency': 'EUR',
-         'status': 'sent', 'contact_id': 2, 'client_id': 'KPN',
-         'company_name': 'KPN B.V.'},
-    ]
+    # Ledger-driven on the CREDITOR account: the outstanding balance comes from the mutaties
+    # aggregate, and the contacts query only supplies the display name.
+    mock_db.execute_query.side_effect = _stub_queries(
+        mutaties=[{'client_id': 'KPN', 'ledger_balance': 500.0}],
+        contacts=[{'id': 2, 'client_id': 'KPN', 'company_name': 'KPN B.V.'}],
+    )
     resp = zzp_client.get('/api/zzp/debtors/payables')
     assert resp.status_code == 200
     assert resp.get_json()['total_outstanding'] == 500.0
 
-
-# ── Aging route ─────────────────────────────────────────────
-
-
 def test_get_aging_returns_buckets(zzp_client, mock_db):
-    mock_db.execute_query.return_value = [
-        {'id': 1, 'invoice_number': 'INV-0001', 'due_date': '2026-04-01',
-         'grand_total': 100.0, 'status': 'overdue', 'days_overdue': 14,
-         'contact_id': 1, 'client_id': 'ACME', 'company_name': 'Acme Corp'},
-        {'id': 2, 'invoice_number': 'INV-0002', 'due_date': '2026-02-01',
-         'grand_total': 200.0, 'status': 'overdue', 'days_overdue': 73,
-         'contact_id': 1, 'client_id': 'ACME', 'company_name': 'Acme Corp'},
-        {'id': 3, 'invoice_number': 'INV-0003', 'due_date': '2026-05-01',
-         'grand_total': 50.0, 'status': 'sent', 'days_overdue': -15,
-         'contact_id': 2, 'client_id': 'KPN', 'company_name': 'KPN B.V.'},
-    ]
+    # The ledger aggregate gates the response (non-empty -> real buckets); the INVOICE rows
+    # carry the due dates and are what the buckets are computed from.
+    mock_db.execute_query.side_effect = _stub_queries(
+        mutaties=[
+            {'client_id': 'ACME', 'ledger_balance': 300.0},
+            {'client_id': 'KPN', 'ledger_balance': 50.0},
+        ],
+        invoices=[
+            {'id': 1, 'invoice_number': 'INV-0001', 'due_date': '2026-04-01',
+             'grand_total': 100.0, 'status': 'overdue', 'days_overdue': 14,
+             'contact_id': 1, 'client_id': 'ACME', 'company_name': 'Acme Corp'},
+            {'id': 2, 'invoice_number': 'INV-0002', 'due_date': '2026-02-01',
+             'grand_total': 200.0, 'status': 'overdue', 'days_overdue': 73,
+             'contact_id': 1, 'client_id': 'ACME', 'company_name': 'Acme Corp'},
+            {'id': 3, 'invoice_number': 'INV-0003', 'due_date': '2026-05-01',
+             'grand_total': 50.0, 'status': 'sent', 'days_overdue': -15,
+             'contact_id': 2, 'client_id': 'KPN', 'company_name': 'KPN B.V.'},
+        ],
+    )
     resp = zzp_client.get('/api/zzp/debtors/aging')
     assert resp.status_code == 200
     data = resp.get_json()['data']
@@ -156,7 +209,6 @@ def test_get_aging_returns_buckets(zzp_client, mock_db):
     assert data['buckets']['1_30_days'] == 100.0
     assert data['buckets']['61_90_days'] == 200.0
     assert len(data['by_contact']) == 2
-
 
 def test_get_aging_empty_returns_zero_buckets(zzp_client, mock_db):
     mock_db.execute_query.return_value = []
