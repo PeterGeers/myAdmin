@@ -5,9 +5,12 @@
 # workflow fails any pull request into `main` whose head is not the `test`
 # branch of this same repository.
 #
-# The job name "Require source branch test" is the status check context. It is a
-# required check in the `main` ruleset (see steering 43-cicd-deploys.md, promote
-# runbook). Head ref values are passed via env, never interpolated into the script.
+# The job name "Require source branch test" is the status check context. Since
+# 2026-12-02 it is NOT a required check on `main` (dropped, together with "Backend
+# Gate", so a release does not wait on PR-dispatch lag): it still runs on every
+# promotion PR and fails loudly for a non-`test` head, which the runbook treats as a
+# stop signal. See steering 43-cicd-deploys.md, promote runbook. Head ref values are
+# passed via env, never interpolated into the script.
 
 name: "Main Source Guard"
 

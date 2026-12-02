@@ -39,7 +39,7 @@ by a settings screen.
 | File (ruleset id) | Ref | Enforces |
 | --- | --- | --- |
 | `protect-main-baseline.json` (24660088) | `~DEFAULT_BRANCH` | no deletion, no force-push (defence-in-depth behind `release-main`) |
-| `release-main.json` (28312126) | `refs/heads/main` | no deletion / force-push; PR-only with **merge commits**; required checks `Analyze (python)`, `Analyze (javascript-typescript)`, `Analyze (actions)`, `GitGuardian Security Checks`, `Require source branch test` |
+| `release-main.json` (28312126) | `refs/heads/main` | no deletion / force-push; PR-only with **merge commits**; required checks `Analyze (python)`, `Analyze (javascript-typescript)`, `Analyze (actions)`, `GitGuardian Security Checks` (the source guard runs but is **not** required — see below) |
 | `release-test.json` (28312125) | `refs/heads/test` | no deletion / force-push; PR-only (merge **or** squash); required checks the same CodeQL trio + `GitGuardian Security Checks` |
 
 All three have **zero bypass actors** — an admin cannot force-push `main` either.
@@ -98,7 +98,7 @@ the owner-run command above; CI gates the committed config *structurally* via
 | `frontend-ci.yml` ("Frontend CI") | **DISABLED** | ESLint `--max-warnings=0`, vitest (`continue-on-error`), build. PR→`main` paths `frontend/**`. |
 | `full-test-suite.yml` ("Full Test Suite") | **ACTIVE — sole lint/test gate today** | Full backend+SAM+frontend suites + artifacts (SAM/frontend lint report-only). Nightly cron `37 1 * * *` + dispatch (scope: all/backend/sam/frontend). |
 | CodeQL + GitGuardian | ACTIVE (only per-PR gates today) | Code scanning + secret scanning. Must be green on a PR before merge. |
-| `main-source-guard.yml` ("Main Source Guard") | ACTIVE | Fails any PR into `main` whose head is not `test`. Required check on `main`. |
+| `main-source-guard.yml` ("Main Source Guard") | ACTIVE | Fails any PR into `main` whose head is not `test`. Runs on every promotion PR but is **not** a required check since 2026-12-02 (dropped with `Backend Gate` so a release does not wait on PR-dispatch lag) — a red guard is advisory: read it and re-open the PR from `test`. |
 
 **CodeQL** is an ADVANCED-SETUP workflow committed at `.github/workflows/codeql.yml`
 (`name: "CodeQL Advanced"`). It triggers on push + pull_request to `main` AND `test`, on a

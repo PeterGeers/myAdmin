@@ -25,6 +25,14 @@ from pdf_processor import PDFProcessor
 from duplicate_checker import DuplicateChecker
 from file_cleanup_manager import FileCleanupManager
 from database import DatabaseManager
+from db_availability import database_available
+
+pytestmark = [pytest.mark.integration]
+
+# Needs a REAL MySQL (the assertions read back rows written through the real manager).
+# The shared bounded probe (tests/db_availability.py) makes a DB-less runner skip cleanly.
+if not database_available():
+    pytest.skip("needs a real MySQL", allow_module_level=True)
 
 
 class TestDuplicateDetectionE2EIntegration:

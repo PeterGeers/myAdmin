@@ -16,6 +16,47 @@ import pandas as pd
 from country_detector import detect_country
 from str_utils import calculate_str_taxes, normalize_listing_name
 
+# Legacy Airbnb exports write a wide, Dutch-headed sheet; the current export uses the
+# canonical names this module reads. Mapping is applied only when the canonical column is
+# absent, so a file carrying both shapes keeps its canonical values.
+#
+#   Naam van de gast -> Gast          # nachten  -> Nachten
+#   Inkomsten        -> Bruto-inkomsten            Gereserveerd -> Boekingsdatum
+LEGACY_COLUMN_ALIASES = {
+    "Naam van de gast": "Gast",
+    "Naam gast": "Gast",
+    "# nachten": "Nachten",
+    "Aantal nachten": "Nachten",
+    "Inkomsten": "Bruto-inkomsten",
+    "Bruto inkomsten": "Bruto-inkomsten",
+    "Gereserveerd": "Boekingsdatum",
+    "Datum boeking": "Boekingsdatum",
+}
+
+
+def normalize_legacy_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Rename legacy Dutch column headers to the canonical names this parser reads.
+
+    The module contract is "Dutch column name mapping": older Airbnb exports head their
+    sheet with ``Naam van de gast`` / ``# nachten`` / ``Inkomsten`` / ``Gereserveerd``,
+    while everything downstream reads ``Gast`` / ``Nachten`` / ``Bruto-inkomsten`` /
+    ``Boekingsdatum``. Without this step those fields silently parse as empty (guests
+    with a blank name, zero gross amounts).
+
+    Args:
+        df: The DataFrame as read, with column names already stripped.
+
+    Returns:
+        The same DataFrame with any recognised legacy header renamed. Columns that
+        already carry the canonical name are left untouched.
+    """
+    renames = {
+        legacy: canonical
+        for legacy, canonical in LEGACY_COLUMN_ALIASES.items()
+        if legacy in df.columns and canonical not in df.columns
+    }
+    return df.rename(columns=renames) if renames else df
+
 
 def parse_airbnb_amount(value) -> float:
     """
@@ -273,6 +314,10 @@ def process_airbnb_multi(
 
         # Strip BOM + surrounding whitespace from every column name.
         df.columns = [str(c).replace("\ufeff", "").strip() for c in df.columns]
+
+        # Dutch column name mapping: legacy exports use different headers than the
+        # current export, so rename before any field is read.
+        df = normalize_legacy_columns(df)
 
         # Req 2.3: drop Payout rows and blank-confirmation-code rows before grouping.
         if "Type" in df.columns:

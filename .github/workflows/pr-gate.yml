@@ -69,17 +69,19 @@ jobs:
         env:
           TESTING: "true"
 
-      # REPORT-ONLY (task 20.8, second sweep 2026-12-02): the whole directory used to HANG
-      # (a live 10-minute load test), and it now completes in ~26 s. Current state on a box
-      # with MySQL: 483 passed / 52 failed / 65 skipped. The 52 split into ~30 that are
-      # ORDER-DEPENDENT (green file-alone: the DB-writing suites pollute later ones — the same
-      # class task 22 fixed for tests/api) and 22 genuinely red in 7 files. A REQUIRED check
-      # must be green, so this stays report-only until the integration isolation pass lands
-      # and those 22 clear. THEN: delete `continue-on-error` below — the job name is unchanged,
-      # so no ruleset re-apply is needed.
-      - name: Backend integration tests (report-only)
+      # BLOCKING since 2026-12-02 (task 20.8, third sweep). The whole directory used to HANG
+      # (a live 10-minute load test) and then sat at 483 passed / 52 failed / 65 skipped.
+      # It now completes in ~33 s at 535 passed / 0 failed / 65 skipped: the 22 genuinely
+      # red tests are fixed and the ~30 order-dependent ones were traced to ambient Cognito
+      # verification (importing `src.app` somewhere in the collection calls `load_dotenv()`,
+      # switching cryptographic verification ON for the rest of the process), now pinned off
+      # in `backend/tests/integration/conftest.py`. The job name is unchanged, so no
+      # ruleset re-apply is needed.
+      #
+      # With no MySQL configured the suite self-skips through the bounded
+      # db_availability probe (3s socket-first), so this can never hang a runner.
+      - name: Backend integration tests
         if: always()
-        continue-on-error: true
         working-directory: backend
         run: python -m pytest tests/integration/ -q --tb=short -p no:cacheprovider
         env:

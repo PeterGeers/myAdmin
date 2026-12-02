@@ -15,6 +15,16 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 
 from scripts.database.migrate_opening_balances import OpeningBalanceMigrator
 from src.database import DatabaseManager
+from db_availability import database_available
+
+pytestmark = [pytest.mark.integration]
+
+# Needs a REAL MySQL: every case opens a DatabaseManager/migrator connection, so without a
+# database these ERROR instead of skipping. Use the shared bounded probe
+# (tests/db_availability.py: 3s socket-first) so a DB-less runner skips cleanly rather than
+# failing the gate.
+if not database_available():
+    pytest.skip("needs a real MySQL", allow_module_level=True)
 
 
 @pytest.mark.integration

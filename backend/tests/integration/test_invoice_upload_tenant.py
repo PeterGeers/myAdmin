@@ -10,6 +10,15 @@ import json
 import base64
 from flask import Flask
 from transaction_logic import TransactionLogic
+from db_availability import database_available
+
+pytestmark = [pytest.mark.integration]
+
+# Needs a REAL MySQL: TransactionLogic opens a DatabaseManager connection, so without a
+# database this FAILS. The shared bounded probe (tests/db_availability.py) keeps a DB-less
+# runner green by skipping cleanly.
+if not database_available():
+    pytest.skip("needs a real MySQL", allow_module_level=True)
 
 
 class TestInvoiceUploadTenant:

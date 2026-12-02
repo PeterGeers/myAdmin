@@ -5,19 +5,19 @@
 Prioritized improvement tasks from the 2026-12-01 local code-quality review (see
 `requirements.md`). Effort: **S** <= 30 min / **M** <= 2 h / **L** > 2 h.
 
-**Status (2026-12-02):** **22 of 24** top-level tasks done — the original **1, 2, 3, 6, 7, 8, 10,
-11, 19, 21** **plus NEW tasks 22, 23 & 24**, plus the two continuation passes' **4, 5, 9, 12, 13,
-15, 16, 17 & 18** — and **7 of 8 sub-tasks** done (20.1–20.7). Open: **14 (PARTIAL: 2 of the 8
->800 files split)** and **20.8 (PARTIAL: the `tests/integration` sweep is done — no hang, 483
-passed — but 22 real failures + order-dependence remain, so the gate stays report-only)**.
-`tasks.meta.json` now holds **19** records — one per completed top-level task with a pre-existing
-record or completed in these passes (4, 5, 9, 12, 13, 15, 16, 17, 18) — so checkbox/meta parity
-still holds for every `[x]` task.
+**Status (2026-12-02, third pass):** **23 of 24** top-level tasks done — the original **1, 2, 3, 6,
+7, 8, 10, 11, 19, 21** **plus NEW tasks 22, 23 & 24**, plus the continuation passes' **4, 5, 9, 12,
+13, 15, 16, 17, 18 & 20** — and **8 of 8 sub-tasks** done (20.1–20.8). Sole open item: **14
+(PARTIAL: 2 of the 8 >800 files split — 6 remain)**. `tests/integration` is now **535 passed / 0
+failed / 65 skipped** and its gate is BLOCKING in `pr-gate.yml` + `full-test-suite.yml` (20.8
+DONE). `tasks.meta.json` now holds **20** records — one per completed top-level task with a
+pre-existing record or completed in these passes (4, 5, 9, 12, 13, 15, 16, 17, 18, 20) — so
+checkbox/meta parity still holds for every `[x]` task.
 Tasks **22–24** were added from `task-20.8-findings.md` (the `tests/api` sweep): **22** = kill the
-cross-file test pollution (DONE — `pytest tests/api -q` is 1248 passed / 32 skipped / 0 failed in
+cross-file test pollution (DONE — `pytest tests/api -q` is 1287 passed / 36 skipped / 0 failed in
 one process); **23** = clear the remaining never-run `tests/api` files (DONE); **24** = flip the
 surface into the required gate (DONE — new `pr-gate.yml` job `Backend Gate`, applied to both
-rulesets; `tests/integration` still report-only pending its own sweep).
+rulesets; `tests/integration` is now blocking in that same job after the 20.8 sweep).
 “Done” means implemented AND verified; the work is **COMMITTED and pushed** on
 `chore/branch-protection-as-code` (**PR #290** → `test`, then promoted `test → main`).
 Every other task in this file is still the plan.
@@ -607,7 +607,7 @@ BOTH 22 and 23 (a required check must be green).
 
 - [ ] 14. **Re-scope the opportunistic 500-1000 split task (was last cycle's task 15, never started).** [L] PARTIAL —
   DONE 2026-12-02: the re-scope rule is in the scan prompt (task 16 records **files > 800** and
-  the mass in the >500 band, per plane), and **2 of the 8 >800 files were split** — both with
+  the mass in the >500 band, per plane), and **3 of the 8 >800 files were split** — all with
   zero behaviour change and their paired suites green:
   - `backend/src/services/media_asset/lifecycle.py` **852 → 491**, via TWO new cohesive mixins on
     the SAME `MediaAssetService` (so every `self.db` / `self.ps` / `_delete_raw` seam and the
@@ -628,10 +628,21 @@ BOTH 22 and 23 (a required check must be green).
     Verified: `sam && pytest tests/test_members_routes.py tests/test_analytics_set_routes.py -q`
     → **all green** (the 52-route count, the per-route gate matrix and the literal-ordering test
     are exactly the guards this split could break); `ruff check` clean on all four files.
-  REMAINING >800 (6, each needs its own focused pass — none is a safe tail-end extraction):
+  - `sam/members/domain/attribute_catalog.py` **817 → 661**, via one cohesive extraction:
+  `attribute_catalog_labels.py` (192) now owns the whole i18n LABEL rule — the convention name
+  (`LABEL_CONVENTION`), the missing-locale fallback tail (`LABEL_FALLBACK_ORDER`), the
+  shipped-label resource-key scheme (`LabelKeyScheme` + `LABEL_KEY_SCHEME`) and the pure
+  resolve-with-precedence merge (`_nonblank` + `resolve_label`). One concern, no I/O, no
+  DynamoDB/boto3, no tenant branches — it loads beside the registries like the rest of the
+  domain layer. `attribute_catalog.py` imports the public names straight back, so its
+  `__all__` (what the serializer, authoring UI and drift tests import) is byte-identical, and
+  `AttributeCatalog.label_key_scheme: LabelKeyScheme | None` keeps its type. Verified:
+  `sam && pytest tests/test_attribute_catalog.py -q` → **100 passed**, the full SAM plane →
+  green, `ruff check` + `ruff format --check` clean on both files.
+  REMAINING >800 (5, each needs its own focused pass — none is a safe tail-end extraction):
   backend `scalability_routes.py` 852, `routes/str_routes.py` 841; SAM
   `domain/application_form_render.py` 957, `repository/projection_config_write_repository.py` 828,
-  `domain/application_publish.py` 819, `domain/attribute_catalog.py` 817. Frontend: **0** (the
+  `domain/application_publish.py` 819. Frontend: **0** (the
   last >800 file, `MemberPivotViews.tsx`, sits at 797 after task 10).
   Re-scope honoured: no task was opened for a file tasks 10/11 already cover.
 
@@ -796,75 +807,81 @@ BOTH 22 and 23 (a required check must be green).
   `tests/integration/test_multitenant_isolation.py`, `conftest`/fixtures as needed. Verify: either
   green against a real DB, or a clean, explained skip set.
 
-- [ ] 20.8 **Put these surfaces into the nightly gate (the whole point of the task).** [M] PARTIAL —
-  DONE 2026-12-02 (second pass, this one a FULL `tests/integration` sweep): the surface went from
-  **unrunnable (the whole-directory run HUNG)** to **483 passed / 52 failed / 65 skipped in ~26 s**
-  in one process, and the two systemic defects the sweep exposed are fixed (one of them in
-  PRODUCTION code). What changed:
-  - **The hang is gone.** `test_scalability_10x.py` drives a REAL server over HTTP including a
-    10-MINUTE sustained-load scenario; it was the file that pinned the whole-directory run at
-    ~47%. It is now opt-in (`RUN_SCALABILITY_LOAD_TEST=1`, steering 42) and skips loudly.
-  - **4 standalone SCRIPTS renamed out of the `test_*.py` pattern** (they printed instead of
-    asserting, or needed a live Drive): `payout_real_file.py`, `str_invoice_generation.py`,
-    `tourist_tax_rates.py`, `google_drive_real_access.py` — stopping the pytest exit-5
-    "no tests collected" noise (same fix task 23.7a applied to `api_alignment.py`).
-  - **Live-Google-Drive suites self-skip** (`RUN_LIVE_GOOGLE_DRIVE_TEST=1`): 
-    `test_google_drive_service_tenants.py`, `test_template_accessibility.py`.
-  - **`testfinance` scratch-schema guard** on `test_zzp_trips_migration_roundtrip.py` (probes
-    `SHOW DATABASES LIKE 'testfinance'` through the real manager; skips with the CREATE hint).
-  - **Patch-target drift** (the seam moved): `_get_generic_help` →
-    `routes.tenant_admin_template_ai_routes`; `_validate_booking_account` →
-    `routes.zzp_debtor_routes`; `service._store_pdf` → `service._delivery._store_pdf` (the
-    delivery helper owns the call after the delegation split); `pdf_processor.PdfReader` →
-    `pdf_parsing_strategies.PdfReader`; `set_config(dir, True)` → `set_config(dir)`.
-  - **Read-path drift (steering 31)** in 4 suites: `get_cursor`/`get_connection` +
-    `Mock()`-as-context-manager → `get_cursor_only`, and the WRITE path aligned to
-    `transaction()` (country_report, tenant_language, financial_report_template, closure_aware).
-  - **SOURCE FIX (a real regression the never-run suite surfaced):** the CSP + security-header
-    hook lived on `tenant_admin_bp`, which has NO routes since the template split — and a
-    blueprint's `after_request` only runs for requests THAT blueprint handles, so the template
-    preview/validation responses carried **no Content-Security-Policy at all**. Extracted
-    `backend/src/routes/security_headers.py` (`CSP_POLICY` + `apply_security_headers`, one home
-    for the policy) and registered it on `tenant_admin_templates_bp`,
-    `tenant_admin_template_ai_bp` AND the original `tenant_admin_bp`. The two tests that
-    posted to the MOVED routes now register the template blueprints → both suites green.
-  - **Auth-gate drift** in the tenant-scoping suites: their synthetic users 403'd with "No roles
-    assigned to user" because the per-tenant roles resolve from the DB. Pinned the role lookup
-    (autouse fixture, the same idiom as `tests/api`'s central fixture) → the four files are green
-    alone.
-  Current state (one process, local MySQL, `--tb=no`): **483 passed / 52 failed / 65 skipped,
-  ~26 s** — and the 52 split cleanly into two buckets:
-  - **30 are ORDER-DEPENDENT** (green file-alone, red in the directory run):
-    `test_tenant_filtering_performance` 10, `test_tenant_filtering_comprehensive` 8,
-    `test_multitenant_isolation` 20 passes-alone, `test_multi_tenant_scenarios` 7,
-    `test_account_summary_tenant_filtering` 3. Prime suspects are the DB-WRITING suites that run
-    earlier in the alphabet (the migration round-trip clones/alters tables; the multitenant suite
-    writes parameters) — this is the same class task 22 killed for `tests/api`, and it needs the
-    same treatment here (per-module DB snapshot/restore or a transactional fixture).
-  - **22 are genuinely RED, 7 files**: `test_migration_integration` 7,
-    `test_zzp_cross_requirement_flows` 6 (the booking-account validation stub + storage-result
-    expectations), `test_duplicate_system_comprehensive` 3, `test_str_multi_file_integration` 2,
-    `test_duplicate_integration_e2e` 2 (cancel/continue decision path),
-    `test_str_airbnb_multi_file_integration` 1 (guest-name parsing returns ''), and
-    `test_aangifte_ib_generator_integration` 1 (generator StopIteration).
-  **DECISION — the gate stays REPORT-ONLY.** A required status check must be GREEN; flipping it
-  now would block every PR on a 52-failure (and order-dependent) suite. Flip condition: the 22
-  red cleared + the order-dependence removed (an integration isolation pass), then drop
-  `continue-on-error` in `pr-gate.yml` — the job name does not change, so no ruleset re-apply is
-  needed. The `pr-gate.yml` comment now states these numbers and the flip condition.
-  Verify: `cd backend && DB_HOST=127.0.0.1 … pytest tests/integration -q --tb=no` →
-  **483 passed / 65 skipped, 52 failed in 26 s, exit 1** (no hang); every fixed file green alone
-  (see the per-file table above).
-  REMAINING before flipping to REQUIRED: clear ~11 still-red `tests/api` files (cache/str/signup/
-  duplicate/template/… — see the findings file) AND fix the **cross-file test pollution** (a cached
-  JWT verifier makes one-process `pytest tests/api -q` red even when every file passes alone).
-  RE-SCOPED 2026-12-01 after running the WHOLE directory, which changed the picture: Add `tests/api/` to `full-test-suite.yml` (and the integration suite to the
-  job that has a database), then flip them into the REQUIRED checks in
-  `.github/rulesets/release-test.json` / `release-main.json` and re-run
-  `scripts/apply_branch_rulesets.sh` so the branch protection actually enforces it. A 34-failure
-  suite CI never runs is the blind spot that let this drift accumulate - and it bit us again this
-  cycle (20.1 was invisible until this suite was revived). Verify: the workflow runs the new
-  surfaces, the rulesets list them, and `pytest tests/api -q` -> 0 failed.
+- [x] 20.8 **Put these surfaces into the nightly gate (the whole point of the task).** [M] DONE —
+  DONE 2026-12-02 (third pass — the integration isolation pass this task was waiting for). The
+  directory is now **535 passed / 0 failed / 65 skipped in ~33 s** in one process (was 483 passed /
+  52 failed / 65 skipped) and **the gate is BLOCKING**: `continue-on-error` is deleted from both
+  `pr-gate.yml` (`Backend integration tests`) and `full-test-suite.yml` (`Run API test suite` /
+  `Run integration test suite`). No ruleset re-apply was needed — the job/step names did not change,
+  and the nightly steps are deliberately NOT ruleset-required (a nightly-only check would park every
+  PR at "Expected — Waiting"). `tests/api` was already green (1287 passed / 36 skipped).
+  The two buckets closed as follows.
+  **The 22 genuinely red — fixed at the right layer, not by relaxing the assertions:**
+  - `test_migration_integration` 7 — **PRODUCTION bug**: `scripts/database/migrate_opening_balances.py`
+    still called the REMOVED `DatabaseManager.get_connection()`, so every `migrate()` returned False
+    (the tests' `assert success is True` was correct). Converted all 7 sites: 6 reads →
+    `get_cursor_only(dictionary=True)`, 1 write → `transaction()`, with the interim-account lookup
+    hoisted OUT of the write transaction so only one connection is ever in flight.
+  - `test_zzp_cross_requirement_flows` 6 — **seam drift**: `_mock_db_in_routes` patched
+    `routes.zzp_routes.DatabaseManager` while the validator now constructs it in
+    `routes.zzp_debtor_routes`, so the fixture opened a REAL connection and every account was
+    "not flagged". The helper now patches the owning module (one shared mock), and the 4
+    `patch.object(service, '_update_status')` sites follow the delegation split →
+    `service._delivery._update_status`.
+  - `test_duplicate_system_comprehensive` 3 + `test_duplicate_integration_e2e` 2 —
+    **PRODUCTION bug**: `InternalError("Unread result found")` surfaced as
+    `component_initialization_failed`. `MySQLCursor.close()` calls `handle_unread_result()`, which
+    RAISES when a statement was executed but its rows were never fetched — exactly the
+    `SELECT 1` connectivity probe in `pdf_decision_helpers.initialize_duplicate_components`. Added
+    `_drain_pending_results()` (`backend/src/database.py`) and drain BEFORE `cursor.close()` on both
+    lifecycle paths (scalability + legacy), which also stops a dirty connection being returned to
+    the pool (the same error then reappeared on the NEXT borrower).
+  - `test_str_airbnb_multi_file_integration` 1 — **PRODUCTION gap**: the module's docstring promises
+    "Dutch column name mapping", but no mapping existed, so legacy exports
+    (`Naam van de gast`, `# nachten`, `Inkomsten`, `Gereserveerd`) parsed to a blank guest name and
+    zero gross. Added `LEGACY_COLUMN_ALIASES` + `normalize_legacy_columns()`, applied right after the
+    BOM/whitespace column strip (canonical names always win).
+  - `test_str_multi_file_integration` 2 — the guest-name fix above, plus **fixture drift**: the test
+    uploaded an `.xlsx` for `platform='direct'`, a format the route explicitly rejects
+    ("Excel files (.xls/.xlsx) are no longer accepted") and `str_direct_parser` cannot read. Rewritten
+    to the real Guesty contract: the 13 `REQUIRED_COLUMNS`, `STATUS='confirmed'`,
+    `TOTAL PAYOUT > 0`, `NUMBER OF NIGHTS > 0`, `YYYY-MM-DD` dates.
+  - `test_aangifte_ib_generator_integration` 1 — **outdated expectation**: RESULTAAT sums P&L rows
+    only (`VW='Y'`), by design; the fixture carried no `VW`, so the total was 0 and the row was
+    filtered → `StopIteration`. Fixture now sets `VW` and asserts the P&L-only total (-5000).
+  **The ~30 order-dependent — NOT DB write pollution (the earlier suspicion):** it was a **cached
+  JWT verifier**. Collecting the suite imports `src.app` somewhere, whose module-level
+  `load_dotenv()` puts a REAL `COGNITO_POOL_KEYS` / `COGNITO_*` set in `os.environ` for the REST OF
+  THE PROCESS; verification then switches ON, and every tenant suite that mints a `test-secret` or
+  unsigned token 401s ("Token failed verification; no tenants granted: InvalidTokenError") — which
+  is why each file passed ALONE (nothing had imported `src.app` yet) and failed in the directory run.
+  Fixed with an autouse `_no_ambient_cognito_verification` fixture in
+  `backend/tests/integration/conftest.py` that pins `_get_jwt_verifier` → None and
+  `_jwt_verification_required` → False and drops `COGNITO_POOL_KEYS` — the same remedy `tests/api`
+  already had (task 22). A test that genuinely wants verification patches it back (autouse runs
+  first); the S3/S4 token-contract suites build a `JWTVerifier` explicitly and keep full coverage.
+  Also fixed in this pass (it was the only red in the CI unit job): 2 stale tests in
+  `backend/tests/unit/test_branch_ruleset_drift.py` still asserted `Require source branch test` was
+  a REQUIRED check on `main`, but commit `3ffa8f6f` deliberately dropped it (with `Backend Gate`) to
+  decouple promotions from PR-dispatch lag. The test, `43-cicd-deploys.md` (both tables) and
+  `main-source-guard.yml`'s header now state ONE story: the guard still runs and fails loudly for a
+  non-`test` head, but it is advisory, not a required check.
+  Verify: `cd backend && DB_HOST=127.0.0.1 … pytest tests/integration -q` → **535 passed / 65
+  skipped / 0 failed in 33 s, exit 0**; `pytest tests/api -q` → 1287 passed / 36 skipped;
+  `ruff check src/` → All checks passed; `check_db_imports` + `check_raw_connection` → OK.
+  History of the earlier passes (kept because the fixes are load-bearing):
+  **2026-12-02 second pass** — made the directory RUNNABLE at all: `test_scalability_10x.py` (a real
+  HTTP server plus a 10-MINUTE load scenario) became opt-in via `RUN_SCALABILITY_LOAD_TEST=1`; four
+  standalone scripts stopped matching `test_*.py` (killing the exit-5 "no tests collected" noise);
+  the live-Google-Drive suites became opt-in (`RUN_LIVE_GOOGLE_DRIVE_TEST=1`); a `testfinance`
+  scratch-schema guard went on the migration round-trip; and patch/read-path drift was fixed in ~10
+  suites. It also surfaced a PRODUCTION regression: the CSP/security-header hook sat on
+  `tenant_admin_bp`, which has NO routes since the template split (a blueprint's `after_request`
+  only runs for its own routes), so template previews/validation carried NO Content-Security-Policy
+  at all — extracted `backend/src/routes/security_headers.py` (`CSP_POLICY` +
+  `apply_security_headers`) and registered it on all three template blueprints.
+  **2026-12-01 first pass** — wired `tests/api` + `tests/integration` into `full-test-suite.yml` in
+  the first place (they had NEVER run in CI, which is how the drift accumulated unseen).
 
 - [x] 21. **Surface per-period field errors in the membership-fee editor.** [S]
   DONE 2026-12-01 (committed — PR #290). `MembershipFeeEditModal.tsx` renders each period

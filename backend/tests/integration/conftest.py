@@ -34,3 +34,32 @@ from db_availability import database_available
 def db_available() -> bool:
     """True iff a real MySQL answers; cached once per test session."""
     return database_available()
+
+
+@pytest.fixture(autouse=True)
+def _no_ambient_cognito_verification(monkeypatch):
+    """Pin integration tests to the documented base64 token fallback.
+
+    Collecting this tree imports modules that import ``src.app``, whose module-level
+    ``load_dotenv()`` puts a REAL ``COGNITO_POOL_KEYS`` / ``COGNITO_*`` set in
+    ``os.environ`` for the REST OF THE PROCESS. That silently turns cryptographic JWT
+    verification ON, so every tenant-filtering / multitenant test that mints an
+    unsigned or ``test-secret`` token then 401s ("Token failed verification; no tenants
+    granted: InvalidTokenError"). The symptom is the classic order-dependence of task
+    20.8: the file passes ALONE (nothing imported ``src.app``) and fails in the combined
+    run.
+
+    Forcing ``_get_jwt_verifier`` to ``None`` plus ``_jwt_verification_required`` to
+    False makes the tree follow the path CI takes (no Cognito config): tokens are read
+    via ``cognito_base64``. A test that genuinely wants verification patches it back
+    itself (autouse fixtures run first, so the local patch wins), and the S3/S4
+    token-contract suites build a ``JWTVerifier`` explicitly, so they keep full
+    coverage. Same remedy as ``tests/api/conftest.py`` (task 22).
+    """
+    from unittest.mock import patch
+
+    monkeypatch.delenv("COGNITO_POOL_KEYS", raising=False)
+    with patch("auth.cognito_utils._get_jwt_verifier", return_value=None), patch(
+        "auth.cognito_utils._jwt_verification_required", return_value=False
+    ):
+        yield

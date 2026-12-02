@@ -123,10 +123,10 @@ class TestAangifteIBGeneratorIntegration:
     def test_handles_mixed_positive_negative_amounts(self):
         """Test that positive and negative amounts are handled correctly"""
         report_data = [
-            {'Parent': '1000', 'Aangifte': 'Assets', 'Amount': 50000.00},
-            {'Parent': '2000', 'Aangifte': 'Liabilities', 'Amount': -30000.00},
-            {'Parent': '3000', 'Aangifte': 'Income', 'Amount': -20000.00},
-            {'Parent': '4000', 'Aangifte': 'Expenses', 'Amount': 15000.00}
+            {'Parent': '1000', 'Aangifte': 'Assets', 'Amount': 50000.00, 'VW': 'N'},
+            {'Parent': '2000', 'Aangifte': 'Liabilities', 'Amount': -30000.00, 'VW': 'N'},
+            {'Parent': '3000', 'Aangifte': 'Income', 'Amount': -20000.00, 'VW': 'Y'},
+            {'Parent': '4000', 'Aangifte': 'Expenses', 'Amount': 15000.00, 'VW': 'Y'}
         ]
         
         mock_cache = Mock()
@@ -149,9 +149,11 @@ class TestAangifteIBGeneratorIntegration:
         parent_2000 = next(row for row in parent_rows if row['parent'] == '2000')
         assert parent_2000['amount_raw'] == -30000.00
         
-        # Verify resultaat
+        # Verify resultaat — RESULTAAT sums P&L rows only (VW='Y' from vw_mutaties);
+        # balance-sheet rows (VW='N') are excluded by design, so the 50000/-30000
+        # asset/liability amounts do not contribute.
         resultaat_row = next(row for row in rows if row['row_type'] == 'resultaat')
-        assert resultaat_row['amount_raw'] == 15000.00  # 50000 - 30000 - 20000 + 15000
+        assert resultaat_row['amount_raw'] == -5000.00  # -20000 + 15000
     
     def test_security_user_tenants_filtering(self):
         """Test that user_tenants parameter is properly passed for security"""
