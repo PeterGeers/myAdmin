@@ -18,11 +18,13 @@ import boto3  # noqa: F401  (re-exported for mixins/tests)
 
 from database import DatabaseManager
 from services.media_asset.base import ENTITY_TYPE_REGISTRY
+from services.media_asset.duplicates import DuplicatesMixin
 from services.media_asset.helpers import HelpersMixin
 from services.media_asset.import_ops import ImportMixin
 from services.media_asset.lifecycle import LifecycleMixin
 from services.media_asset.reconcile import ReconcileMixin
 from services.media_asset.store_register import StoreRegisterMixin
+from services.media_asset.unregistered_ops import UnregisteredOpsMixin
 from services.parameter_service import ParameterService
 
 logger = logging.getLogger(__name__)
@@ -35,6 +37,8 @@ __all__ = ["ENTITY_TYPE_REGISTRY", "MediaAssetService"]
 class MediaAssetService(
     StoreRegisterMixin,
     LifecycleMixin,
+    UnregisteredOpsMixin,
+    DuplicatesMixin,
     ReconcileMixin,
     ImportMixin,
     HelpersMixin,
@@ -46,6 +50,8 @@ class MediaAssetService(
 
     - :class:`~services.media_asset.store_register.StoreRegisterMixin`
     - :class:`~services.media_asset.lifecycle.LifecycleMixin`
+    - :class:`~services.media_asset.unregistered_ops.UnregisteredOpsMixin`
+    - :class:`~services.media_asset.duplicates.DuplicatesMixin`
     - :class:`~services.media_asset.reconcile.ReconcileMixin`
     - :class:`~services.media_asset.import_ops.ImportMixin`
     - :class:`~services.media_asset.helpers.HelpersMixin`

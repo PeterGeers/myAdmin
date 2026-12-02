@@ -775,8 +775,7 @@ class TestMakeLedgersEndToEnd:
         mock_db = MagicMock()
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
-        mock_conn.cursor.return_value = mock_cursor
-        mock_db.get_connection.return_value = mock_conn
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
 
         # Helper returns start_year = 2024 (year 2023 closed)
         mock_db.execute_query.return_value = [{"max_year": 2023}]
@@ -823,8 +822,7 @@ class TestMakeLedgersEndToEnd:
         mock_db = MagicMock()
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
-        mock_conn.cursor.return_value = mock_cursor
-        mock_db.get_connection.return_value = mock_conn
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
 
         # Helper returns None (no closures)
         mock_db.execute_query.return_value = [{"max_year": None}]
@@ -882,8 +880,7 @@ class TestXLSXExportEndToEnd:
         mock_db = MagicMock()
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
-        mock_conn.cursor.return_value = mock_cursor
-        mock_db.get_connection.return_value = mock_conn
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
         mock_db_cls.return_value = mock_db
 
         # Helper returns start_year = 2024
@@ -932,8 +929,7 @@ class TestXLSXExportEndToEnd:
         mock_db = MagicMock()
         mock_conn = MagicMock()
         mock_cursor = MagicMock()
-        mock_conn.cursor.return_value = mock_cursor
-        mock_db.get_connection.return_value = mock_conn
+        mock_db.get_cursor_only.return_value.__enter__.return_value = mock_cursor
         mock_db_cls.return_value = mock_db
 
         # No closures

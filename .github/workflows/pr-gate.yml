@@ -69,10 +69,14 @@ jobs:
         env:
           TESTING: "true"
 
-      # REPORT-ONLY (task 24 follow-up): the integration surface is not yet fully green
-      # without a database, so it must not block a PR. `tests/integration` self-skips via
-      # the bounded `db_availability` probe when no MySQL answers. Flip to blocking once
-      # the integration backlog is swept.
+      # REPORT-ONLY (task 20.8, second sweep 2026-12-02): the whole directory used to HANG
+      # (a live 10-minute load test), and it now completes in ~26 s. Current state on a box
+      # with MySQL: 483 passed / 52 failed / 65 skipped. The 52 split into ~30 that are
+      # ORDER-DEPENDENT (green file-alone: the DB-writing suites pollute later ones — the same
+      # class task 22 fixed for tests/api) and 22 genuinely red in 7 files. A REQUIRED check
+      # must be green, so this stays report-only until the integration isolation pass lands
+      # and those 22 clear. THEN: delete `continue-on-error` below — the job name is unchanged,
+      # so no ruleset re-apply is needed.
       - name: Backend integration tests (report-only)
         if: always()
         continue-on-error: true

@@ -46,7 +46,7 @@ export const GalleryBlock: React.FC<GalleryBlockProps> = ({
         <Flex overflowX="auto" gap={4} pb={4} sx={{ scrollSnapType: 'x mandatory' }}>
           {images.map((image, index) => (
             <Box key={index} minW="80%" maxW="80%" flex="0 0 auto" borderRadius="md" overflow="hidden" sx={{ scrollSnapAlign: 'start' }}>
-              <Image src={getImageUrl(image)} alt={image.alt || ''} w="100%" h="400px" objectFit="cover" />
+              <Image src={getImageUrl(image)} alt={image.alt || ''} w="100%" h={{ base: '240px', sm: '320px', md: '400px' }} objectFit="cover" />
             </Box>
           ))}
         </Flex>

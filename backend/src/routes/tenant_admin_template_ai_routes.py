@@ -26,7 +26,14 @@ tenant_admin_template_ai_bp = Blueprint("tenant_admin_template_ai", __name__)
 
 # Import valid types from shared constants (avoids circular import)
 from routes.error_responses import error_payload
+from routes.security_headers import apply_security_headers
 from routes.tenant_admin_template_constants import VALID_TEMPLATE_TYPES
+
+
+@tenant_admin_template_ai_bp.after_request
+def add_security_headers(response):
+    """CSP + companion headers on every AI/template response (``routes.security_headers``)."""
+    return apply_security_headers(response)
 
 
 @tenant_admin_template_ai_bp.route(

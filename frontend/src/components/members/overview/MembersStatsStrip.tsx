@@ -29,7 +29,9 @@ const StatCard: React.FC<{
   valueColor: string;
   testId: string;
 }> = ({ label, value, valueColor, testId }) => (
-  <Box bg="gray.800" borderRadius="md" p={4} minW="140px" flex="1">
+  // mobile: flex-basis (not min-width) — the card shrinks to fit a 320px viewport and still
+  // grows to the same 140px+ shape on desktop; a fixed minW forced horizontal overflow on phones.
+  <Box bg="gray.800" borderRadius="md" p={4} flex="1 1 140px" minW={0}>
     <Text color="gray.400" fontSize="sm">{label}</Text>
     <Text color={valueColor} fontSize="2xl" fontWeight="bold" data-testid={testId}>
       {value}

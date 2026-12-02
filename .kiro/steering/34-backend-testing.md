@@ -108,6 +108,28 @@ def test_my_service(mock_db, mock_env):
 
 Rules are defined in `backend/tests/test-compliance-rules.json` and checked by the compliance checker. Categories: `required`, `recommended`, `forbidden`.
 
+### Split-child coverage (test-exempt-via-parent)
+
+A file extracted from a larger module is **not** a new missing-test finding IF — and only if —
+its parent's suite actually exercises it. The rule:
+
+- **importing is not covering.** A child module imported by the parent is a gap unless the
+  parent's tests reach the child's branches. "It is tested through the parent" is a claim that
+  must be true of the SUITE, not of the import graph.
+- **a split drags its tests along.** When a split moves a branch behind a new seam (a new
+  provider, a new unconditional code path, a new private helper with its own failure branch),
+  add the test in the SAME change — a structural move needs no test change, but a move that
+  creates a new reachable path does.
+- **verify the claim with coverage, not with grep.** Run the parent's suite with coverage and
+  look at the child's lines. Zero-miss is the bar for a split child with no dedicated suite.
+- A split child that fails this bar is a **finding**, not an exemption: either extend the
+  parent's suite or give the child its own.
+
+Source: `.kiro/specs/code-quality-maintenance/code-quality-fixes/code-quality-fixes-2026-12-01/`
+task 17 — last cycle's splits added ~38 `_`-private SAM children and the raw missing-test count
+rose 17 → 44. Steering `35-sam-module-architecture-sam.md` non-negotiable rule 7 states the same
+rule on the SAM plane.
+
 ### Coverage
 
 - Target: 80% for new code

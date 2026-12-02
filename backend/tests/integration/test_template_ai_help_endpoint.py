@@ -75,7 +75,7 @@ class TestTemplateAIHelpEndpoint:
         required_placeholders = ['invoice_number', 'guest_name']
         
         # Import the helper function
-        from tenant_admin_routes import _get_generic_help
+        from routes.tenant_admin_template_ai_routes import _get_generic_help
         
         result = _get_generic_help(validation_errors, required_placeholders)
         
@@ -87,7 +87,7 @@ class TestTemplateAIHelpEndpoint:
     
     def test_generic_help_missing_placeholder(self):
         """Test generic help for missing placeholder error"""
-        from tenant_admin_routes import _get_generic_help
+        from routes.tenant_admin_template_ai_routes import _get_generic_help
         
         validation_errors = [
             {
@@ -106,7 +106,7 @@ class TestTemplateAIHelpEndpoint:
     
     def test_generic_help_security_error(self):
         """Test generic help for security error"""
-        from tenant_admin_routes import _get_generic_help
+        from routes.tenant_admin_template_ai_routes import _get_generic_help
         
         validation_errors = [
             {
@@ -123,7 +123,7 @@ class TestTemplateAIHelpEndpoint:
     
     def test_generic_help_syntax_error(self):
         """Test generic help for syntax error"""
-        from tenant_admin_routes import _get_generic_help
+        from routes.tenant_admin_template_ai_routes import _get_generic_help
         
         validation_errors = [
             {
@@ -141,7 +141,7 @@ class TestTemplateAIHelpEndpoint:
     
     def test_generic_help_multiple_errors(self):
         """Test generic help with multiple errors"""
-        from tenant_admin_routes import _get_generic_help
+        from routes.tenant_admin_template_ai_routes import _get_generic_help
         
         validation_errors = [
             {

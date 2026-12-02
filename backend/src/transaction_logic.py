@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from database import DatabaseManager
 from db_exceptions import ClosedPeriodError
+from dialect_helpers import dialect
 
 
 class TransactionLogic:
@@ -39,13 +40,16 @@ class TransactionLogic:
         # Build params based on whether administration is provided
         if administration:
             params = (
-                f"{transaction_number}%",
+                dialect.like_prefix(transaction_number),
                 administration,
-                f"{transaction_number}%",
+                dialect.like_prefix(transaction_number),
                 administration,
             )
         else:
-            params = (f"{transaction_number}%", f"{transaction_number}%")
+            params = (
+                dialect.like_prefix(transaction_number),
+                dialect.like_prefix(transaction_number),
+            )
 
         with self.db.get_cursor_only() as cursor:
             cursor.execute(query, params)

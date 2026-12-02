@@ -226,7 +226,7 @@ class TestFullSendFlowWithStorage:
         service = self._make_service(booking_helper)
 
         with patch.object(service, 'get_invoice', return_value=invoice), \
-             patch.object(service, '_store_pdf', return_value=storage_result), \
+             patch.object(service._delivery, '_store_pdf', return_value=storage_result), \
              patch.object(service, '_update_status'):
             result = service.send_invoice(
                 TENANT, INVOICE_ID,
@@ -270,7 +270,7 @@ class TestFullSendFlowWithStorage:
         service = self._make_service(booking_helper)
 
         with patch.object(service, 'get_invoice', return_value=invoice), \
-             patch.object(service, '_store_pdf', return_value=storage_result), \
+             patch.object(service._delivery, '_store_pdf', return_value=storage_result), \
              patch.object(service, '_update_status'):
             result = service.send_invoice(
                 TENANT, INVOICE_ID,
@@ -336,7 +336,7 @@ class TestFullSendFlowWithStorage:
             return storage_result
 
         with patch.object(service, 'get_invoice', return_value=invoice), \
-             patch.object(service, '_store_pdf', side_effect=store_pdf), \
+             patch.object(service._delivery, '_store_pdf', side_effect=store_pdf), \
              patch.object(service, '_update_status'):
             result = service.send_invoice(
                 TENANT, INVOICE_ID,
@@ -361,7 +361,7 @@ class TestFullSendFlowWithStorage:
         output_service = _make_output_service()
 
         with patch.object(service, 'get_invoice', return_value=invoice), \
-             patch.object(service, '_store_pdf', side_effect=Exception('S3 timeout')), \
+             patch.object(service._delivery, '_store_pdf', side_effect=Exception('S3 timeout')), \
              patch.object(service, '_update_status') as mock_status:
             result = service.send_invoice(
                 TENANT, INVOICE_ID,
@@ -406,7 +406,7 @@ class TestFullSendFlowWithStorage:
             status_calls.append(args)
 
         with patch.object(service, 'get_invoice', return_value=invoice), \
-             patch.object(service, '_store_pdf', return_value=storage_result), \
+             patch.object(service._delivery, '_store_pdf', return_value=storage_result), \
              patch.object(service, '_update_status', side_effect=track_status):
             result = service.send_invoice(
                 TENANT, INVOICE_ID,
@@ -591,7 +591,7 @@ class TestRevenueAccountInBooking:
         storage_result = {'url': STORAGE_URL, 'filename': PDF_FILENAME}
 
         with patch.object(service, 'get_invoice', return_value=invoice), \
-             patch.object(service, '_store_pdf', return_value=storage_result), \
+             patch.object(service._delivery, '_store_pdf', return_value=storage_result), \
              patch.object(service, '_update_status'):
             result = service.send_invoice(
                 TENANT, INVOICE_ID,
@@ -809,7 +809,7 @@ class TestAccountValidationOnParameterSave:
     @pytest.fixture(autouse=True)
     def setup(self):
         """Import validation function."""
-        from routes.zzp_routes import _validate_booking_account, _BOOKING_ACCOUNT_FLAG_MAP
+        from routes.zzp_debtor_routes import _validate_booking_account, _BOOKING_ACCOUNT_FLAG_MAP
         self.validate = _validate_booking_account
         self.flag_map = _BOOKING_ACCOUNT_FLAG_MAP
 
@@ -1154,7 +1154,7 @@ class TestCombinedCrossRequirementFlow:
         storage_result = {'url': STORAGE_URL, 'filename': PDF_FILENAME}
 
         with patch.object(service, 'get_invoice', return_value=invoice), \
-             patch.object(service, '_store_pdf', return_value=storage_result), \
+             patch.object(service._delivery, '_store_pdf', return_value=storage_result), \
              patch.object(service, '_update_status'):
             result = service.send_invoice(
                 TENANT, INVOICE_ID,

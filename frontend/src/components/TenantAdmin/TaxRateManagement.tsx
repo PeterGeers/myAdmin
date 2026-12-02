@@ -47,7 +47,10 @@ export default function TaxRateManagement({ tenant, isSysAdmin = false }: Props)
   const load = useCallback(async () => {
     setLoading(true);
     try { const data = await getTaxRates(); setRates(data.tax_rates || []); }
-    catch (e: any) { toast({ title: t('tenantAdmin.taxRates.loading'), description: e.message, status: 'error', duration: 5000 }); }
+    catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      toast({ title: t('tenantAdmin.taxRates.loading'), description: message, status: 'error', duration: 5000 });
+    }
     finally { setLoading(false); }
   }, [toast, t]);
 
@@ -126,7 +129,10 @@ export default function TaxRateManagement({ tenant, isSysAdmin = false }: Props)
         if (res.success) { toast({ title: t('tenantAdmin.taxRates.updated'), status: 'success', duration: 3000 }); onClose(); load(); }
         else toast({ title: 'Error', description: res.error, status: 'error', duration: 5000 });
       }
-    } catch (e: any) { toast({ title: t('tenantAdmin.taxRates.title'), description: e.message, status: 'error', duration: 5000 }); }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      toast({ title: t('tenantAdmin.taxRates.title'), description: message, status: 'error', duration: 5000 });
+    }
     finally { setSaving(false); }
   };
 
@@ -136,7 +142,10 @@ export default function TaxRateManagement({ tenant, isSysAdmin = false }: Props)
       const res = await deleteTaxRate(editing.id);
       if (res.success) { toast({ title: t('tenantAdmin.taxRates.deleted'), status: 'success', duration: 3000 }); onClose(); onDeleteClose(); load(); }
       else toast({ title: 'Error', description: res.error, status: 'error', duration: 5000 });
-    } catch (e: any) { toast({ title: t('tenantAdmin.taxRates.deleteTaxRate'), description: e.message, status: 'error', duration: 5000 }); }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      toast({ title: t('tenantAdmin.taxRates.deleteTaxRate'), description: message, status: 'error', duration: 5000 });
+    }
     finally { onDeleteClose(); }
   };
 
@@ -283,7 +292,7 @@ export default function TaxRateManagement({ tenant, isSysAdmin = false }: Props)
         </ModalContent>
       </Modal>
 
-      <AlertDialog isOpen={isDeleteOpen} leastDestructiveRef={cancelRef as any} onClose={onDeleteClose}>
+      <AlertDialog isOpen={isDeleteOpen} leastDestructiveRef={cancelRef as React.RefObject<HTMLElement>} onClose={onDeleteClose}>
         <AlertDialogOverlay><AlertDialogContent bg="gray.700">
           <AlertDialogHeader color="white">{t('tenantAdmin.taxRates.deleteTaxRate')}</AlertDialogHeader>
           <AlertDialogBody color="gray.300">Delete <strong>{editing?.tax_type} {editing?.tax_code}</strong> ({editing?.rate}%) from {editing?.effective_from}?</AlertDialogBody>

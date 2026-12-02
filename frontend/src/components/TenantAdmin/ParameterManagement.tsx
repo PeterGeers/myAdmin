@@ -110,7 +110,7 @@ export default function ParameterManagement({ tenant }: Props) {
   const { isOpen: isResetOpen, onOpen: onResetOpen, onClose: onResetClose } = useDisclosure();
   const cancelRef = useRef<HTMLButtonElement>(null);
   const resetCancelRef = useRef<HTMLButtonElement>(null);
-  const [defaultValue, setDefaultValue] = useState<any>(null);
+  const [defaultValue, setDefaultValue] = useState<unknown>(null);
   const [defaultSource, setDefaultSource] = useState<string>('');
   const [loadingDefault, setLoadingDefault] = useState(false);
   const [jsonError, setJsonError] = useState<string | null>(null);
@@ -311,7 +311,7 @@ export default function ParameterManagement({ tenant }: Props) {
       } else {
         toast({ title: 'Error', description: 'Failed to fetch default value', status: 'error', duration: 5000 });
       }
-    } catch (e: unknown) {
+    } catch {
       toast({ title: 'Error', description: 'Failed to fetch default value', status: 'error', duration: 5000 });
     } finally {
       setLoadingDefault(false);
@@ -355,8 +355,14 @@ export default function ParameterManagement({ tenant }: Props) {
             </Badge>
           </Td>
         );
-      default:
-        return <Td color="white" fontSize="sm">{(p as any)[col]}</Td>;
+      default: {
+        // Column keys come from the table config (dynamic), so the row is read as a string-keyed
+        // record rather than through a per-column type. No `any`: a value that is not renderable
+        // is still a renderable mismatch React would reject, so the cast is to ReactNode, not to
+        // the escape hatch.
+        const cell = (p as unknown as Record<string, React.ReactNode>)[col];
+        return <Td color="white" fontSize="sm">{cell}</Td>;
+      }
     }
   };
 
@@ -493,7 +499,7 @@ export default function ParameterManagement({ tenant }: Props) {
         </ModalContent>
       </Modal>
 
-      <AlertDialog isOpen={isDeleteOpen} leastDestructiveRef={cancelRef as any} onClose={onDeleteClose}>
+      <AlertDialog isOpen={isDeleteOpen} leastDestructiveRef={cancelRef as React.RefObject<HTMLElement>} onClose={onDeleteClose}>
         <AlertDialogOverlay>
           <AlertDialogContent bg="gray.700">
             <AlertDialogHeader color="white">Delete Parameter</AlertDialogHeader>
@@ -508,7 +514,7 @@ export default function ParameterManagement({ tenant }: Props) {
         </AlertDialogOverlay>
       </AlertDialog>
 
-      <AlertDialog isOpen={isResetOpen} leastDestructiveRef={resetCancelRef as any} onClose={onResetClose}>
+      <AlertDialog isOpen={isResetOpen} leastDestructiveRef={resetCancelRef as React.RefObject<HTMLElement>} onClose={onResetClose}>
         <AlertDialogOverlay>
           <AlertDialogContent bg="gray.700" maxW="lg">
             <AlertDialogHeader color="white">

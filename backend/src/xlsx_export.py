@@ -17,6 +17,7 @@ from openpyxl import load_workbook
 from openpyxl.utils.dataframe import dataframe_to_rows
 
 from database import DatabaseManager
+from dialect_helpers import dialect
 from services.template_service import TemplateService
 from utils.closure_helpers import get_closure_aware_start_year
 from xlsx_report_generators import XLSXProgressExportMixin
@@ -120,7 +121,10 @@ class XLSXExportProcessor(XLSXProgressExportMixin):
                     GROUP BY Reknum, AccountName, Parent, Administration
                     HAVING ABS(SUM(Amount)) > 0.01
                 """
-                cursor.execute(balance_query, [f"{administration}%", start_year, year])
+                cursor.execute(
+                    balance_query,
+                    [dialect.like_prefix(administration), start_year, year],
+                )
             else:
                 # No closures: original behavior — all years before target
                 balance_query = """
@@ -131,7 +135,9 @@ class XLSXExportProcessor(XLSXProgressExportMixin):
                     GROUP BY Reknum, AccountName, Parent, Administration
                     HAVING ABS(SUM(Amount)) > 0.01
                 """
-                cursor.execute(balance_query, [f"{administration}%", year])
+                cursor.execute(
+                    balance_query, [dialect.like_prefix(administration), year]
+                )
             balance_data = cursor.fetchall()
 
             # Create beginning balance records
@@ -166,7 +172,9 @@ class XLSXExportProcessor(XLSXProgressExportMixin):
                 WHERE Administration LIKE %s AND jaar = %s
                 ORDER BY TransactionDate, Reknum
             """
-            cursor.execute(transactions_query, [f"{administration}%", year])
+            cursor.execute(
+                transactions_query, [dialect.like_prefix(administration), year]
+            )
             transactions_data = cursor.fetchall()
 
             # Combine beginning balance and transactions

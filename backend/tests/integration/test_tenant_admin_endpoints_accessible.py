@@ -7,6 +7,8 @@ Tests that all 6 template management endpoints are properly registered and acces
 import pytest
 from flask import Flask
 from tenant_admin_routes import tenant_admin_bp
+from routes.tenant_admin_template_ai_routes import tenant_admin_template_ai_bp
+from routes.tenant_admin_templates import tenant_admin_templates_bp
 
 
 class TestTenantAdminEndpointsAccessible:
@@ -18,6 +20,8 @@ class TestTenantAdminEndpointsAccessible:
         app = Flask(__name__)
         app.config['TESTING'] = True
         app.register_blueprint(tenant_admin_bp)
+        app.register_blueprint(tenant_admin_templates_bp)
+        app.register_blueprint(tenant_admin_template_ai_bp)
         return app
     
     @pytest.fixture

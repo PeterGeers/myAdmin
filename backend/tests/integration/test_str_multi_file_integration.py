@@ -223,7 +223,7 @@ class TestRoutePassesAllFilePaths:
 
         app = Flask(__name__)
         app.register_blueprint(str_bp)
-        set_config(temp_dir, True)
+        set_config(temp_dir)
 
         # Create test files
         df1 = _make_booking_df([{

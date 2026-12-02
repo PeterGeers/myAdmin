@@ -23,6 +23,7 @@ from flask import Blueprint
 
 from auth.admin_pool_resolver import PoolResolutionError, resolve_pool_id_for_email
 from database import DatabaseManager
+from routes.security_headers import apply_security_headers
 
 # Initialize logger
 logger = logging.getLogger(__name__)
@@ -62,37 +63,13 @@ VALID_TEMPLATE_TYPES = [
 
 @tenant_admin_bp.after_request
 def add_security_headers(response):
+    """Add the shared CSP / security headers (see ``routes.security_headers``).
+
+    Kept on this blueprint for any admin route that lands here later; the template
+    blueprints register the SAME applier because a blueprint's ``after_request`` only runs
+    for requests that blueprint handles.
     """
-    Add Content Security Policy headers to all tenant admin responses.
-
-    This provides defense-in-depth security for template preview and validation:
-    - Prevents execution of inline scripts
-    - Restricts resource loading to same origin
-    - Blocks external resources
-    - Prevents clickjacking
-
-    Applied to all routes in this blueprint.
-    """
-    csp_policy = (
-        "default-src 'self'; "
-        "script-src 'none'; "
-        "style-src 'self' 'unsafe-inline'; "
-        "img-src 'self' data:; "
-        "font-src 'self'; "
-        "connect-src 'self'; "
-        "frame-ancestors 'none'; "
-        "base-uri 'self'; "
-        "form-action 'self'"
-    )
-    response.headers["Content-Security-Policy"] = csp_policy
-
-    # Additional security headers
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "DENY"
-    response.headers["X-XSS-Protection"] = "1; mode=block"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-
-    return response
+    return apply_security_headers(response)
 
 
 # ============================================================================
