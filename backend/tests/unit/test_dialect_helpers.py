@@ -14,15 +14,15 @@ Requirements: 4.1–4.4, 5.1–5.6, 6.1–6.4, 12.1–12.3
 Reference: .kiro/specs/database-abstraction-layer/design.md
 """
 
-import sys
 import os
-import pytest
-from hypothesis import given, strategies as st, settings
+import sys
+
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
-from dialect_helpers import dialect, MySQLDialect
-
+from dialect_helpers import MySQLDialect, dialect
 
 # ---------------------------------------------------------------------------
 # Strategies
@@ -367,3 +367,44 @@ class TestDialectSingleton:
         """The module-level dialect is a single shared instance."""
         from dialect_helpers import dialect as dialect2
         assert dialect is dialect2
+
+
+# ---------------------------------------------------------------------------
+# LIKE pattern helpers — the wildcard lives in the VALUE, never the SQL string
+# ---------------------------------------------------------------------------
+
+class TestLikePatternHelpers:
+    """The LIKE pattern is built on the bound VALUE, so SQL stays parameterized.
+
+    These exist because eight call sites used to build ``f"{value}%"`` inline before
+    binding it (financial_report_generator / xlsx_export / transaction_logic). That was
+    never an injection risk — the value stayed a bound parameter — but it was eight
+    copies of one pattern. One helper now owns it.
+    """
+
+    def test_like_prefix_exact_output(self):
+        assert dialect.like_prefix("H-DCN") == "H-DCN%"
+
+    @settings(max_examples=100)
+    @given(value=st.text(max_size=50).filter(lambda v: "\x00" not in v))
+    def test_like_prefix_appends_exactly_one_wildcard(self, value):
+        result = dialect.like_prefix(value)
+        assert result == value + "%"
+        assert result.count("%") == value.count("%") + 1
+
+    def test_like_prefix_does_not_escape_the_value(self):
+        # Deliberate non-escaping (documented on the helper): consolidating, not changing
+        # behaviour — `_` keeps its single-character wildcard meaning, as it had inline.
+        assert dialect.like_prefix("A_B") == "A_B%"
+        assert dialect.like_prefix("100%") == "100%%"
+
+    def test_like_contains_exact_output(self):
+        assert dialect.like_contains("AB-1") == "%AB-1%"
+
+    @settings(max_examples=100)
+    @given(value=st.text(max_size=50).filter(lambda v: "\x00" not in v))
+    def test_like_contains_wraps_the_value_on_both_sides(self, value):
+        result = dialect.like_contains(value)
+        assert result.startswith("%")
+        assert result.endswith("%")
+        assert result[1:-1] == value

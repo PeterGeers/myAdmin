@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 
 import pytest
@@ -45,6 +46,7 @@ from sam.members.domain.membership_service import (
 )
 from sam.members.domain.tenant_hooks import TenantHookRegistry
 from sam.members.handler import app
+from sam.members.handler.routes import ROUTES, route_names
 from sam.members.repository.members_repository import DynamoDbMembersRepository
 from sam.members.tenants.hdcn.hooks import register_hdcn_hooks
 
@@ -1753,3 +1755,148 @@ class TestDeliverRouteEdge:
         )
         assert resp["statusCode"] == 404
         assert mail_queue.jobs == []
+
+
+# =====================================================================================
+# Route-table gate matrix (routes_table.py) — dispatch + the auth/capability guard
+# =====================================================================================
+#
+# ``routes_table.py`` is the declarative single source of truth for the Members HTTP
+# surface (52 routes). It holds no behaviour, so the risk it carries is METADATA drift:
+# a route declared with a gate the edge does not actually enforce, a literal route
+# shadowed by a ``{param}`` sibling because it was declared after it, or a route that
+# resolves but dispatches to a different behaviour. These tests assert the table and the
+# edge AGREE route-by-route — the three properties the code-quality review named.
+
+_ALL_MEMBER_CAPABILITIES = (
+    "members:read",
+    "members:write",
+    "members:export",
+    "members:admin",
+)
+_PLACEHOLDER_RE = re.compile(r"\{[^}]+\}")
+
+
+def _concrete_path(spec) -> str:
+    """A concrete request path for a route pattern (every ``{param}`` → ``X1``)."""
+    return _PLACEHOLDER_RE.sub("X1", spec.path)
+
+
+class TestRouteTableGateMatrix:
+    """One assertion per declared route for each of the three route-table contracts."""
+
+    def test_every_route_rejects_an_unauthenticated_caller(self):
+        # Every route in the table is behind the verified-auth edge — including the
+        # self-service ones (self-service removes the CAPABILITY check, never the token
+        # requirement). An unauthenticated request is a 401, never a 403/404/501 that would
+        # reveal the route exists.
+        for spec in ROUTES:
+            resp = app.handler(
+                {
+                    "httpMethod": spec.method.value,
+                    "path": _concrete_path(spec),
+                    "headers": {},
+                }
+            )
+            assert resp["statusCode"] == 401, (spec.name, resp)
+
+    def test_every_route_denies_a_caller_that_lacks_its_declared_capability(self):
+        # The negative half of the gate: a caller holding a VALID capability that the route
+        # does NOT declare is refused with 403 before any dispatch. A route that declared a
+        # gate it does not enforce would reach dispatch here and fail this assertion.
+        for spec in ROUTES:
+            required = app._route_required_capabilities(spec)
+            if not required:
+                # Only a purely self-service route may carry no capability gate; the domain
+                # layer enforces ownership on the verified `sub`.
+                assert spec.self_service is True, spec.name
+                continue
+            absent = next(
+                cap for cap in _ALL_MEMBER_CAPABILITIES if cap not in required
+            )
+            resp = app.handler(
+                _event(spec.method.value, _concrete_path(spec), capabilities=(absent,))
+            )
+            assert resp["statusCode"] == 403, (spec.name, absent, resp)
+
+    def test_every_route_dispatches_to_its_declared_spec_when_the_gate_is_held(
+        self, monkeypatch
+    ):
+        # The positive half: a caller holding EXACTLY the capability set the route declares
+        # passes the gate and reaches dispatch with that route's own spec — so the table's
+        # declaration order/paths resolve correctly for all 52 routes (no literal shadowed by
+        # a placeholder, no route resolving to a different behaviour).
+        dispatched: list[tuple[str, str]] = []
+
+        def _capture(spec, request, ctx):
+            dispatched.append((spec.name, request.path))
+            return {"ok": True}
+
+        monkeypatch.setattr(app, "_dispatch", _capture)
+        for spec in ROUTES:
+            path = _concrete_path(spec)
+            required = app._route_required_capabilities(spec)
+            resp = app.handler(_event(spec.method.value, path, capabilities=required))
+            assert resp["statusCode"] == 200, (spec.name, resp)
+            assert json.loads(resp["body"])["data"] == {"ok": True}, spec.name
+        assert [name for name, _ in dispatched] == list(route_names())
+
+    def test_literal_routes_resolve_ahead_of_their_placeholder_siblings(self):
+        # The router returns the FIRST matching route in declaration order, so a literal path
+        # that shares its shape with a ``{param}`` sibling must be declared BEFORE it. This
+        # walks the table for every such (literal, placeholder) pair and asserts both the
+        # declaration order and the resolution (e.g. PUT /members/config/fields must win over
+        # PUT /members/config/{configId}).
+        from sam.members.handler.router import Router
+
+        router = Router()
+        order = {spec.name: index for index, spec in enumerate(ROUTES)}
+        pairs = 0
+        for literal in ROUTES:
+            if "{" in literal.path:
+                continue
+            literal_segments = literal.path.split("/")
+            for sibling in ROUTES:
+                if sibling.method is not literal.method or "{" not in sibling.path:
+                    continue
+                sibling_segments = sibling.path.split("/")
+                if len(sibling_segments) != len(literal_segments):
+                    continue
+                same_shape = all(
+                    other.startswith("{") or other == own
+                    for own, other in zip(literal_segments, sibling_segments)
+                )
+                if not same_shape:
+                    continue
+                pairs += 1
+                assert order[literal.name] < order[sibling.name], (
+                    literal.name,
+                    sibling.name,
+                )
+                match = router.resolve(literal.method.value, literal.path)
+                assert match.spec.name == literal.name, (literal.name, match.spec.name)
+        # The pair that motivated the rule (config/fields vs config/{configId}) must be found,
+        # so this test cannot silently degenerate into a no-op.
+        assert pairs >= 2
+
+    def test_schedule_gate_routes_are_exactly_the_schedule_crud_surface(self):
+        # The schedule CRUD surface carries the SPECIAL combined capability+scope gate (R5):
+        # members:admin OR (members:write + the all-regions grant), applied by the edge's
+        # `_authorize_schedule_route` INSTEAD of the plain any-of gate. Any other route marked
+        # `schedule_gate` (or a schedule route that lost the marker) would be a gate bug.
+        gated = {spec.name for spec in ROUTES if spec.schedule_gate}
+        assert gated == {
+            "create_schedule",
+            "list_schedules",
+            "get_schedule",
+            "update_schedule",
+            "delete_schedule",
+        }
+        by_name = {spec.name: spec for spec in ROUTES}
+        for name in gated:
+            spec = by_name[name]
+            assert spec.capability is None, name
+            assert spec.self_service is False, name
+            assert set(spec.capabilities_any) == {"members:admin", "members:write"}, (
+                name
+            )

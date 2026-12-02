@@ -223,7 +223,7 @@ class TestRoutePassesAllFilePaths:
 
         app = Flask(__name__)
         app.register_blueprint(str_bp)
-        set_config(temp_dir, True)
+        set_config(temp_dir)
 
         # Create test files
         df1 = _make_booking_df([{
@@ -491,24 +491,32 @@ class TestSingleFileBackwardCompatibility:
         Validates: Requirements 7.2
         """
         direct_rows = [{
-            'type': 'reservation',
-            'startDate': '2025-08-01',
-            'guestName': 'Direct Guest',
-            'listing': 'Green Studio',
-            'nights': 4,
-            'guests': 2,
-            'amountGross': 400.00,
-            'paidOut': 400.00,
-            'reservationCode': 'DIR001',
-            'typeTrade': 'goodwin',
-            'details': 'Direct booking',
-            'currency': 'EUR',
-            'cleaningFee': 0,
+            # Guesty export contract (str_direct_parser.REQUIRED_COLUMNS): the parser
+            # reads the 13 wide-export columns, requires STATUS == 'confirmed',
+            # TOTAL PAYOUT > 0 and NUMBER OF NIGHTS > 0, and parses dates as
+            # YYYY-MM-DD (optionally with a trailing time).
+            'CHECK-IN': '2025-08-01',
+            'CHECK-OUT': '2025-08-05',
+            'CONFIRMATION CODE': 'DIR001',
+            'LISTING': 'Green Studio',
+            'GUEST': 'Direct Guest',
+            'CREATION DATE': '2025-07-01',
+            'NUMBER OF NIGHTS': 4,
+            'NUMBER OF GUESTS': 2,
+            'STATUS': 'confirmed',
+            'BALANCE DUE': 0,
+            'TOTAL PAID': 400.00,
+            'TOTAL PAYOUT': 400.00,
+            'PLATFORM': 'direct',
         }]
         df = pd.DataFrame(direct_rows)
-        xlsx_path = _write_xlsx(df, temp_dir, 'direct_bookings.xlsx')
+        # The direct platform accepts CSV only — the route rejects .xls/.xlsx uploads
+        # ("Excel files (.xls/.xlsx) are no longer accepted"), and str_direct_parser reads
+        # with pd.read_csv. Writing an .xlsx here would exercise a format the product
+        # deliberately does not support.
+        csv_path = _write_csv(df, temp_dir, 'direct_bookings.csv')
 
-        result = processor.process_str_files([xlsx_path], 'direct')
+        result = processor.process_str_files([csv_path], 'direct')
 
         assert isinstance(result, list)
         assert len(result) == 1

@@ -155,10 +155,19 @@ def _make_invoice(invoice_id=INVOICE_ID, revenue_account=None,
 
 @contextlib.contextmanager
 def _mock_db_in_routes(return_value):
-    """Mock DatabaseManager in zzp_routes for validation tests."""
+    """Mock ``DatabaseManager`` on every module that constructs it.
+
+    The booking-account validation handlers moved to ``routes.zzp_debtor_routes``
+    (spec 20.4's seam rule), so patching only ``routes.zzp_routes`` never reached the
+    code under test — the validator kept opening the REAL connection and rejected every
+    account as unflagged. Patch the owning module too; both patches share one mock so a
+    test can still assert against a single ``execute_query``.
+    """
     mock_db = Mock()
     mock_db.execute_query.return_value = return_value
-    with patch('routes.zzp_routes.DatabaseManager', return_value=mock_db):
+    with patch('routes.zzp_routes.DatabaseManager', return_value=mock_db), patch(
+        'routes.zzp_debtor_routes.DatabaseManager', return_value=mock_db
+    ):
         yield mock_db
 
 
@@ -226,8 +235,8 @@ class TestFullSendFlowWithStorage:
         service = self._make_service(booking_helper)
 
         with patch.object(service, 'get_invoice', return_value=invoice), \
-             patch.object(service, '_store_pdf', return_value=storage_result), \
-             patch.object(service, '_update_status'):
+             patch.object(service._delivery, '_store_pdf', return_value=storage_result), \
+             patch.object(service._delivery, '_update_status'):
             result = service.send_invoice(
                 TENANT, INVOICE_ID,
                 options={'send_email': True, 'output_destination': 'gdrive'},
@@ -270,8 +279,8 @@ class TestFullSendFlowWithStorage:
         service = self._make_service(booking_helper)
 
         with patch.object(service, 'get_invoice', return_value=invoice), \
-             patch.object(service, '_store_pdf', return_value=storage_result), \
-             patch.object(service, '_update_status'):
+             patch.object(service._delivery, '_store_pdf', return_value=storage_result), \
+             patch.object(service._delivery, '_update_status'):
             result = service.send_invoice(
                 TENANT, INVOICE_ID,
                 options={'send_email': False, 'output_destination': 'gdrive'},
@@ -336,8 +345,8 @@ class TestFullSendFlowWithStorage:
             return storage_result
 
         with patch.object(service, 'get_invoice', return_value=invoice), \
-             patch.object(service, '_store_pdf', side_effect=store_pdf), \
-             patch.object(service, '_update_status'):
+             patch.object(service._delivery, '_store_pdf', side_effect=store_pdf), \
+             patch.object(service._delivery, '_update_status'):
             result = service.send_invoice(
                 TENANT, INVOICE_ID,
                 options={'send_email': True, 'output_destination': 'gdrive'},
@@ -361,8 +370,8 @@ class TestFullSendFlowWithStorage:
         output_service = _make_output_service()
 
         with patch.object(service, 'get_invoice', return_value=invoice), \
-             patch.object(service, '_store_pdf', side_effect=Exception('S3 timeout')), \
-             patch.object(service, '_update_status') as mock_status:
+             patch.object(service._delivery, '_store_pdf', side_effect=Exception('S3 timeout')), \
+             patch.object(service._delivery, '_update_status') as mock_status:
             result = service.send_invoice(
                 TENANT, INVOICE_ID,
                 options={'send_email': True, 'output_destination': 'gdrive'},
@@ -406,8 +415,8 @@ class TestFullSendFlowWithStorage:
             status_calls.append(args)
 
         with patch.object(service, 'get_invoice', return_value=invoice), \
-             patch.object(service, '_store_pdf', return_value=storage_result), \
-             patch.object(service, '_update_status', side_effect=track_status):
+             patch.object(service._delivery, '_store_pdf', return_value=storage_result), \
+             patch.object(service._delivery, '_update_status', side_effect=track_status):
             result = service.send_invoice(
                 TENANT, INVOICE_ID,
                 options={'send_email': True, 'output_destination': 'gdrive'},
@@ -591,8 +600,8 @@ class TestRevenueAccountInBooking:
         storage_result = {'url': STORAGE_URL, 'filename': PDF_FILENAME}
 
         with patch.object(service, 'get_invoice', return_value=invoice), \
-             patch.object(service, '_store_pdf', return_value=storage_result), \
-             patch.object(service, '_update_status'):
+             patch.object(service._delivery, '_store_pdf', return_value=storage_result), \
+             patch.object(service._delivery, '_update_status'):
             result = service.send_invoice(
                 TENANT, INVOICE_ID,
                 options={'send_email': True, 'output_destination': 'gdrive'},
@@ -809,7 +818,7 @@ class TestAccountValidationOnParameterSave:
     @pytest.fixture(autouse=True)
     def setup(self):
         """Import validation function."""
-        from routes.zzp_routes import _validate_booking_account, _BOOKING_ACCOUNT_FLAG_MAP
+        from routes.zzp_debtor_routes import _validate_booking_account, _BOOKING_ACCOUNT_FLAG_MAP
         self.validate = _validate_booking_account
         self.flag_map = _BOOKING_ACCOUNT_FLAG_MAP
 
@@ -1154,8 +1163,8 @@ class TestCombinedCrossRequirementFlow:
         storage_result = {'url': STORAGE_URL, 'filename': PDF_FILENAME}
 
         with patch.object(service, 'get_invoice', return_value=invoice), \
-             patch.object(service, '_store_pdf', return_value=storage_result), \
-             patch.object(service, '_update_status'):
+             patch.object(service._delivery, '_store_pdf', return_value=storage_result), \
+             patch.object(service._delivery, '_update_status'):
             result = service.send_invoice(
                 TENANT, INVOICE_ID,
                 options={'send_email': True, 'output_destination': 'gdrive'},

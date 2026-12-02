@@ -226,6 +226,45 @@ class MySQLDialect:
         """
         return f"IFNULL({expr}, {default})"
 
+    # --- LIKE patterns (caller passes the value as a BOUND parameter) ---
+
+    @staticmethod
+    def like_prefix(value: str) -> str:
+        """Return the LIKE pattern for a PREFIX match: ``value`` + ``%``.
+
+        The wildcard is added to the VALUE, never interpolated into the SQL string — the
+        result is meant to be passed as a bound parameter
+        (``cursor.execute(sql, [dialect.like_prefix(name), ...])``), so the query keeps the
+        parameterized contract and is not an injection surface.
+
+        Deliberate non-escaping: a literal ``%`` / ``_`` in *value* is NOT escaped. Every call
+        site matches a tenant-supplied administration / reference identifier against an
+        indexed column; escaping would CHANGE today's behaviour (``_`` currently acts as a
+        single-character wildcard) and this helper exists to consolidate, not to alter it.
+        A call site that needs exact matching must add an explicit ``ESCAPE`` clause.
+
+        Args:
+            value: The prefix to match.
+
+        Returns:
+            The LIKE pattern string (bound-parameter value).
+        """
+        return f"{value}%"
+
+    @staticmethod
+    def like_contains(value: str) -> str:
+        """Return the LIKE pattern for a CONTAINS match: ``%`` + ``value`` + ``%``.
+
+        Same bound-parameter contract and non-escaping note as :meth:`like_prefix`.
+
+        Args:
+            value: The substring to match.
+
+        Returns:
+            The LIKE pattern string (bound-parameter value).
+        """
+        return f"%{value}%"
+
     # --- Identifier quoting (Requirement 6.1) ---
 
     @staticmethod

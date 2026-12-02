@@ -172,7 +172,7 @@ export const TestimonialsBlock: React.FC<TestimonialsBlockProps> = ({
             }}
           >
             {items.map((item, index) => (
-              <Box key={index} minW="300px" maxW="400px" flex="0 0 auto">
+              <Box key={index} minW={{ base: '85%', md: '300px' }} maxW={{ base: '85%', md: '400px' }} flex="0 0 auto">
                 {testimonialCard(item, index)}
               </Box>
             ))}

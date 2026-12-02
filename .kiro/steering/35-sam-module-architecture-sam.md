@@ -111,6 +111,16 @@ def handler(event, context=None):
    > `scripts/onboarding/members/_generic/provision-members-tables.py`) and were corrected to the
    > `test_`-prefix form. IAM scopes the EXACT `${MembersTableName}` ARN, so the name form is not
    > IAM-sensitive (any `table/sam-*` wildcard note is stale).
+7. **A split child is tested THROUGH its parent, or it is a gap.** Every child this plane is
+   split into — a `_`-private handler/domain/repository module, a mixin, an extracted service —
+   must be exercised by the PARENT's suite. A split is a structural move, so the parent's tests
+   must still reach the child's branches; importing the child is not covering it. When a split
+   leaves a branch reachable only through a new seam, add the test in the SAME change. The
+   "test-exempt-via-parent" rule is valid only when the parent's suite actually executes the
+   child's branches. (Steering `34-backend-testing.md` → "Split-child coverage"; recorded after
+   `.kiro/specs/code-quality-maintenance/code-quality-fixes/code-quality-fixes-2026-12-01/`
+   task 17 — last cycle's splits added ~38 private SAM children and the raw missing-test count
+   rose 17 → 44.)
 
 ## Stack-per-environment (the SAM compute plane's TEST/PROD split)
 

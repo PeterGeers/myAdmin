@@ -15,6 +15,7 @@ import logging
 from datetime import datetime
 from typing import Any
 
+from dialect_helpers import dialect
 from utils.closure_helpers import get_closure_aware_start_year
 
 logger = logging.getLogger(__name__)
@@ -47,7 +48,9 @@ def make_ledgers(db, year: int, administration: str) -> list[dict[str, Any]]:
                 GROUP BY Reknum, AccountName, Parent, Administration
                 HAVING ABS(SUM(Amount)) > 0.01
             """
-            cursor.execute(balance_query, [f"{administration}%", start_year, year])
+            cursor.execute(
+                balance_query, [dialect.like_prefix(administration), start_year, year]
+            )
         else:
             # No closures: original behavior — all years before target
             balance_query = """
@@ -58,7 +61,7 @@ def make_ledgers(db, year: int, administration: str) -> list[dict[str, Any]]:
                 GROUP BY Reknum, AccountName, Parent, Administration
                 HAVING ABS(SUM(Amount)) > 0.01
             """
-            cursor.execute(balance_query, [f"{administration}%", year])
+            cursor.execute(balance_query, [dialect.like_prefix(administration), year])
         balance_data = cursor.fetchall()
 
         # Create beginning balance records
@@ -93,7 +96,7 @@ def make_ledgers(db, year: int, administration: str) -> list[dict[str, Any]]:
             WHERE Administration LIKE %s AND jaar = %s
             ORDER BY TransactionDate, Reknum
         """
-        cursor.execute(transactions_query, [f"{administration}%", year])
+        cursor.execute(transactions_query, [dialect.like_prefix(administration), year])
         transactions_data = cursor.fetchall()
 
         # Combine beginning balance and transactions

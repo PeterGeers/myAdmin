@@ -19,12 +19,24 @@ Test Organization: Integration Tests
 """
 
 import pytest
+import os
 import logging
 from database import DatabaseManager
 from services.template_service import TemplateService
 from google_drive_service import GoogleDriveService
 
 logger = logging.getLogger(__name__)
+
+# LIVE Google Drive (steering 42): every assertion here reads real tenant templates from the
+# tenants' own Drives. Without real OAuth credentials the client cannot even authenticate, so
+# the suite SKIPS instead of reporting code failures (CI has no credentials by design).
+pytestmark = pytest.mark.skipif(
+    os.environ.get("RUN_LIVE_GOOGLE_DRIVE_TEST") != "1",
+    reason=(
+        "live Google Drive: needs real tenant OAuth credentials + uploaded templates; set "
+        "RUN_LIVE_GOOGLE_DRIVE_TEST=1 on a box that has them (steering 42)"
+    ),
+)
 
 
 @pytest.mark.integration

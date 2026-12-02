@@ -1,3 +1,4 @@
+// mobile-exempt: the 10px webkit scrollbar rail is a scrollbar width, not a layout width.
 /**
  * LazySelect
  *

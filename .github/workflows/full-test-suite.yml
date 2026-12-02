@@ -227,21 +227,24 @@ jobs:
 
       # --- API + integration surfaces (code-quality-fixes-2026-12-01 task 20.8) ---
       #
-      # REPORT-ONLY (continue-on-error) FOR NOW. These two surfaces had NEVER run in
-      # CI, which is exactly how the drift that task 20 triaged accumulated unseen.
-      # Wiring them here makes the nightly job actually RUN them (the whole point of
-      # 20.8) while the remaining backlog is cleared. Once `pytest tests/api -q` and
-      # `pytest tests/integration -q` are green: drop `continue-on-error` and add the
-      # job to the required checks in .github/rulesets/release-main.json /
-      # release-test.json, then re-run scripts/apply_branch_rulesets.sh (owner-run).
+      # BLOCKING since 2026-12-02. Both surfaces are green: `pytest tests/api -q` =
+      # 1287 passed / 36 skipped, `pytest tests/integration -q` = 535 passed / 65
+      # skipped (previously 483 passed / 22 failed). The 20.8 sweep fixed the 22 real
+      # failures (broken migration script on the removed DatabaseManager API, stale
+      # mock seams, outdated fixtures, the "Unread result found" cursor-close crash) and
+      # removed the ambient-Cognito pollution that made whole files pass alone and fail
+      # in a combined run (see backend/tests/integration/conftest.py).
+      #
+      # Do NOT add these step names to the branch rulesets: this workflow is nightly +
+      # workflow_dispatch, so a ruleset-required check that only reports after a nightly
+      # run parks every PR at "Expected — Waiting". A per-PR gate is `pr-gate.yml`.
       #
       # tests/integration self-skips via the shared, BOUNDED db_availability probe
       # when no MySQL answers (backend/tests/db_availability.py: 3s socket-first), so
       # it can never hang a CI runner and executes for real wherever a database is
       # provided.
-      - name: Run API test suite (report-only)
+      - name: Run API test suite
         if: always()
-        continue-on-error: true
         working-directory: backend
         run: |
           set -o pipefail
@@ -252,9 +255,8 @@ jobs:
           TESTING: "true"
           DB_HOST: "localhost"
 
-      - name: Run integration test suite (report-only)
+      - name: Run integration test suite
         if: always()
-        continue-on-error: true
         working-directory: backend
         run: |
           set -o pipefail

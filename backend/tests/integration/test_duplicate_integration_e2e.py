@@ -25,6 +25,14 @@ from pdf_processor import PDFProcessor
 from duplicate_checker import DuplicateChecker
 from file_cleanup_manager import FileCleanupManager
 from database import DatabaseManager
+from db_availability import database_available
+
+pytestmark = [pytest.mark.integration]
+
+# Needs a REAL MySQL (the assertions read back rows written through the real manager).
+# The shared bounded probe (tests/db_availability.py) makes a DB-less runner skip cleanly.
+if not database_available():
+    pytest.skip("needs a real MySQL", allow_module_level=True)
 
 
 class TestDuplicateDetectionE2EIntegration:
@@ -53,7 +61,7 @@ class TestDuplicateDetectionE2EIntegration:
         
         # Mock PDF reading
         with patch('builtins.open', mock_open(read_data=b'%PDF-1.4\nTest content\n%%EOF')):
-            with patch('pdf_processor.PdfReader') as mock_pdf_reader:
+            with patch('pdf_parsing_strategies.PdfReader') as mock_pdf_reader:
                 mock_reader = MagicMock()
                 mock_page = MagicMock()
                 mock_page.extract_text.return_value = 'Test invoice\nDate: 2024-03-15\nAmount: 250.00'

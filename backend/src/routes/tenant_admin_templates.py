@@ -25,6 +25,7 @@ from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_admin_required
 from database import DatabaseManager
 from routes.error_responses import error_payload
+from routes.security_headers import apply_security_headers
 from routes.tenant_admin_template_constants import (
     TEMPLATE_TYPE_TO_LOCAL_KEY as _TEMPLATE_TYPE_TO_LOCAL_KEY,
 )
@@ -37,6 +38,17 @@ logger = logging.getLogger(__name__)
 
 # Create blueprint
 tenant_admin_templates_bp = Blueprint("tenant_admin_templates", __name__)
+
+
+@tenant_admin_templates_bp.after_request
+def add_security_headers(response):
+    """CSP + companion headers on every template response (``routes.security_headers``).
+
+    A blueprint's ``after_request`` only runs for requests IT handles, so this must be
+    registered here — the route-less ``tenant_admin_bp`` hook alone left the template
+    preview/validation responses without a CSP (task 20.8 sweep finding).
+    """
+    return apply_security_headers(response)
 
 
 # ============================================================================

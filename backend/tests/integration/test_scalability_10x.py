@@ -18,11 +18,7 @@ Test Scenarios:
 
 import pytest
 
-# Skip scalability tests in CI - they require a running server and are too slow
-pytestmark = [
-    pytest.mark.performance,
-    pytest.mark.skip_ci
-]
+# (the collection guard is declared AFTER the imports, so `os` is available)
 import time
 import statistics
 import threading
@@ -35,6 +31,21 @@ import sys
 import os
 import psutil
 import logging
+
+# LIVE load test (steering 42): this suite drives a REAL server over HTTP, including a
+# 10-MINUTE sustained-load scenario, so it HANGS a CI job instead of failing it. It runs only
+# on explicit opt-in with the app up on :5000; everywhere else it skips loudly.
+pytestmark = [
+    pytest.mark.performance,
+    pytest.mark.skip_ci,
+    pytest.mark.skipif(
+        os.environ.get("RUN_SCALABILITY_LOAD_TEST") != "1",
+        reason=(
+            "10x load test needs a LIVE server on :5000 and runs a 10-minute sustained load; "
+            "set RUN_SCALABILITY_LOAD_TEST=1 to run it (steering 42)"
+        ),
+    ),
+]
 
 # Add src directory to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))

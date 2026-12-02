@@ -114,8 +114,12 @@ def test_release_main_gates_production():
     }
     # The promote runbook merges with a MERGE COMMIT to keep phase history.
     assert _parameters(ruleset, "pull_request")["allowed_merge_methods"] == ["merge"]
-    # A test -> main PR must be the `test` head, so the source guard is required here.
-    assert _contexts(ruleset) >= SECURITY_CONTEXTS | {MAIN_SOURCE_GUARD}
+    # Per the 2026-12-02 simplification (commit 3ffa8f6f), main's required set is the
+    # security checks ONLY. Backend Gate and the source guard (`main-source-guard.yml`)
+    # still run on the PR but are deliberately NOT required checks: requiring a context
+    # produced by PR-dispatch on a promotion coupled every release to GitHub's lag.
+    # Exact set (not >=) so re-adding a context has to update this test and steering 43.
+    assert _contexts(ruleset) == SECURITY_CONTEXTS
 
 
 def test_release_main_keeps_the_unattributed_change_approval():
@@ -191,17 +195,19 @@ def test_drift_detected_when_a_bypass_actor_is_added():
 
 
 def test_drift_detected_when_a_required_check_is_dropped():
+    """A live ruleset that lost a committed required check must be reported."""
     committed = _load("release-main")
+    dropped = "GitGuardian Security Checks"
     live = deepcopy(committed)
     parameters = _rule(live, "required_status_checks")["parameters"]
     parameters["required_status_checks"] = [
         check
         for check in parameters["required_status_checks"]
-        if check["context"] != MAIN_SOURCE_GUARD
+        if check["context"] != dropped
     ]
     delta = guard.diff_ruleset(committed, live)
     assert delta, "a dropped required check MUST be reported"
-    assert any(MAIN_SOURCE_GUARD in line for line in delta), delta
+    assert any(dropped in line for line in delta), delta
 
 
 def test_drift_detected_when_merge_methods_are_widened():

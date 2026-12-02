@@ -28,6 +28,15 @@ from file_cleanup_manager import FileCleanupManager
 from database import DatabaseManager
 from session_manager import SessionManager
 from audit_logger import AuditLogger
+from db_availability import database_available
+
+pytestmark = [pytest.mark.integration]
+
+# Needs a REAL MySQL: the workflow drives the real PDFProcessor/booking path against the
+# transactional tables. Without a database these FAIL; the shared bounded probe
+# (tests/db_availability.py) makes a DB-less runner skip them cleanly instead.
+if not database_available():
+    pytest.skip("needs a real MySQL", allow_module_level=True)
 
 
 class TestComprehensiveDuplicateDetectionSystem:

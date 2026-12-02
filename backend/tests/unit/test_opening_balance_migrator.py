@@ -16,6 +16,21 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..'))
 from scripts.database.migrate_opening_balances import OpeningBalanceMigrator
 
 
+def _wire_db(db_manager, conn, cursor):
+    """Wire the DatabaseManager double to the migrator's CURRENT context-managed seams.
+
+    ``migrate_opening_balances`` used the removed raw ``get_connection()``; it now reads
+    through ``get_cursor_only(dictionary=True)`` and writes through ``transaction()``, so
+    the double must answer both context managers — and both must yield the SAME cursor the
+    test asserts on.
+    """
+    db_manager.get_connection.return_value = conn
+    db_manager.get_cursor_only.return_value.__enter__.return_value = cursor
+    db_manager.get_cursor_only.return_value.__exit__.return_value = False
+    db_manager.transaction.return_value.__enter__.return_value = (cursor, conn)
+    db_manager.transaction.return_value.__exit__.return_value = False
+
+
 class TestOpeningBalanceMigrator:
     """Test suite for OpeningBalanceMigrator class."""
     
@@ -24,7 +39,10 @@ class TestOpeningBalanceMigrator:
         """Create a migrator instance for testing."""
         with patch('scripts.database.migrate_opening_balances.DatabaseManager'):
             migrator = OpeningBalanceMigrator(dry_run=True, verbose=False)
-            migrator.db_manager = Mock()
+            # MagicMock, not Mock: the migrator now uses the CONTEXT-MANAGED seams
+            # (``get_cursor_only`` / ``transaction``), and a plain Mock's return_value
+            # cannot be used as a context manager (AttributeError: __enter__).
+            migrator.db_manager = MagicMock()
             return migrator
     
     @pytest.fixture
@@ -53,7 +71,7 @@ class TestOpeningBalanceMigrator:
     def test_get_tenants_specific(self, migrator, mock_connection):
         """Test getting a specific tenant."""
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock tenant exists
         cursor.fetchone.return_value = {'administration': 'TestTenant'}
@@ -67,7 +85,7 @@ class TestOpeningBalanceMigrator:
     def test_get_tenants_all(self, migrator, mock_connection):
         """Test getting all tenants."""
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock multiple tenants
         cursor.fetchall.return_value = [
@@ -85,7 +103,7 @@ class TestOpeningBalanceMigrator:
     def test_get_tenants_not_found(self, migrator, mock_connection):
         """Test getting tenant that doesn't exist."""
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock tenant not found
         cursor.fetchone.return_value = None
@@ -97,7 +115,7 @@ class TestOpeningBalanceMigrator:
     def test_get_year_range_auto(self, migrator, mock_connection):
         """Test getting year range with auto detection."""
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock year range - last_year is 2024
         cursor.fetchone.return_value = {
@@ -114,7 +132,7 @@ class TestOpeningBalanceMigrator:
     def test_get_year_range_specific(self, migrator, mock_connection):
         """Test getting specific year range."""
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock year range
         cursor.fetchone.return_value = {
@@ -129,7 +147,7 @@ class TestOpeningBalanceMigrator:
     def test_get_year_range_no_data(self, migrator, mock_connection):
         """Test getting year range with no data."""
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock no data
         cursor.fetchone.return_value = {'first_year': None, 'last_year': None}
@@ -141,7 +159,7 @@ class TestOpeningBalanceMigrator:
     def test_is_already_migrated_true(self, migrator, mock_connection):
         """Test checking if year is already migrated (true)."""
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock already migrated
         cursor.fetchone.return_value = {'count': 1}
@@ -155,7 +173,7 @@ class TestOpeningBalanceMigrator:
     def test_is_already_migrated_false(self, migrator, mock_connection):
         """Test checking if year is already migrated (false)."""
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock not migrated
         cursor.fetchone.return_value = {'count': 0}
@@ -167,7 +185,7 @@ class TestOpeningBalanceMigrator:
     def test_calculate_ending_balances(self, migrator, mock_connection):
         """Test calculating ending balances."""
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock balance data
         cursor.fetchall.return_value = [
@@ -192,7 +210,7 @@ class TestOpeningBalanceMigrator:
     def test_calculate_ending_balances_no_balances(self, migrator, mock_connection):
         """Test calculating ending balances with no results."""
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock no balances
         cursor.fetchall.return_value = []
@@ -204,7 +222,7 @@ class TestOpeningBalanceMigrator:
     def test_get_account_by_role_found(self, migrator, mock_connection):
         """Test getting account by role (found)."""
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock account found
         cursor.fetchone.return_value = {'Account': '2001'}
@@ -218,7 +236,7 @@ class TestOpeningBalanceMigrator:
     def test_get_account_by_role_not_found(self, migrator, mock_connection):
         """Test getting account by role (not found)."""
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock account not found
         cursor.fetchone.return_value = None
@@ -246,7 +264,7 @@ class TestOpeningBalanceMigrator:
         """Test creating opening balance for positive balance."""
         migrator.dry_run = False
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock interim account
         with patch.object(migrator, '_get_account_by_role', return_value='2001'):
@@ -273,7 +291,7 @@ class TestOpeningBalanceMigrator:
         """Test creating opening balance for negative balance."""
         migrator.dry_run = False
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock interim account
         with patch.object(migrator, '_get_account_by_role', return_value='2001'):
@@ -296,7 +314,7 @@ class TestOpeningBalanceMigrator:
         """Test creating opening balances when interim account not configured."""
         migrator.dry_run = False
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock no interim account
         with patch.object(migrator, '_get_account_by_role', return_value=None):
@@ -319,7 +337,7 @@ class TestOpeningBalanceMigrator:
         """Test validation success (balances match)."""
         migrator.dry_run = False
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock new method results only (expected balances passed as argument)
         cursor.fetchall.return_value = [
@@ -340,7 +358,7 @@ class TestOpeningBalanceMigrator:
         """Test validation failure (balances don't match)."""
         migrator.dry_run = False
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock new method results
         cursor.fetchall.return_value = [
@@ -359,7 +377,7 @@ class TestOpeningBalanceMigrator:
         """Test validation allows small rounding differences."""
         migrator.dry_run = False
         conn, cursor = mock_connection
-        migrator.db_manager.get_connection.return_value = conn
+        _wire_db(migrator.db_manager, conn, cursor)
         
         # Mock new method results with small difference
         cursor.fetchall.return_value = [

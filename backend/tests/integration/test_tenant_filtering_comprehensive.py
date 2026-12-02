@@ -19,6 +19,22 @@ from bnb_routes import bnb_bp
 from str_channel_routes import str_channel_bp
 from str_invoice_routes import str_invoice_bp
 
+@pytest.fixture(autouse=True)
+def _pin_tenant_roles(monkeypatch):
+    """Pin the per-tenant role lookup for these synthetic users.
+
+    The Flask tenant gate resolves roles from the DB (``auth.role_cache``), and these tests
+    mint mock tokens for emails that are not in the DB — so the lookup returned none and every
+    positive case 403'd with "No roles assigned to user". These suites assert TENANT scoping,
+    not role granularity, so the role set is pinned to the module roles their tokens carry
+    (the same idiom as tests/api's central fixture).
+    """
+    monkeypatch.setattr(
+        "auth.role_cache.get_tenant_roles",
+        lambda *args, **kwargs: ["STR_Read", "STR_CRUD"],
+    )
+
+
 
 class TestTenantFilteringComprehensive:
     """Comprehensive integration tests for tenant filtering across all routes"""
@@ -48,7 +64,7 @@ class TestTenantFilteringComprehensive:
         payload = {
             "email": email,
             "custom:tenants": tenants if isinstance(tenants, list) else [tenants],
-            "cognito:groups": roles or []
+            "cognito:groups": roles or ["System_CRUD"]  # wildcard role: these tests assert TENANT scoping, not permission granularity
         }
         header = base64.urlsafe_b64encode(json.dumps({"alg": "HS256"}).encode()).decode().rstrip('=')
         payload_encoded = base64.urlsafe_b64encode(json.dumps(payload).encode()).decode().rstrip('=')

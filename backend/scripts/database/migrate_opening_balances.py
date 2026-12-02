@@ -136,17 +136,15 @@ class OpeningBalanceMigrator:
     def _get_tenants(self, tenant: Optional[str] = None) -> List[str]:
         """
         Get list of tenants to process.
-        
+
         Args:
             tenant: Specific tenant name or None for all
-            
+
         Returns:
             List of tenant names
         """
-        conn = self.db_manager.get_connection()
-        cursor = conn.cursor(dictionary=True)
-        
-        try:
+        # READ: cursor-only lifecycle owned by DatabaseManager (steering 31).
+        with self.db_manager.get_cursor_only(dictionary=True) as cursor:
             if tenant:
                 # Verify tenant exists
                 cursor.execute("""
@@ -155,7 +153,7 @@ class OpeningBalanceMigrator:
                     WHERE administration = %s
                     LIMIT 1
                 """, (tenant,))
-                
+
                 result = cursor.fetchone()
                 return [tenant] if result else []
             else:
@@ -166,14 +164,10 @@ class OpeningBalanceMigrator:
                     WHERE administration IS NOT NULL
                     ORDER BY administration
                 """)
-                
+
                 results = cursor.fetchall()
                 return [r['administration'] for r in results]
-                
-        finally:
-            cursor.close()
-            conn.close()
-    
+
     def _migrate_tenant(
         self,
         tenant: str,
@@ -272,19 +266,17 @@ class OpeningBalanceMigrator:
     ) -> List[int]:
         """
         Get list of years to process for tenant.
-        
+
         Args:
             tenant: Tenant name
             start_year: Start year (None = first year with data)
             end_year: End year (None = current year - 1)
-            
+
         Returns:
             List of years to process
         """
-        conn = self.db_manager.get_connection()
-        cursor = conn.cursor(dictionary=True)
-        
-        try:
+        # READ: cursor-only lifecycle owned by DatabaseManager (steering 31).
+        with self.db_manager.get_cursor_only(dictionary=True) as cursor:
             # Get first and last year with data
             cursor.execute("""
                 SELECT 
@@ -293,44 +285,38 @@ class OpeningBalanceMigrator:
                 FROM mutaties
                 WHERE administration = %s
             """, (tenant,))
-            
+
             result = cursor.fetchone()
-            
+
             if not result or not result['first_year']:
                 return []
-            
+
             # Determine range
             first_year = start_year or result['first_year']
             last_year = end_year or (datetime.now().year - 1)
-            
+
             # Don't process beyond data range
             first_year = max(first_year, result['first_year'])
             last_year = min(last_year, result['last_year'])
-            
+
             if first_year > last_year:
                 return []
-            
+
             return list(range(first_year, last_year + 1))
-            
-        finally:
-            cursor.close()
-            conn.close()
-    
+
     def _is_already_migrated(self, tenant: str, year: int) -> bool:
         """
         Check if year is already migrated.
-        
+
         Args:
             tenant: Tenant name
             year: Year to check
-            
+
         Returns:
             True if already migrated, False otherwise
         """
-        conn = self.db_manager.get_connection()
-        cursor = conn.cursor(dictionary=True)
-        
-        try:
+        # READ: cursor-only lifecycle owned by DatabaseManager (steering 31).
+        with self.db_manager.get_cursor_only(dictionary=True) as cursor:
             cursor.execute("""
                 SELECT COUNT(*) as count
                 FROM mutaties
@@ -338,14 +324,10 @@ class OpeningBalanceMigrator:
                 AND TransactionNumber = %s
                 AND YEAR(TransactionDate) = %s
             """, (tenant, f"OpeningBalance {year}", year))
-            
+
             result = cursor.fetchone()
             return result['count'] > 0
-            
-        finally:
-            cursor.close()
-            conn.close()
-    
+
     def _calculate_ending_balances_old_method(
         self,
         tenant: str,
@@ -354,20 +336,18 @@ class OpeningBalanceMigrator:
         """
         Calculate ending balances for balance sheet accounts using OLD method.
         This calculates from beginning of time, EXCLUDING any opening balance transactions.
-        
+
         Args:
             tenant: Tenant name
             year: Year to calculate balances for
-            
+
         Returns:
             List of dicts with account and balance
         """
         self.logger.debug(f"      Calculating ending balances for {year} (OLD method)")
-        
-        conn = self.db_manager.get_connection()
-        cursor = conn.cursor(dictionary=True)
-        
-        try:
+
+        # READ: cursor-only lifecycle owned by DatabaseManager (steering 31).
+        with self.db_manager.get_cursor_only(dictionary=True) as cursor:
             # Query vw_mutaties for balance sheet accounts (VW='N')
             # Sum amounts from beginning of time up to end of year
             # EXCLUDE opening balance transactions
@@ -386,17 +366,13 @@ class OpeningBalanceMigrator:
                 HAVING ABS(SUM(Amount)) > 0.01
                 ORDER BY Reknum
             """, (tenant, f"{year}-12-31"))
-            
+
             results = cursor.fetchall()
-            
+
             self.logger.debug(f"      Found {len(results)} accounts with non-zero balances")
-            
+
             return results
-            
-        finally:
-            cursor.close()
-            conn.close()
-    
+
     def _calculate_ending_balances(
         self,
         tenant: str,
@@ -425,109 +401,101 @@ class OpeningBalanceMigrator:
     ) -> List[int]:
         """
         Create opening balance transactions.
-        
+
         Args:
             tenant: Tenant name
             year: Year to create opening balances for
             balances: List of account balances
-            
+
         Returns:
             List of transaction IDs created
         """
         self.logger.debug(f"      Creating opening balances for {year}")
-        
+
         if self.dry_run:
             self.logger.debug(f"      DRY RUN: Would create {len(balances)} opening balance transactions")
             return list(range(1, len(balances) + 1))  # Fake IDs for dry run
-        
-        conn = self.db_manager.get_connection()
-        cursor = conn.cursor()
-        
+
+        # Resolve the interim account BEFORE opening the write transaction: the lookup is a
+        # READ, so keeping it outside means only one connection is in flight at a time.
+        interim_account = self._get_account_by_role(tenant, 'interim_opening_balance')
+
+        if not interim_account:
+            self.logger.error(f"      Interim account not configured for {tenant}")
+            return []
+
+        transaction_ids = []
+        transaction_number = f"OpeningBalance {year}"
+        transaction_date = f"{year}-01-01"
+        description = f"Opening balance for year {year} of Administration {tenant}"
+
         try:
-            # Get interim account from configuration
-            interim_account = self._get_account_by_role(tenant, 'interim_opening_balance')
-            
-            if not interim_account:
-                self.logger.error(f"      Interim account not configured for {tenant}")
-                return []
-            
-            transaction_ids = []
-            transaction_number = f"OpeningBalance {year}"
-            transaction_date = f"{year}-01-01"
-            description = f"Opening balance for year {year} of Administration {tenant}"
-            
-            # Create transaction for each account
-            for balance_row in balances:
-                account = balance_row['account']
-                balance = float(balance_row['balance'])
-                
-                # Determine debit and credit based on balance sign
-                if balance > 0:
-                    # Positive balance: account is debit, interim is credit
-                    debit = account
-                    credit = interim_account
-                else:
-                    # Negative balance: interim is debit, account is credit
-                    debit = interim_account
-                    credit = account
-                
-                amount = abs(balance)
-                
-                # Insert transaction
-                cursor.execute("""
-                    INSERT INTO mutaties (
-                        TransactionNumber,
-                        TransactionDate,
-                        TransactionDescription,
-                        TransactionAmount,
-                        Debet,
-                        Credit,
-                        administration
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s)
-                """, (
-                    transaction_number,
-                    transaction_date,
-                    description,
-                    amount,
-                    debit,
-                    credit,
-                    tenant
-                ))
-                
-                transaction_ids.append(cursor.lastrowid)
-            
-            conn.commit()
-            
+            # WRITE: transaction() owns commit/rollback and the connection lifecycle
+            # (steering 31 — there is no raw get_connection() any more).
+            with self.db_manager.transaction() as (cursor, _conn):
+                # Create transaction for each account
+                for balance_row in balances:
+                    account = balance_row['account']
+                    balance = float(balance_row['balance'])
+
+                    # Determine debit and credit based on balance sign
+                    if balance > 0:
+                        # Positive balance: account is debit, interim is credit
+                        debit = account
+                        credit = interim_account
+                    else:
+                        # Negative balance: interim is debit, account is credit
+                        debit = interim_account
+                        credit = account
+
+                    amount = abs(balance)
+
+                    # Insert transaction
+                    cursor.execute("""
+                        INSERT INTO mutaties (
+                            TransactionNumber,
+                            TransactionDate,
+                            TransactionDescription,
+                            TransactionAmount,
+                            Debet,
+                            Credit,
+                            administration
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    """, (
+                        transaction_number,
+                        transaction_date,
+                        description,
+                        amount,
+                        debit,
+                        credit,
+                        tenant
+                    ))
+
+                    transaction_ids.append(cursor.lastrowid)
+
             self.logger.debug(f"      Created {len(transaction_ids)} transactions")
             return transaction_ids
-            
+
         except Exception as e:
             self.logger.error(f"      Error creating opening balances: {e}")
-            conn.rollback()
             return []
-            
-        finally:
-            cursor.close()
-            conn.close()
-    
+
     def _get_account_by_role(self, tenant: str, role: str) -> Optional[str]:
         """
         Get account code by role name.
-        
+
         Args:
             tenant: Tenant name
             role: Role name (e.g., 'interim_opening_balance')
-            
+
         Returns:
             Account code or None if not found
         """
         import json
-        
+
         jc_roles = dialect.json_contains("parameters->'$.roles'", '%s')
-        conn = self.db_manager.get_connection()
-        cursor = conn.cursor(dictionary=True)
-        
-        try:
+        # READ: cursor-only lifecycle owned by DatabaseManager (steering 31).
+        with self.db_manager.get_cursor_only(dictionary=True) as cursor:
             cursor.execute(f"""
                 SELECT Account
                 FROM rekeningschema
@@ -535,101 +503,92 @@ class OpeningBalanceMigrator:
                 AND {jc_roles}
                 LIMIT 1
             """, (tenant, json.dumps(role)))
-            
+
             result = cursor.fetchone()
             return result['Account'] if result else None
-            
-        finally:
-            cursor.close()
-            conn.close()
-    
+
     def _validate_year(self, tenant: str, year: int, expected_ending_balances: List[Dict]) -> bool:
         """
         Validate that migration was successful.
-        
+
         Compares expected ending balances (calculated using OLD method before migration)
         vs actual ending balances (calculated using NEW method with opening balances).
-        
+
         Args:
             tenant: Tenant name
             year: Year to validate
             expected_ending_balances: Pre-calculated ending balances from OLD method
-            
+
         Returns:
             True if validation passed, False otherwise
         """
         self.logger.debug(f"      Validating {year}")
-        
+
         # Skip validation in dry-run mode
         if self.dry_run:
             self.logger.debug(f"      DRY RUN: Skipping validation")
             return True
-        
-        conn = self.db_manager.get_connection()
-        cursor = conn.cursor(dictionary=True)
-        
-        try:
-            # Convert expected balances to dict for easy lookup
-            expected_balances = {row['account']: float(row['balance']) for row in expected_ending_balances}
-            
-            # Calculate balances using NEW method (opening balance + current year transactions)
-            cursor.execute("""
-                SELECT 
-                    Reknum as account,
-                    SUM(Amount) as balance_new
-                FROM vw_mutaties
-                WHERE administration = %s
-                AND VW = 'N'
-                AND TransactionDate >= %s
-                AND TransactionDate <= %s
-                GROUP BY Reknum
-                HAVING ABS(SUM(Amount)) > 0.01
-            """, (tenant, f"{year}-01-01", f"{year}-12-31"))
-            
-            new_balances = {row['account']: float(row['balance_new']) for row in cursor.fetchall()}
-            
-            # Compare balances
-            all_accounts = set(expected_balances.keys()) | set(new_balances.keys())
-            errors = []
-            
-            for account in all_accounts:
-                expected_bal = expected_balances.get(account, 0.0)
-                new_bal = new_balances.get(account, 0.0)
-                diff = abs(expected_bal - new_bal)
-                
-                # Allow small rounding differences (0.01)
-                if diff > 0.01:
-                    errors.append({
-                        'account': account,
-                        'expected_balance': expected_bal,
-                        'new_balance': new_bal,
-                        'difference': diff
-                    })
-            
-            if errors:
-                self.logger.error(f"      Validation failed: {len(errors)} account(s) with differences")
-                for error in errors[:5]:  # Show first 5 errors
-                    self.logger.error(
-                        f"        Account {error['account']}: "
-                        f"expected={error['expected_balance']:.2f}, "
-                        f"new={error['new_balance']:.2f}, "
-                        f"diff={error['difference']:.2f}"
-                    )
-                if len(errors) > 5:
-                    self.logger.error(f"        ... and {len(errors) - 5} more")
+
+        # READ: cursor-only lifecycle owned by DatabaseManager (steering 31).
+        with self.db_manager.get_cursor_only(dictionary=True) as cursor:
+            try:
+                # Convert expected balances to dict for easy lookup
+                expected_balances = {row['account']: float(row['balance']) for row in expected_ending_balances}
+
+                # Calculate balances using NEW method (opening balance + current year transactions)
+                cursor.execute("""
+                    SELECT 
+                        Reknum as account,
+                        SUM(Amount) as balance_new
+                    FROM vw_mutaties
+                    WHERE administration = %s
+                    AND VW = 'N'
+                    AND TransactionDate >= %s
+                    AND TransactionDate <= %s
+                    GROUP BY Reknum
+                    HAVING ABS(SUM(Amount)) > 0.01
+                """, (tenant, f"{year}-01-01", f"{year}-12-31"))
+
+                new_balances = {row['account']: float(row['balance_new']) for row in cursor.fetchall()}
+
+                # Compare balances
+                all_accounts = set(expected_balances.keys()) | set(new_balances.keys())
+                errors = []
+
+                for account in all_accounts:
+                    expected_bal = expected_balances.get(account, 0.0)
+                    new_bal = new_balances.get(account, 0.0)
+                    diff = abs(expected_bal - new_bal)
+
+                    # Allow small rounding differences (0.01)
+                    if diff > 0.01:
+                        errors.append({
+                            'account': account,
+                            'expected_balance': expected_bal,
+                            'new_balance': new_bal,
+                            'difference': diff
+                        })
+
+                if errors:
+                    self.logger.error(f"      Validation failed: {len(errors)} account(s) with differences")
+                    for error in errors[:5]:  # Show first 5 errors
+                        self.logger.error(
+                            f"        Account {error['account']}: "
+                            f"expected={error['expected_balance']:.2f}, "
+                            f"new={error['new_balance']:.2f}, "
+                            f"diff={error['difference']:.2f}"
+                        )
+                    if len(errors) > 5:
+                        self.logger.error(f"        ... and {len(errors) - 5} more")
+                    return False
+
+                self.logger.debug(f"      Validation passed: {len(all_accounts)} accounts checked")
+                return True
+
+            except Exception as e:
+                self.logger.error(f"      Validation error: {e}")
                 return False
-            
-            self.logger.debug(f"      Validation passed: {len(all_accounts)} accounts checked")
-            return True
-            
-        except Exception as e:
-            self.logger.error(f"      Validation error: {e}")
-            return False
-            
-        finally:
-            cursor.close()
-            conn.close()
-    
+
     def _print_summary(self):
         """Print migration summary."""
         self.logger.info("")

@@ -1,3 +1,5 @@
+// mobile-exempt: the 20px colour swatches and 110px preset cards are fixed-size graphics; the
+// card grid itself is responsive.
 /**
  * ThemeSelector — Visual theme preset cards with colour swatches and font preview.
  *
