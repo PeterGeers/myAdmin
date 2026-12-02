@@ -268,6 +268,100 @@ Applies the global excludes (`.venv/`, `node_modules/`, `__pycache__/`, `build/`
 `.hypothesis/`, `mysql_data/`, `.agent-output/`) — but, unlike the other dimensions, this one
 READS test files (they are the signal for what is / isn't covered), so do not exclude them here.
 
+### 9. Steering & skills files — compactness, relevance, correctness
+
+`.kiro/steering/*.md` and `.kiro/skills/*.md` are **always-on context written for the AI tooling as
+the prime audience**: a wrong file costs tokens on every turn *and* silently misleads every future
+change, so treat a steering defect as a correctness bug, not a doc nit. Every file is capped at
+**100 lines** (§9c) — the agent's context window is the budget; a human skimming the file is a side
+benefit, never the design target. Order matters — **correctness → relevance → compactness**; there
+is no point tightening a file that lies.
+
+#### 9a. Correctness — does it load, and does it match reality?
+
+```bash
+# Front-matter must open with a bare '---' on line 1 and close within 6 lines. A leading space or a
+# stray line before it disables the whole file's inclusion mode SILENTLY (Kiro never loads it).
+for f in .kiro/steering/*.md .kiro/skills/*.md; do
+  l1=$(sed -n '1p' "$f")
+  end=$(awk 'NR>1 && /^---$/{print NR; exit}' "$f")
+  [ "$l1" = "---" ] || echo "BAD-OPEN   $f  L1=[$l1]"
+  { [ -n "$end" ] && [ "$end" -le 6 ]; } || echo "BAD-CLOSE  $f"
+done
+
+# The mode must be a legal value, and fileMatch MUST carry a fileMatchPattern
+# (a fileMatch file without a pattern never loads when it is actually needed).
+grep -rn 'inclusion:' .kiro/steering .kiro/skills | grep -vE 'inclusion: (auto|fileMatch|manual)$'
+grep -rln 'inclusion: fileMatch' .kiro/steering .kiro/skills | while read -r f; do
+  grep -q 'fileMatchPattern:' "$f" || echo "MATCH-MODE-WITHOUT-PATTERN $f"
+done
+
+# THREE places restate each file's mode (the file itself, 00-index.md, .clinerules). Reconcile all
+# three, or "what is always in context" is whatever happens to be true, not what the tables claim.
+grep -H 'inclusion:' .kiro/steering/*.md .kiro/skills/*.md | sed 's|\.kiro/||'
+sed -n '/^| Mode |/,/^$/p' .kiro/steering/00-index.md
+grep -nE '`(auto|fileMatch|manual)`|\.kiro/skills/' .clinerules
+```
+
+Every artifact a file names must still exist — a stale command or path in an always-on file is
+worse than a stale doc, because it is read (and trusted) on every turn:
+
+```bash
+grep -rhoE 'scripts/[A-Za-z0-9_./-]+\.(sh|py)' .kiro/steering .kiro/skills | sort -u \
+  | while read -r p; do [ -e "$p" ] || echo "MISSING-SCRIPT   $p"; done
+grep -rhoE '\.github/workflows/[A-Za-z0-9_.-]+\.yml' .kiro/steering .kiro/skills | sort -u \
+  | while read -r p; do [ -e "$p" ] || echo "MISSING-WORKFLOW $p"; done
+grep -rhoE '\.kiro/[A-Za-z0-9_./-]+\.md' .kiro/steering .kiro/skills .clinerules | sort -u \
+  | while read -r p; do [ -e "$p" ] || echo "DANGLING-REF     $p"; done
+# A required-check context named by a ruleset must be produced by a workflow that exists.
+grep -rhoE '"context": "[^"]+"' .github/rulesets/*.json | sed 's/.*: "//;s/"$//' | sort -u
+```
+
+Record each finding as **correctness** (the file does not load, or it names something that no
+longer exists — blocks, because it misleads every turn) vs **cosmetic**.
+
+#### 9b. Relevance — still true, still needed, and not living in two homes?
+
+Steering's own rule is *facts live in exactly one place*. A second copy is a future contradiction
+waiting to happen:
+
+```bash
+# The same section topic in 2+ files is the classic two-homes violation (pointer vs restatement).
+grep -rh '^## ' .kiro/steering/*.md | sort | uniq -c | sort -rn | awk '$1 > 1'
+
+# Superseded prose: features the code has retired but the file still describes.
+grep -rn 'TODO\|deprecated\|no longer\|obsolete\|placeholder' .kiro/steering .kiro/skills
+```
+
+For each file decide: **keep** / **trim to a pointer** (the fact belongs in another file) /
+**merge** into a sibling / **retire** (its topic no longer exists). An `auto` file rides on every
+turn, so relevance there is a token cost, not a tidiness preference. An orphan skill (one that
+`.clinerules` never lists, or a `.clinerules` skill with no file) is a relevance defect.
+
+#### 9c. Compactness — the 100-line ceiling
+
+**Every steering and skills file is capped at 100 lines.** These files are written for the AI tooling
+as the prime audience; the context window is the budget. A longer file is, almost by definition,
+restating a fact that belongs elsewhere, carrying human-oriented narrative, or owning two topics.
+
+```bash
+# Over-budget files — the ceiling is a HARD 100 lines. Worst offenders first.
+wc -l .kiro/steering/*.md .kiro/skills/*.md | sort -rn | awk '$1 > 100 && $2 != "total"'
+```
+
+Triage every over-budget file, in this order:
+
+1. **Split by topic** — a file owning two topics becomes two prefixed files, both under the ceiling.
+2. **Extract to the one home** — a section restating another file's fact becomes a one-line pointer
+   (`→ <nd-other-file>.md`), never a summary.
+3. **Cut human narrative** — rationale essays, history, motivation, worked examples the agent does
+   not act on. Keep the rule, the command, the table, the path.
+4. **Densify** — fold duplicate bullets, drop repeated context, prefer a table row to a paragraph.
+
+Record per file: mode, current line count, target ≤ 100, verdict (keep / split / trim / merge /
+retire) and the exact sections to cut or convert into pointers. **Never trim a fact that has no other
+home — move it first, then cut.**
+
 ---
 
 ## Generate the spec
@@ -290,6 +384,7 @@ Conform to Kiro spec conventions: include `requirements.md`, `tasks.md`,
 - Mobile compliance: N not mobile-optimized (plus M explicitly exempt, listed separately).
 - Missing tests: N source files with no paired test, by plane (backend/sam/frontend) and by risk tier (plus M test-exempt, listed separately).
 - Stale documentation: N outdated files.
+- Steering & skills health (`.kiro/steering/**`, `.kiro/skills/**`): N correctness defects (front-matter that does not parse, an illegal/missing `inclusion` value, `fileMatch` without a `fileMatchPattern`, a named script/workflow/path/ruleset context that no longer exists, or a mode disagreement between the file itself / `00-index.md` / `.clinerules`), M relevance issues (one section topic duplicated across files = two homes, superseded prose, an orphan skill), K files over the **100-line ceiling** (each with its line count and a split/trim plan) — each recorded with a verdict (keep / trim to pointer / merge / retire).
 
 **tasks.md** — improvement tasks grouped by priority. Each task: file path(s), specific
 action, estimated effort (S ≤ 30 min / M ≤ 2 h / L > 2 h), and a verification note.
@@ -311,6 +406,14 @@ tenant-scoping logic and API route / Lambda handlers, **Medium** for untested se
 and non-trivial components, **Low** for simple utils / leaf presentational components. Each task
 names the source file, the sibling test file to extend (or the new test path to create), and the
 behavior/branches that most need coverage.
+
+Steering/skills tasks are prioritized by blast radius: **High** for correctness (a file that never
+loads, or one that names a script / workflow / ruleset context that no longer exists — it misleads
+every future change and fails silently at runtime), **Medium** for relevance (two homes for one
+fact, superseded prose, an orphan skill), **Medium** for over-budget trims — these files are the always-on token budget, and splitting one is a
+structural change, not a cosmetic edit. Each
+task names the file, the exact section or line, and the fix (e.g. "restore the `---` front-matter
+opener so the file loads at all", "convert §x into a pointer to `43-cicd-deploys.md`").
 
 Do NOT fix the issues in this pass — only generate the spec with the analysis and task list.
 
