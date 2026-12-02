@@ -11,6 +11,14 @@ name: PR Gate
 # REPORT on every PR, and a `paths:`-filtered workflow that does not run leaves its
 # check "Expected" — blocking the PR forever. So this workflow is intentionally NOT
 # path-filtered.
+#
+# DELIBERATELY LEAN (~40s): the four stdlib guards + `tests/api` only. The full
+# `tests/unit` suite is NOT duplicated here — that suite is what the nightly
+# `full-test-suite.yml` exists for, and running it per-PR made this gate ~10 min,
+# i.e. as slow as the FTS it is meant to complement rather than replace. A required
+# check must be cheap enough to earn its place: this one blocks on architectural
+# violations + backend route-contract breakage, fast; the FTS remains the
+# authoritative full run (nightly on `main` + dispatch on `test` before a promote).
 on:
   pull_request:
     branches: [main, test]
@@ -52,15 +60,9 @@ jobs:
           python backend/scripts/check_projection_config_authorship.py
           python scripts/check_sam_config_crud.py
 
-      - name: Backend unit tests
-        working-directory: backend
-        run: python -m pytest tests/unit/ -q --tb=short -p no:cacheprovider
-        env:
-          TESTING: "true"
-
       # tests/api had NEVER run in CI before spec task 20.8; it is now self-isolating
-      # and green in one process (1248 passed / 32 skipped / 0 failed), so it is the
-      # backend contract gate.
+      # and green in one process (1248 passed / 32 skipped / 0 failed, ~20s), so it is
+      # the backend contract gate — the highest-signal, cheapest check we have.
       - name: Backend API tests
         working-directory: backend
         run: python -m pytest tests/api/ -q --tb=short -p no:cacheprovider

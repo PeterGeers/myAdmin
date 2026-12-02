@@ -713,10 +713,15 @@ sweep surfaced; 24 depends on 22 + 23.
   so that is what landed:
   - **NEW `.github/workflows/pr-gate.yml`** — `on: pull_request [main, test]` + `workflow_dispatch`;
     job **`Backend Gate`** = the four stdlib guards (`check_db_imports`, `check_raw_connection`,
-    `check_projection_config_authorship`, `check_sam_config_crud`) + `pytest tests/unit` +
-    `pytest tests/api`. **Deliberately NOT `paths:`-filtered** (steering 43 says "path-scoped",
-    but a filtered workflow that doesn't run leaves the required check "Expected" → blocks the
-    PR; documented in-file).
+    `check_projection_config_authorship`, `check_sam_config_crud`) + `pytest tests/api`.
+    **Deliberately NOT `paths:`-filtered** (steering 43 says "path-scoped", but a filtered
+    workflow that doesn't run leaves the required check "Expected" → blocks the PR; documented
+    in-file). **Deliberately LEAN (~40 s):** `pytest tests/unit` was DROPPED on 2026-12-02
+    (owner call) — including it made the gate run **~10 min**, i.e. as slow as the nightly FTS it
+    is meant to complement rather than replace. A required check must be cheap enough to earn its
+    place: this one blocks fast on architectural violations + backend route-contract breakage;
+    `tests/unit`/`sam`/frontend stay the FTS's job (nightly on `main` + `workflow_dispatch --ref
+    test` before a promote). The job name is unchanged, so **no ruleset re-apply was needed**.
   - **`.github/rulesets/release-main.json` + `release-test.json`** — added `{"context": "Backend
     Gate"}` to `required_status_checks` (the drift unit test uses a SUPERSET assert, so this is
     non-breaking) and refreshed both `_note`s.
