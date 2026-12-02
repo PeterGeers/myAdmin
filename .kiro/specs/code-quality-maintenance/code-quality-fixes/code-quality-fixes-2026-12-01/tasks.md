@@ -14,8 +14,9 @@ cross-file test pollution (DONE — `pytest tests/api -q` is 1248 passed / 32 sk
 one process); **23** = clear the remaining never-run `tests/api` files (DONE); **24** = flip the
 surface into the required gate (DONE — new `pr-gate.yml` job `Backend Gate`, applied to both
 rulesets; `tests/integration` still report-only pending its own sweep).
-“Done” means implemented AND verified in the working tree;
-**none of it is committed yet**. Every other task in this file is still the plan.
+“Done” means implemented AND verified; the work is **COMMITTED and pushed** on
+`chore/branch-protection-as-code` (**PR #290** → `test`, then promoted `test → main`).
+Every other task in this file is still the plan.
 
 Every task obeys the execution principles: reuse before rewrite (steering
 `37-shared-building-blocks.md`); consolidate duplicates into ONE home and migrate every call site in
@@ -48,7 +49,7 @@ BOTH 22 and 23 (a required check must be green).
 ## High
 
 - [x] 1. **Introduce a shared route-error decorator and migrate the top-3 offenders.** [L]
-  DONE 2026-12-01 (working tree, uncommitted). `backend/src/routes/error_responses.py` exports `handle_route_errors` (the
+  DONE 2026-12-01 (committed — PR #290). `backend/src/routes/error_responses.py` exports `handle_route_errors` (the
   decorator form of `error_response`) and `legacy_handle_route_errors` (a preset for the legacy
   two-key zzp body: operation name + `/`-joined context fields). The decorator sits DIRECTLY
   ABOVE each view — innermost, BELOW `@cognito_required` / `@tenant_required` — so auth failures
@@ -81,7 +82,7 @@ BOTH 22 and 23 (a required check must be green).
   the one-line preset.
 
 - [x] 2. **Collapse the public application form onto ONE field model.** [M]
-  DONE 2026-12-01 (working tree, uncommitted). New `frontend/src/shared/fieldModel.ts` is the single home of the field model:
+  DONE 2026-12-01 (committed — PR #290). New `frontend/src/shared/fieldModel.ts` is the single home of the field model:
   `evaluateShowWhen` (the server-parity `show_when` predicate) and `buildInitialValues` (the flat
   string state keyed by `field.key`), generic over any `{ key }`-shaped field (`FieldKeyed`).
   Placement note: `src/shared/` is the repo's existing cross-plane home (`src/shared/api/` with
@@ -113,7 +114,7 @@ BOTH 22 and 23 (a required check must be green).
   pre-existing backlog — this change adds none).
 
 - [x] 3. **Test the untested money + auth surface (new debt from spec 50 / passkeys).** [M]
-  DONE 2026-12-01 (working tree, uncommitted). Four NEW co-located suites, 47 tests, all green:
+  DONE 2026-12-01 (committed — PR #290). Four NEW co-located suites, 47 tests, all green:
   - `MembersConfig/__tests__/MembersTypedField.test.tsx` (20): the VALUE-COERCION contract per
     definition type — boolean -> boolean; number -> `number | null` (never the raw string, and
     `null` renders empty); string -> string; `string[]` replace/append/remove by index; the three
@@ -161,7 +162,7 @@ BOTH 22 and 23 (a required check must be green).
   public and leak-free. Verify: `cd backend && pytest tests/api -q`.
 
 - [x] 6. **Finish the last critical file: `sam/members/handler/app.py` (1036).** [M]
-  DONE 2026-12-01 (working tree, uncommitted). Requirements §1a — `handler/app.py` is now
+  DONE 2026-12-01 (committed — PR #290). Requirements §1a — `handler/app.py` is now
   **725** lines, and the repo now has **no non-test file over 1000** (re-verified by a `wc -l`
   sweep excluding vendored trees: the only two files still over the line are
   `MemberPivotViews.test.tsx` 1866 and `membersApiService.test.ts` 1323 — test files, which this
@@ -211,7 +212,7 @@ BOTH 22 and 23 (a required check must be green).
   again and the taxonomy is reviewable on its own.
 
 - [x] 7. **Route the one raw `fetch` in `ZZPTripQuick.tsx` through the shared api layer.** [S]
-  DONE 2026-12-01 (working tree, uncommitted). Requirements §4d. The call turned out NOT to be
+  DONE 2026-12-01 (committed — PR #290). Requirements §4d. The call turned out NOT to be
   a backend bypass: it is a THIRD-PARTY reverse-geocode to Nominatim/OpenStreetMap, so it cannot
   go through `apiService` (that helper prepends the Flask `API_BASE_URL` and attaches JWT/tenant
   headers — the wrong origin AND an auth-header leak to a third party). It moved into a NEW
@@ -251,7 +252,7 @@ BOTH 22 and 23 (a required check must be green).
 ## Medium
 
 - [x] 8. **Consolidate the two duplicate formatter/validator helpers.** [S]
-  DONE 2026-12-01 (working tree, uncommitted). Requirements §3a D3/D4 — both pairs now have ONE
+  DONE 2026-12-01 (committed — PR #290). Requirements §3a D3/D4 — both pairs now have ONE
   home, and the call sites did not move.
   - D3 `formatAmount`: `utils/financialReportUtils.ts` is the only implementation. Its `format`
     arg now DEFAULTS to `'2dec'`, which is exactly what the deleted one-arg copy produced
@@ -306,7 +307,7 @@ BOTH 22 and 23 (a required check must be green).
   `cd backend && pytest tests -q` for the new files.
 
 - [x] 10. **Split the three near-critical frontend files.** [L]
-  DONE 2026-12-01 (working tree, uncommitted): all three files are split behind stable
+  DONE 2026-12-01 (committed — PR #290): all three files are split behind stable
   surfaces (barrel / hooks), zero behaviour change.
   DONE - `services/members/membersResourceApi.ts` **994 -> 305**, split into per-resource-family
   modules behind the ONE barrel (`export * from ...`), so no caller or test import changed:
@@ -385,7 +386,7 @@ BOTH 22 and 23 (a required check must be green).
   this cycle and the task stays OPEN.
 
 - [x] 11. **Split the three backend 900+ files.** [L]
-  DONE 2026-12-01 (working tree, uncommitted). Requirements 1b. All three are now WELL under the
+  DONE 2026-12-01 (committed — PR #290). Requirements 1b. All three are now WELL under the
   line, each keeping its public surface byte-for-byte (facade re-exports / mixins), zero behaviour
   change:
   - `auth/cognito_utils.py` **908 -> 515**: the Lambda-style response builders ->
@@ -492,7 +493,7 @@ BOTH 22 and 23 (a required check must be green).
   helper away from a single `dialect_helpers.like_prefix(value)` used everywhere. Verify:
   `cd backend && pytest tests -q`; `grep -rn 'f"{administration}%"' backend/src` = 0.
 
-- [x] 19. **Make the dead-code dimension reproducible (vulture pin + scan wrapper).** [S] — scan tooling, Low. LANDED 2026-12-01 with this spec (working tree, uncommitted).
+- [x] 19. **Make the dead-code dimension reproducible (vulture pin + scan wrapper).** [S] — scan tooling, Low. LANDED 2026-12-01 with this spec (committed — PR #290).
   Done: `vulture==2.16` pinned in `backend/requirements-test.txt` (beside the ruff pin) and in the install lines of `backend-code-quality.yml` + `full-test-suite.yml`; `scripts/dead_code_scan.py` added (resolves `backend/.venv` -> root `.venv` -> PATH, source-only scope, drops `sam/tests` + `*/.aws-sam/*`, `--include-tests` for the noisy view, exit 0/1/2); `backend/tests/unit/test_dead_code_scan.py` (12 tests); prompt §2 calls the wrapper instead of a bare `vulture`.
   Verified 2026-12-01: `python3 scripts/dead_code_scan.py` -> `TOTAL: 0`, exit 0; `--include-tests` -> 341 hits (all test/build noise); `cd backend && pytest tests/unit/test_dead_code_scan.py -q` -> 12 passed; `ruff check` + `ruff format --check` clean on the two new files.
 
@@ -605,7 +606,7 @@ BOTH 22 and 23 (a required check must be green).
   green against a real DB, or a clean, explained skip set.
 
 - [ ] 20.8 **Put these surfaces into the nightly gate (the whole point of the task).** [M] PARTIAL —
-  DONE 2026-12-02 (working tree, uncommitted): swept `tests/api` file-by-file (92 files) — **no
+  DONE 2026-12-02 (committed — PR #290): swept `tests/api` file-by-file (92 files) — **no
   hang in `tests/api`** (the hang risk is `tests/integration`); landed ONE central fixture in
   `tests/api/conftest.py` (DB-backed role/module/function lookups + the `SecurityAudit` header
   middleware) that cleared the two biggest drift clusters, plus per-file fixes for ~11 suites
@@ -627,7 +628,7 @@ BOTH 22 and 23 (a required check must be green).
   surfaces, the rulesets list them, and `pytest tests/api -q` -> 0 failed.
 
 - [x] 21. **Surface per-period field errors in the membership-fee editor.** [S]
-  DONE 2026-12-01 (working tree, uncommitted). `MembershipFeeEditModal.tsx` renders each period
+  DONE 2026-12-01 (committed — PR #290). `MembershipFeeEditModal.tsx` renders each period
   row's Yup validation error INLINE on the offending cell, via a small `PeriodCell` wrapper and
   a `periodCellError(...)` helper, instead of only blocking the save behind a form-level message.
   The two former “save is blocked” cases now assert the copy ON the offending cell, so the
@@ -640,8 +641,8 @@ BOTH 22 and 23 (a required check must be green).
 Added 2026-12-02 from `task-20.8-findings.md`. These are the NEW work the whole-directory
 sweep surfaced; 24 depends on 22 + 23.
 
-- [x] 22. **Make `tests/api` self-isolating — kill the process-global JWT-verifier pollution.** [M] DONE 2026-12-02 (working tree, uncommitted).
-  DONE 2026-12-02 (working tree, uncommitted): the two pollution sources the 20.8 sweep proved are
+- [x] 22. **Make `tests/api` self-isolating — kill the process-global JWT-verifier pollution.** [M] DONE 2026-12-02 (committed — PR #290).
+  DONE 2026-12-02 (committed — PR #290): the two pollution sources the 20.8 sweep proved are
   fixed. (1) **`.env` leak / verifier cache** — an autouse fixture in `tests/api/conftest.py` now
   patches `auth.cognito_utils._get_jwt_verifier` → `None` and `_jwt_verification_required` → `False`
   for the whole tree, so importing `src.app` (which calls `load_dotenv`) can no longer flip
@@ -675,7 +676,7 @@ sweep surfaced; 24 depends on 22 + 23.
   cycle (20.1 was invisible until this suite was revived). Verify: the workflow runs the new
   surfaces, the rulesets list them, and `pytest tests/api -q` -> 0 failed.
 
-- [x] 23. **Bring the remaining never-run `tests/api` files back to green.** [L] DONE 2026-12-02 (working tree, uncommitted).
+- [x] 23. **Bring the remaining never-run `tests/api` files back to green.** [L] DONE 2026-12-02 (committed — PR #290).
   All 7 sub-tasks cleared — the whole cluster went **~200 red → 195 passed / 3 skipped / 0 failed**
   (single process), on top of task 22's central fixture. Per sub-task:
   - **23.1 `test_cache_routes.py`** — the routes read `cache.get_stats()` (a dict) + `get_cursor_only()`;
@@ -706,7 +707,7 @@ sweep surfaced; 24 depends on 22 + 23.
   Verify: `cd backend && pytest tests/api -q` → 0 failed for these files (the residual whole-directory
   order-dependence is tracked under 22).
 
-- [x] 24. **Flip `tests/api` + `tests/integration` into the REQUIRED gate.** [S] DONE 2026-12-02 (working tree + APPLIED to GitHub).
+- [x] 24. **Flip `tests/api` + `tests/integration` into the REQUIRED gate.** [S] DONE 2026-12-02 (committed — PR #290 + APPLIED to GitHub).
   Depends on **22 + 23** (both done). **Design nuance steering 43 already flagged:** a required
   status check must REPORT on a PR, and `full-test-suite.yml` is NIGHTLY — so its "report-only"
   steps can never be required. The steering's own remedy is a lean, PR-triggered **`pr-gate.yml`**,

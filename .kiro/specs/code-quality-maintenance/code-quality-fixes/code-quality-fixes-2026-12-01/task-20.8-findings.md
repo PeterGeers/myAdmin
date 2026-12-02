@@ -34,7 +34,7 @@ Run: `.agent-output/task20/api-sweep/summary.txt` (92 files, ~5s/file).
   | D. contract drift | `KeyError: 'success'`, wrong blueprint (404), source-string asserts | route envelope / module layout changed | per-file |
   | E. app-level middleware | 400 "Invalid request headers" | `SecurityAudit` rejects header-less POSTs | **central** conftest fixture |
 
-## Landed (working tree, uncommitted)
+## Landed (committed — PR #290)
 
 **Central (one fixture, `backend/tests/api/conftest.py`)** — pins the DB-backed
 role / module / function-toggle lookups AND neutralises the SecurityAudit header
