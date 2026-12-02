@@ -607,7 +607,7 @@ BOTH 22 and 23 (a required check must be green).
 
 - [ ] 14. **Re-scope the opportunistic 500-1000 split task (was last cycle's task 15, never started).** [L] PARTIAL —
   DONE 2026-12-02: the re-scope rule is in the scan prompt (task 16 records **files > 800** and
-  the mass in the >500 band, per plane), and **2 of the 8 >800 files were split** — both with
+  the mass in the >500 band, per plane), and **3 of the 8 >800 files were split** — all with
   zero behaviour change and their paired suites green:
   - `backend/src/services/media_asset/lifecycle.py` **852 → 491**, via TWO new cohesive mixins on
     the SAME `MediaAssetService` (so every `self.db` / `self.ps` / `_delete_raw` seam and the
@@ -628,10 +628,21 @@ BOTH 22 and 23 (a required check must be green).
     Verified: `sam && pytest tests/test_members_routes.py tests/test_analytics_set_routes.py -q`
     → **all green** (the 52-route count, the per-route gate matrix and the literal-ordering test
     are exactly the guards this split could break); `ruff check` clean on all four files.
-  REMAINING >800 (6, each needs its own focused pass — none is a safe tail-end extraction):
+  - `sam/members/domain/attribute_catalog.py` **817 → 661**, via one cohesive extraction:
+  `attribute_catalog_labels.py` (192) now owns the whole i18n LABEL rule — the convention name
+  (`LABEL_CONVENTION`), the missing-locale fallback tail (`LABEL_FALLBACK_ORDER`), the
+  shipped-label resource-key scheme (`LabelKeyScheme` + `LABEL_KEY_SCHEME`) and the pure
+  resolve-with-precedence merge (`_nonblank` + `resolve_label`). One concern, no I/O, no
+  DynamoDB/boto3, no tenant branches — it loads beside the registries like the rest of the
+  domain layer. `attribute_catalog.py` imports the public names straight back, so its
+  `__all__` (what the serializer, authoring UI and drift tests import) is byte-identical, and
+  `AttributeCatalog.label_key_scheme: LabelKeyScheme | None` keeps its type. Verified:
+  `sam && pytest tests/test_attribute_catalog.py -q` → **100 passed**, the full SAM plane →
+  green, `ruff check` + `ruff format --check` clean on both files.
+  REMAINING >800 (5, each needs its own focused pass — none is a safe tail-end extraction):
   backend `scalability_routes.py` 852, `routes/str_routes.py` 841; SAM
   `domain/application_form_render.py` 957, `repository/projection_config_write_repository.py` 828,
-  `domain/application_publish.py` 819, `domain/attribute_catalog.py` 817. Frontend: **0** (the
+  `domain/application_publish.py` 819. Frontend: **0** (the
   last >800 file, `MemberPivotViews.tsx`, sits at 797 after task 10).
   Re-scope honoured: no task was opened for a file tasks 10/11 already cover.
 
