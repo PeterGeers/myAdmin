@@ -574,26 +574,28 @@ class TestBankingFilterOptions:
     """Tests for GET /api/banking/filter-options.
 
     This endpoint was migrated from the raw get_connection() pattern to the
-    context-managed `with db.get_cursor() as (cursor, conn):` API. These tests
-    assert the migrated read path is actually exercised (get_cursor entered as a
-    context manager) and that the response is Behavior_Preserving.
+    context-managed READ accessor `with db.get_cursor_only() as cursor:` (the
+    connection-free variant of `get_cursor()`, steering 31). These tests assert the
+    migrated read path is actually exercised (the accessor is entered as a context
+    manager) and that the response is Behavior_Preserving.
     """
 
     def _mock_db_with_cursor(self, mock_db_class, fetch_results):
-        """Wire a mocked DatabaseManager whose get_cursor() yields (cursor, conn).
+        """Wire a mocked DatabaseManager whose get_cursor_only() yields a cursor.
 
-        fetch_results is the list of fetchall() return values, consumed in order
-        across the two SELECT executes (years, then administrations).
+        The route uses the READ accessor (`get_cursor_only`), which exposes no
+        connection - so there is no `conn` to mock. fetch_results is the list of
+        fetchall() return values, consumed in order across the two SELECT
+        executes (years, then administrations).
         """
         mock_instance = MagicMock()
         mock_db_class.return_value = mock_instance
 
         mock_cursor = MagicMock()
-        mock_conn = MagicMock()
         mock_cursor.fetchall.side_effect = fetch_results
 
-        cm = mock_instance.get_cursor.return_value
-        cm.__enter__ = MagicMock(return_value=(mock_cursor, mock_conn))
+        cm = mock_instance.get_cursor_only.return_value
+        cm.__enter__ = MagicMock(return_value=mock_cursor)
         cm.__exit__ = MagicMock(return_value=False)
 
         return mock_instance, mock_cursor
@@ -620,11 +622,13 @@ class TestBankingFilterOptions:
         assert data["years"] == ["2024", "2023"]
         assert data["administrations"] == ["test-tenant"]
 
-        # Prove the migrated path ran: get_cursor() was entered as a context manager
-        # (connection lifecycle is owned by DatabaseManager, not the route).
-        mock_instance.get_cursor.assert_called_once_with()
-        mock_instance.get_cursor.return_value.__enter__.assert_called_once()
-        mock_instance.get_cursor.return_value.__exit__.assert_called_once()
+        # Prove the migrated path ran: the READ accessor get_cursor_only() was entered as a
+        # context manager (connection lifecycle is owned by DatabaseManager, not the route),
+        # and the write-capable get_cursor() was NOT used on this read path.
+        mock_instance.get_cursor_only.assert_called_once_with()
+        mock_instance.get_cursor_only.return_value.__enter__.assert_called_once()
+        mock_instance.get_cursor_only.return_value.__exit__.assert_called_once()
+        mock_instance.get_cursor.assert_not_called()
         assert mock_cursor.execute.call_count == 2
 
     @patch("database.DatabaseManager")
@@ -654,7 +658,7 @@ class TestBankingFilterOptions:
         """A failure during query returns 500 (observable error preserved)."""
         mock_instance = MagicMock()
         mock_db_class.return_value = mock_instance
-        mock_instance.get_cursor.side_effect = Exception("DB connection lost")
+        mock_instance.get_cursor_only.side_effect = Exception("DB connection lost")
 
         response = client.get("/api/banking/filter-options", headers=banking_auth)
 

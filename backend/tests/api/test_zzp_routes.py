@@ -74,12 +74,29 @@ def zzp_client(mock_invoice_service, mock_db):
          patch('services.module_registry.module_required', side_effect=_passthrough_module), \
          patch('database.DatabaseManager', return_value=mock_db):
         import importlib
+
+        import routes.zzp_debtor_routes as zd
         import routes.zzp_routes as zr
-        importlib.reload(zr)
+        import routes.zzp_time_routes as zt
+        import routes.zzp_trip_import_export_routes as zio
+        import routes.zzp_trip_routes as ztr
+
+        # The ZZP surface was split across FIVE blueprints (zzp / zzp_time / zzp_debtor /
+        # zzp_trip / zzp_trip_io) after these tests were written; reload every module so the
+        # passthrough auth/module decorators patched above are re-applied to each route.
+        for _mod in (zr, zt, zd, ztr, zio):
+            importlib.reload(_mod)
         zr._get_invoice_service = lambda: mock_invoice_service
         app = Flask(__name__)
         app.config['TESTING'] = True
-        app.register_blueprint(zr.zzp_bp)
+        for _bp in (
+            zr.zzp_bp,
+            zt.zzp_time_bp,
+            zd.zzp_debtor_bp,
+            ztr.zzp_trip_bp,
+            zio.zzp_trip_io_bp,
+        ):
+            app.register_blueprint(_bp)
         yield app.test_client()
 
 

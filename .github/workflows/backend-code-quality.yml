@@ -33,7 +33,7 @@ jobs:
           pip install -r requirements.txt
           # ruff pin MUST match backend/requirements-test.txt (the canonical source).
           # Bump both together, deliberately — a floating ruff can turn lint red overnight.
-          pip install ruff==0.16.5 vulture
+          pip install ruff==0.16.5 vulture==2.16
 
       - name: Ruff lint
         working-directory: backend

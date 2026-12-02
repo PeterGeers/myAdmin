@@ -5,6 +5,11 @@ Covers the two-tier error contract introduced by security-assessment-2026-10-19 
 Asserts: generic client_message returned, non-empty error_id, str(exc) never in body,
 status passthrough, include_success=False shape, and full-exception server-side
 logging (caplog + exc_info).
+
+Also covers ``handle_route_errors`` (the decorator form): envelope parity with the
+helper, the legacy bare two-key shape (``include_error_id=False``), status passthrough,
+success-path passthrough, ``functools.wraps`` identity, and the ``log_context``
+callable that keeps tenant/record context in the server log.
 """
 
 import logging
@@ -12,7 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from flask import Flask
+from flask import Flask, jsonify
 
 # Add src directory to Python path (mirrors backend/tests/conftest.py)
 backend_dir = Path(__file__).parent.parent
@@ -22,7 +27,12 @@ if str(src_dir) not in sys.path:
 if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
 
-from routes.error_responses import error_response, error_payload
+from routes.error_responses import (
+    error_payload,
+    error_response,
+    handle_route_errors,
+    legacy_handle_route_errors,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -209,3 +219,131 @@ class TestDefaultClientMessage:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+class TestHandleRouteErrors:
+    """Tests for the handle_route_errors decorator (one shared except per handler)."""
+
+    def test_returns_the_full_envelope_on_failure(self):
+        """Default: the error_response envelope, generic message, fresh error_id, 500."""
+
+        @handle_route_errors("Failed to save bookings")
+        def view():
+            raise ValueError("internal detail that must not leak")
+
+        body, status = view()
+
+        assert status == 500
+        assert body.json["success"] is False
+        assert body.json["error"] == "Failed to save bookings"
+        assert len(body.json["error_id"]) == 32
+        assert "internal detail" not in body.get_data(as_text=True)
+
+    def test_passes_the_success_path_through_untouched(self):
+        """A handler that does not raise returns its own response, unchanged."""
+
+        @handle_route_errors("unused")
+        def view():
+            return jsonify({"success": True}), 201
+
+        body, status = view()
+        assert status == 201
+        assert body.json == {"success": True}
+
+    def test_legacy_bare_shape_has_no_error_id(self):
+        """include_error_id=False reproduces the exact two-key zzp body."""
+
+        @handle_route_errors("An internal error occurred", include_error_id=False)
+        def view():
+            raise RuntimeError("boom")
+
+        body, status = view()
+
+        assert status == 500
+        assert body.json == {"success": False, "error": "An internal error occurred"}
+        assert "boom" not in body.get_data(as_text=True)
+
+    def test_include_success_false_returns_the_bare_error_shape(self):
+        @handle_route_errors("nope", include_error_id=False, include_success=False)
+        def view():
+            raise RuntimeError("boom")
+
+        body, _ = view()
+        assert body.json == {"error": "nope"}
+
+    def test_status_is_passed_through(self):
+        @handle_route_errors("unavailable", status=503)
+        def view():
+            raise RuntimeError("boom")
+
+        _, status = view()
+        assert status == 503
+
+    def test_callable_log_context_sees_the_handler_kwargs(self, caplog):
+        """The log line keeps the tenant/record context the old per-handler log carried."""
+
+        @handle_route_errors(
+            "An internal error occurred",
+            include_error_id=False,
+            log_context=lambda args, kwargs: (
+                f"update_vehicle error for {kwargs.get('tenant')}/{kwargs.get('vehicle_id')}"
+            ),
+        )
+        def view(tenant, vehicle_id):
+            raise ValueError("boom")
+
+        with caplog.at_level(logging.ERROR):
+            body, _ = view(tenant="acme", vehicle_id=42)
+
+        assert body.json == {"success": False, "error": "An internal error occurred"}
+        assert "update_vehicle error for acme/42: boom" in caplog.text
+        # The stack is logged server-side (the old per-handler line had none).
+        assert any(record.exc_info for record in caplog.records)
+
+    def test_default_log_context_is_the_view_name(self, caplog):
+        @handle_route_errors("x")
+        def create_vehicle():
+            raise ValueError("boom")
+
+        with caplog.at_level(logging.ERROR):
+            create_vehicle()
+
+        assert "create_vehicle" in caplog.text
+
+    def test_wraps_preserves_the_view_identity(self):
+        """functools.wraps keeps __name__ — the auth decorators key their log/audit on it."""
+
+        @handle_route_errors()
+        def create_vehicle():
+            return "ok"
+
+        assert create_vehicle.__name__ == "create_vehicle"
+
+class TestLegacyHandleRouteErrors:
+    """The preset used by the migrated zzp blueprints (bare two-key body + op context)."""
+
+    def test_two_key_body_and_joined_context(self, caplog):
+        @legacy_handle_route_errors("update_vehicle", "tenant", "vehicle_id")
+        def view(tenant, vehicle_id):
+            raise ValueError("boom")
+
+        with caplog.at_level(logging.ERROR):
+            body, status = view(tenant="acme", vehicle_id=42)
+
+        assert status == 500
+        assert body.json == {"success": False, "error": "An internal error occurred"}
+        assert "update_vehicle error for acme/42: boom" in caplog.text
+
+    def test_single_context_field_and_status_override(self, caplog):
+        @legacy_handle_route_errors("list_vehicles", "tenant", status=503)
+        def view(tenant):
+            raise RuntimeError("down")
+
+        with caplog.at_level(logging.ERROR):
+            body, status = view(tenant="acme")
+
+        assert status == 503
+        assert body.json == {"success": False, "error": "An internal error occurred"}
+        assert "list_vehicles error for acme: down" in caplog.text
+        assert "error_id" not in body.json
+

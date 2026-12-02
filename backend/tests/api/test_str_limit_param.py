@@ -1,15 +1,44 @@
 """Test the new limit parameter for STR invoice search"""
-import sys
 import os
+import sys
+
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 
-from flask import Flask
-from src.str_invoice_routes import str_invoice_bp
 import json
+from unittest.mock import patch
+
+from db_availability import database_available
+from flask import Flask
+
+from src.str_invoice_routes import str_invoice_bp
 
 pytestmark = [pytest.mark.api]
+
+# This asserts against REAL booking data (default limit 20, limit=all returns
+# MANY) for a specific tenant. It therefore needs BOTH a populated MySQL AND an
+# explicit opt-in — a bare `database_available()` is evaluated at COLLECTION time
+# and is order-dependent (importing `src.app` loads `.env` and flips DB reachability
+# mid-run). Gate on the opt-in so the suite is deterministic; set
+# RUN_LIVE_STR_LIMIT_TEST=1 against a populated DB to run it (steering 42).
+if os.environ.get("RUN_LIVE_STR_LIMIT_TEST") != "1" or not database_available():
+    pytest.skip(
+        "live-data STR limit test — needs a populated MySQL and "
+        "RUN_LIVE_STR_LIMIT_TEST=1 (see the #database skill / steering 42)",
+        allow_module_level=True,
+    )
+
+
+@pytest.fixture(autouse=True)
+def _authenticated_caller():
+    """Authenticate the requests (the route is @cognito_required + @tenant_required)."""
+    with patch("auth.cognito_utils.extract_user_credentials",
+               return_value=("test@example.com", ["STR_CRUD"], None)), \
+         patch("auth.tenant_context.get_current_tenant", return_value="PeterPrive"), \
+         patch("auth.tenant_context.get_user_tenants", return_value=["PeterPrive"]), \
+         patch("auth.tenant_context.validate_tenant_access", return_value=(True, None)):
+        yield
 
 def test_limit_parameter():
     """Test the limit parameter functionality"""
@@ -54,9 +83,9 @@ def test_limit_parameter():
         print(f"   ✓ limit=0 works - returned {count2} bookings\n")
         
         print("✅ All limit parameter tests passed!")
-        print(f"\nSummary:")
-        print(f"  - Default limit: 20 bookings max")
-        print(f"  - Custom limit: Works as expected")
+        print("\nSummary:")
+        print("  - Default limit: 20 bookings max")
+        print("  - Custom limit: Works as expected")
         print(f"  - No limit (all): Returns {count} bookings")
         print(f"  - Frontend can now load all {count} bookings on page load!")
 

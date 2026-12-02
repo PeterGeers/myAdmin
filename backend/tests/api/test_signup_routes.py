@@ -5,11 +5,11 @@ Tests for Trial Signup API endpoints using pytest with mocked dependencies.
 Covers all 3 endpoints: POST /api/signup, /api/signup/verify, /api/signup/resend
 """
 
-import pytest
 import json
-from unittest.mock import patch, MagicMock
-from flask import Flask
+from unittest.mock import MagicMock, patch
 
+import pytest
+from flask import Flask
 
 # ============================================================================
 # Fixtures
@@ -63,6 +63,26 @@ def client(app):
     return app.test_client()
 
 
+@pytest.fixture
+def signup_cursor():
+    """Patch the signup service's DatabaseManager and hand back its cursor.
+
+    ``SignupService`` now persists through ``DatabaseManager()`` — a
+    ``transaction()`` context manager (write) and ``get_cursor_only()`` (read) —
+    NOT the retired ``mysql.connector``. This wires both to one cursor so a test
+    can stage ``fetchone`` results exactly as before.
+    """
+    cursor = MagicMock()
+    cursor.fetchone.return_value = None
+    db = MagicMock()
+    db.get_cursor_only.return_value.__enter__ = MagicMock(return_value=cursor)
+    db.get_cursor_only.return_value.__exit__ = MagicMock(return_value=False)
+    db.transaction.return_value.__enter__ = MagicMock(return_value=(cursor, MagicMock()))
+    db.transaction.return_value.__exit__ = MagicMock(return_value=False)
+    with patch("services.signup_service.DatabaseManager", return_value=db):
+        yield cursor
+
+
 def _valid_signup_payload():
     """Return a valid signup request body"""
     return {
@@ -84,8 +104,7 @@ def _valid_signup_payload():
 # ============================================================================
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_signup_valid_201(mock_mysql, mock_boto3, client):
+def test_signup_valid_201(mock_boto3, client, signup_cursor):
     """Test valid signup returns 201 with userId"""
     # Mock Cognito sign_up
     mock_cognito = MagicMock()
@@ -93,10 +112,7 @@ def test_signup_valid_201(mock_mysql, mock_boto3, client):
     mock_boto3.client.return_value = mock_cognito
 
     # Mock DB connection
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
-    mock_conn.cursor.return_value = mock_cursor
-    mock_mysql.connect.return_value = mock_conn
+    mock_cursor = signup_cursor
 
     # Mock SNS (no-op)
     mock_cognito.publish = MagicMock()
@@ -114,11 +130,9 @@ def test_signup_valid_201(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_signup_missing_fields_422(mock_mysql, mock_boto3, client):
+def test_signup_missing_fields_422(mock_boto3, client, signup_cursor):
     """Test missing required fields returns 422"""
     mock_boto3.client.return_value = MagicMock()
-    mock_mysql.connect.return_value = MagicMock()
 
     resp = client.post('/api/signup',
         data=json.dumps({'email': 'test@example.com'}),
@@ -135,11 +149,9 @@ def test_signup_missing_fields_422(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_signup_invalid_email_422(mock_mysql, mock_boto3, client):
+def test_signup_invalid_email_422(mock_boto3, client, signup_cursor):
     """Test invalid email format returns 422"""
     mock_boto3.client.return_value = MagicMock()
-    mock_mysql.connect.return_value = MagicMock()
 
     payload = _valid_signup_payload()
     payload['email'] = 'not-an-email'
@@ -155,11 +167,9 @@ def test_signup_invalid_email_422(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_signup_terms_false_422(mock_mysql, mock_boto3, client):
+def test_signup_terms_false_422(mock_boto3, client, signup_cursor):
     """Test acceptedTerms=false returns 422"""
     mock_boto3.client.return_value = MagicMock()
-    mock_mysql.connect.return_value = MagicMock()
 
     payload = _valid_signup_payload()
     payload['acceptedTerms'] = False
@@ -175,8 +185,7 @@ def test_signup_terms_false_422(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_signup_duplicate_email_409(mock_mysql, mock_boto3, client):
+def test_signup_duplicate_email_409(mock_boto3, client, signup_cursor):
     """Test duplicate email returns 409"""
     from botocore.exceptions import ClientError
 
@@ -188,7 +197,6 @@ def test_signup_duplicate_email_409(mock_mysql, mock_boto3, client):
 
     mock_conn = MagicMock()
     mock_conn.cursor.return_value = MagicMock()
-    mock_mysql.connect.return_value = mock_conn
 
     resp = client.post('/api/signup',
         data=json.dumps(_valid_signup_payload()),
@@ -200,11 +208,9 @@ def test_signup_duplicate_email_409(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_signup_honeypot_200(mock_mysql, mock_boto3, client):
+def test_signup_honeypot_200(mock_boto3, client, signup_cursor):
     """Test honeypot filled returns silent 200"""
     mock_boto3.client.return_value = MagicMock()
-    mock_mysql.connect.return_value = MagicMock()
 
     payload = _valid_signup_payload()
     payload['honeypot'] = 'I am a bot'
@@ -221,12 +227,10 @@ def test_signup_honeypot_200(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_signup_invalid_csrf_403(mock_mysql, mock_boto3, signup_env, client):
+def test_signup_invalid_csrf_403(mock_boto3, signup_env, client, signup_cursor):
     """Test invalid CSRF token returns 403"""
     mock_cognito = MagicMock()
     mock_boto3.client.return_value = mock_cognito
-    mock_mysql.connect.return_value = MagicMock()
 
     # Reset singleton so it picks up the env with CSRF_SECRET set
     import routes.signup_routes as sr
@@ -243,11 +247,9 @@ def test_signup_invalid_csrf_403(mock_mysql, mock_boto3, signup_env, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_signup_invalid_property_range_422(mock_mysql, mock_boto3, client):
+def test_signup_invalid_property_range_422(mock_boto3, client, signup_cursor):
     """Test invalid propertyRange returns 422"""
     mock_boto3.client.return_value = MagicMock()
-    mock_mysql.connect.return_value = MagicMock()
 
     payload = _valid_signup_payload()
     payload['propertyRange'] = 'invalid'
@@ -262,11 +264,9 @@ def test_signup_invalid_property_range_422(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_signup_field_length_limits_422(mock_mysql, mock_boto3, client):
+def test_signup_field_length_limits_422(mock_boto3, client, signup_cursor):
     """Test field length limits (firstName > 50, companyName > 100)"""
     mock_boto3.client.return_value = MagicMock()
-    mock_mysql.connect.return_value = MagicMock()
 
     payload = _valid_signup_payload()
     payload['firstName'] = 'A' * 51
@@ -288,22 +288,18 @@ def test_signup_field_length_limits_422(mock_mysql, mock_boto3, client):
 # ============================================================================
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_verify_valid_200(mock_mysql, mock_boto3, client):
+def test_verify_valid_200(mock_boto3, client, signup_cursor):
     """Test valid verification returns 200 with redirectUrl"""
     mock_cognito = MagicMock()
     mock_cognito.confirm_sign_up.return_value = {}
     mock_boto3.client.return_value = mock_cognito
 
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
+    mock_cursor = signup_cursor
     # _get_pending_signup returns a pending row
     mock_cursor.fetchone.return_value = {
         'id': 1, 'email': 'test@example.com', 'status': 'pending',
         'first_name': 'Test', 'last_name': 'User'
     }
-    mock_conn.cursor.return_value = mock_cursor
-    mock_mysql.connect.return_value = mock_conn
 
     resp = client.post('/api/signup/verify',
         data=json.dumps({'email': 'test@example.com', 'code': '123456'}),
@@ -316,16 +312,12 @@ def test_verify_valid_200(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_verify_not_found_404(mock_mysql, mock_boto3, client):
+def test_verify_not_found_404(mock_boto3, client, signup_cursor):
     """Test verify with unknown email returns 404"""
     mock_boto3.client.return_value = MagicMock()
 
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
+    mock_cursor = signup_cursor
     mock_cursor.fetchone.return_value = None  # Not found
-    mock_conn.cursor.return_value = mock_cursor
-    mock_mysql.connect.return_value = mock_conn
 
     resp = client.post('/api/signup/verify',
         data=json.dumps({'email': 'unknown@example.com', 'code': '123456'}),
@@ -336,19 +328,15 @@ def test_verify_not_found_404(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_verify_already_verified_410(mock_mysql, mock_boto3, client):
+def test_verify_already_verified_410(mock_boto3, client, signup_cursor):
     """Test verify on already verified signup returns 410"""
     mock_boto3.client.return_value = MagicMock()
 
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
+    mock_cursor = signup_cursor
     mock_cursor.fetchone.return_value = {
         'id': 1, 'email': 'test@example.com', 'status': 'verified',
         'first_name': 'Test', 'last_name': 'User'
     }
-    mock_conn.cursor.return_value = mock_cursor
-    mock_mysql.connect.return_value = mock_conn
 
     resp = client.post('/api/signup/verify',
         data=json.dumps({'email': 'test@example.com', 'code': '123456'}),
@@ -359,8 +347,7 @@ def test_verify_already_verified_410(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_verify_invalid_code_400(mock_mysql, mock_boto3, client):
+def test_verify_invalid_code_400(mock_boto3, client, signup_cursor):
     """Test verify with wrong code returns 400"""
     from botocore.exceptions import ClientError
 
@@ -370,14 +357,11 @@ def test_verify_invalid_code_400(mock_mysql, mock_boto3, client):
         'ConfirmSignUp')
     mock_boto3.client.return_value = mock_cognito
 
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
+    mock_cursor = signup_cursor
     mock_cursor.fetchone.return_value = {
         'id': 1, 'email': 'test@example.com', 'status': 'pending',
         'first_name': 'Test', 'last_name': 'User'
     }
-    mock_conn.cursor.return_value = mock_cursor
-    mock_mysql.connect.return_value = mock_conn
 
     resp = client.post('/api/signup/verify',
         data=json.dumps({'email': 'test@example.com', 'code': '000000'}),
@@ -387,8 +371,7 @@ def test_verify_invalid_code_400(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_verify_expired_code_400(mock_mysql, mock_boto3, client):
+def test_verify_expired_code_400(mock_boto3, client, signup_cursor):
     """Test verify with expired code returns 400"""
     from botocore.exceptions import ClientError
 
@@ -398,14 +381,11 @@ def test_verify_expired_code_400(mock_mysql, mock_boto3, client):
         'ConfirmSignUp')
     mock_boto3.client.return_value = mock_cognito
 
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
+    mock_cursor = signup_cursor
     mock_cursor.fetchone.return_value = {
         'id': 1, 'email': 'test@example.com', 'status': 'pending',
         'first_name': 'Test', 'last_name': 'User'
     }
-    mock_conn.cursor.return_value = mock_cursor
-    mock_mysql.connect.return_value = mock_conn
 
     resp = client.post('/api/signup/verify',
         data=json.dumps({'email': 'test@example.com', 'code': '999999'}),
@@ -419,21 +399,17 @@ def test_verify_expired_code_400(mock_mysql, mock_boto3, client):
 # ============================================================================
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_resend_valid_200(mock_mysql, mock_boto3, client):
+def test_resend_valid_200(mock_boto3, client, signup_cursor):
     """Test valid resend returns 200"""
     mock_cognito = MagicMock()
     mock_cognito.resend_confirmation_code.return_value = {}
     mock_boto3.client.return_value = mock_cognito
 
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
+    mock_cursor = signup_cursor
     mock_cursor.fetchone.return_value = {
         'id': 1, 'email': 'test@example.com', 'status': 'pending',
         'last_resend_at': None
     }
-    mock_conn.cursor.return_value = mock_cursor
-    mock_mysql.connect.return_value = mock_conn
 
     resp = client.post('/api/signup/resend',
         data=json.dumps({'email': 'test@example.com'}),
@@ -444,16 +420,12 @@ def test_resend_valid_200(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_resend_not_found_404(mock_mysql, mock_boto3, client):
+def test_resend_not_found_404(mock_boto3, client, signup_cursor):
     """Test resend with unknown email returns 404"""
     mock_boto3.client.return_value = MagicMock()
 
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
+    mock_cursor = signup_cursor
     mock_cursor.fetchone.return_value = None
-    mock_conn.cursor.return_value = mock_cursor
-    mock_mysql.connect.return_value = mock_conn
 
     resp = client.post('/api/signup/resend',
         data=json.dumps({'email': 'unknown@example.com'}),
@@ -464,19 +436,15 @@ def test_resend_not_found_404(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_resend_already_verified_410(mock_mysql, mock_boto3, client):
+def test_resend_already_verified_410(mock_boto3, client, signup_cursor):
     """Test resend on verified signup returns 410"""
     mock_boto3.client.return_value = MagicMock()
 
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
+    mock_cursor = signup_cursor
     mock_cursor.fetchone.return_value = {
         'id': 1, 'email': 'test@example.com', 'status': 'verified',
         'last_resend_at': None
     }
-    mock_conn.cursor.return_value = mock_cursor
-    mock_mysql.connect.return_value = mock_conn
 
     resp = client.post('/api/signup/resend',
         data=json.dumps({'email': 'test@example.com'}),
@@ -487,20 +455,16 @@ def test_resend_already_verified_410(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_resend_rate_limited_429(mock_mysql, mock_boto3, client):
+def test_resend_rate_limited_429(mock_boto3, client, signup_cursor):
     """Test resend within 60 seconds returns 429"""
     from datetime import datetime, timedelta
     mock_boto3.client.return_value = MagicMock()
 
-    mock_conn = MagicMock()
-    mock_cursor = MagicMock()
+    mock_cursor = signup_cursor
     mock_cursor.fetchone.return_value = {
         'id': 1, 'email': 'test@example.com', 'status': 'pending',
         'last_resend_at': datetime.utcnow() - timedelta(seconds=10)  # 10s ago
     }
-    mock_conn.cursor.return_value = mock_cursor
-    mock_mysql.connect.return_value = mock_conn
 
     resp = client.post('/api/signup/resend',
         data=json.dumps({'email': 'test@example.com'}),
@@ -510,11 +474,9 @@ def test_resend_rate_limited_429(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_verify_missing_fields_422(mock_mysql, mock_boto3, client):
+def test_verify_missing_fields_422(mock_boto3, client, signup_cursor):
     """Test verify with missing email/code returns 422"""
     mock_boto3.client.return_value = MagicMock()
-    mock_mysql.connect.return_value = MagicMock()
 
     resp = client.post('/api/signup/verify',
         data=json.dumps({}),
@@ -525,11 +487,9 @@ def test_verify_missing_fields_422(mock_mysql, mock_boto3, client):
 
 
 @patch('services.signup_service.boto3')
-@patch('services.signup_service.mysql.connector')
-def test_resend_missing_email_422(mock_mysql, mock_boto3, client):
+def test_resend_missing_email_422(mock_boto3, client, signup_cursor):
     """Test resend with missing email returns 422"""
     mock_boto3.client.return_value = MagicMock()
-    mock_mysql.connect.return_value = MagicMock()
 
     resp = client.post('/api/signup/resend',
         data=json.dumps({}),

@@ -97,9 +97,8 @@ composes the builders + source seam above.
 
 from __future__ import annotations
 
-import json
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -115,6 +114,17 @@ from services._projection_config_builders import (
     build_config_scope_row,
 )
 
+# ── Write-decision diff + delete-reconcile + config#views cleanup (task 11) ────
+# The pure diff predicates and the two delete halves of the orchestrator now live in
+# cohesive sub-modules. They are MIXINS / re-exported names, so ``ProjectionSync`` keeps its
+# single instance identity, its ``self.table`` / ``self.reader`` seams and the sole-writer
+# guarantee (only the file changed).
+from services._projection_diff import (
+    _content_key,
+    _supersedes,
+)
+from services._projection_reconcile import ProjectionReconcileMixin
+
 # ── Pure per-user scopegrant#… builder (+ the module token the route layer references) ─
 from services._projection_scopegrant import (
     _SCOPEGRANT_MODULE,
@@ -128,6 +138,7 @@ from services._projection_source import (
     SourceProvider,
     TenantSource,
 )
+from services._projection_views_cleanup import ProjectionConfigViewsCleanupMixin
 from services.projection_builder import (
     ProjectionItem,
     build_projection_items,
@@ -166,90 +177,10 @@ class SyncResult:
         return self.written == 0 and self.deleted == 0
 
 
-def _supersedes(incoming_version: Any, stored_version: Any) -> bool:
-    """Return True iff ``incoming_version`` should overwrite ``stored_version``.
-
-    Monotonic rule (R5.6): write only when there is no stored version, or the
-    incoming version is **strictly greater** than the stored one. Equal or lower
-    versions are a no-op (idempotent, ordering-tolerant re-delivery). Comparison
-    is delegated to the values' natural ordering; incomparable types raise, which
-    is preferable to silently mis-ordering versions.
-    """
-    if stored_version is None:
-        return True
-    return incoming_version > stored_version
-
-
-# Bookkeeping attribute names EXCLUDED from the content comparison (R1.5,
-# design.md A3 step 2). ``version``/``updated_at`` are volatile recording/ordering
-# metadata, NOT semantic payload: a row whose semantic content is unchanged but
-# whose version advanced must NOT count as a "content change". The key attributes
-# (``tenant_id``/``sk``) are the item's identity, not payload, so they are excluded
-# too — the content key is computed per-key, so including them would be redundant
-# and would wrongly make two different keys' contents never compare equal.
-_CONTENT_EXCLUDED_ATTRS = frozenset(
-    {
-        schema.PARTITION_KEY_ATTR,
-        schema.SORT_KEY_ATTR,
-        schema.VERSION_ATTR,
-        "updated_at",
-    }
-)
-
-
-def _content_key(dynamo_item: Mapping[str, Any]) -> str:
-    """Return a canonical, stable content key for a (stored or incoming) item.
-
-    The WRITE DECISION is content-driven (R1.2/R1.3, design.md A3): two items are
-    "the same content" iff their SEMANTIC PAYLOAD is equal, independent of the
-    volatile ``version``/``updated_at`` bookkeeping (:data:`_CONTENT_EXCLUDED_ATTRS`)
-    and of the key attributes (identity, compared separately per-key). The payload
-    is canonicalised to a stable JSON string — ``sort_keys=True`` so attribute order
-    never matters, ``default=str`` so a ``Decimal`` / ``datetime`` left on a stored
-    row (DynamoDB numerics deserialize to ``Decimal``) renders deterministically.
-    ``ensure_ascii=False`` keeps unicode payloads (e.g. ``Overleden``) stable rather
-    than escaped.
-
-    General (R1.7): computed over the FLAT ``to_dynamodb_item()`` shape, so it
-    applies uniformly to ``config#fields`` / ``config#scope`` / ``config#mail`` and
-    every base/scopegrant row — not a status/``config#fields`` special case.
-
-    Args:
-        dynamo_item: A rendered DynamoDB item dict (incoming
-            :meth:`ProjectionItem.to_dynamodb_item` output, or a stored row read
-            back via ``get_item``).
-
-    Returns:
-        A canonical JSON string of the item's semantic payload (excluding
-        bookkeeping + key attrs). Equal strings ⇒ equal content ⇒ skip; different
-        strings ⇒ content differs ⇒ write.
-    """
-    payload = {
-        key: value
-        for key, value in dynamo_item.items()
-        if key not in _CONTENT_EXCLUDED_ATTRS
-    }
-    return json.dumps(
-        payload, sort_keys=True, default=str, ensure_ascii=False, separators=(",", ":")
-    )
-
-
-# NOTE (TASK 3.2, design.md A3 option (a)): the projection write carries NO
-# DynamoDB ``ConditionExpression``. The single-process Flask monolith drains its
-# projection queue SERIALLY (``projection_sync_trigger``), so there is no concurrent
-# second writer of a given key to guard against; the write decision is content-driven
-# (``_conditional_put``) and a datastore compare-and-set would only risk re-wedging a
-# row (an equal/lower incoming version blocking a real content change). The former
-# ``attribute_not_exists(#v) OR #v < :incoming`` guard was therefore removed.
-
-# The parameter namespace carrying the Members tenant-scope config the C2 builders
-# read. Mirrors ``_projection_config_builders._MEMBERS_PARAM_NAMESPACE`` (kept local
-# so the facade does not import a private name): used to evict this tenant's cached
-# members config before a build so the sync reads a non-stale source (R1.1, A2).
 _MEMBERS_PARAM_NAMESPACE = "members"
 
 
-class ProjectionSync:
+class ProjectionSync(ProjectionReconcileMixin, ProjectionConfigViewsCleanupMixin):
     """Sole writer of the governance projection table (design.md D3, T16).
 
     Reads governance rows (read-only), builds + validates projection items, and
@@ -545,241 +476,6 @@ class ProjectionSync:
         invalidate = getattr(param_svc, "invalidate_namespace", None)
         if callable(invalidate):
             invalidate(_MEMBERS_PARAM_NAMESPACE, tenant=administration)
-
-    def _reconcile_scopegrants(
-        self, administration: str, desired_items: Sequence[ProjectionItem]
-    ) -> int:
-        """Delete obsolete ``scopegrant#…`` rows for one tenant (ODx4b, task 3.5).
-
-        Computes the DESIRED set of ``scopegrant#<email>#<dimension>`` sort keys
-        (from :func:`build_scopegrant_rows` over the tenant's ``user_tenant_scope``)
-        and deletes every STORED ``scopegrant#…`` row whose sort key is NOT in that
-        set. This is what makes REMOVALS and DOWNGRADES propagate — a version bump
-        alone can only supersede a present row, never delete an orphaned one.
-
-        Tenant-scoped (Property 1/2): the stored rows are read with a ``query`` on
-        this tenant's partition (``tenant_id = administration``) filtered to
-        ``begins_with(sk, 'scopegrant#')``, so the reconcile never addresses — let
-        alone deletes — another tenant's partition. Confined to the ``scopegrant#…``
-        SK space: non-scopegrant rows (``tenant``/``module#*``/``role#*``/
-        ``config#*``) are never listed and never deleted (they have their own
-        lifecycle, out of s5d's scope).
-
-        Idempotent: on an unchanged re-sync the stored set equals the desired set,
-        so nothing is deleted; deleting an already-absent row would be a harmless
-        no-op regardless.
-
-        Args:
-            administration: The tenant scope (partition key) to reconcile.
-            desired_items: The DESIRED scopegrant items just built for this tenant.
-
-        Returns:
-            The count of obsolete ``scopegrant#…`` rows deleted.
-        """
-        desired_sks = {item.sort_key for item in desired_items}
-        deleted = 0
-        for stored_sk in self._list_scopegrant_sort_keys(administration):
-            if stored_sk in desired_sks:
-                continue
-            self.table.delete_item(Key=schema.build_key(administration, stored_sk))
-            deleted += 1
-        return deleted
-
-    def _list_scopegrant_sort_keys(self, administration: str) -> list[str]:
-        """Return the stored ``scopegrant#…`` sort keys for one tenant.
-
-        Queries only THIS tenant's partition (``tenant_id = administration``) with
-        a ``begins_with(sk, 'scopegrant#')`` key condition, so the read is
-        tenant-scoped (Property 1/2) and confined to the ``scopegrant#…`` SK space
-        (no other record type is listed). Paginates via ``LastEvaluatedKey`` so a
-        tenant with many grants is fully reconciled.
-
-        Args:
-            administration: The tenant scope (partition key) to list.
-
-        Returns:
-            The stored ``scopegrant#…`` sort-key values (possibly empty).
-        """
-        scopegrant_prefix = schema.RECORD_TYPE_SCOPEGRANT + schema.SORT_KEY_SEPARATOR
-        query_kwargs: dict[str, Any] = {
-            "KeyConditionExpression": ("#pk = :pk AND begins_with(#sk, :sk_prefix)"),
-            "ExpressionAttributeNames": {
-                "#pk": schema.PARTITION_KEY_ATTR,
-                "#sk": schema.SORT_KEY_ATTR,
-            },
-            "ExpressionAttributeValues": {
-                ":pk": administration,
-                ":sk_prefix": scopegrant_prefix,
-            },
-        }
-        sort_keys: list[str] = []
-        while True:
-            response = self.table.query(**query_kwargs)
-            if not isinstance(response, Mapping):
-                break
-            for row in response.get("Items", ()) or ():
-                if not isinstance(row, Mapping):
-                    continue
-                sort_key = row.get(schema.SORT_KEY_ATTR)
-                if isinstance(sort_key, str) and sort_key.startswith(scopegrant_prefix):
-                    sort_keys.append(sort_key)
-            last_key = response.get("LastEvaluatedKey")
-            if not last_key:
-                break
-            query_kwargs["ExclusiveStartKey"] = last_key
-        return sort_keys
-
-    def _reconcile_role_grants(
-        self, administration: str, desired_items: Sequence[ProjectionItem]
-    ) -> int:
-        """Delete obsolete ``role#<email>#<role>`` rows for one tenant (Deliverable #2).
-
-        Computes the DESIRED set of ``role#<email>#<role>`` sort keys (from the
-        projection items built over the tenant's ``user_tenant_roles``) and deletes
-        every STORED ``role#…`` row whose sort key is NOT in that set. This is what
-        makes ROLE REMOVALS propagate — a version bump alone can only supersede a
-        present row, never delete an orphaned one.
-
-        Tenant-scoped (Property 1/2): the stored rows are read with a ``query`` on
-        this tenant's partition (``tenant_id = administration``) filtered to
-        ``begins_with(sk, 'role#')``, so the reconcile never addresses — let
-        alone deletes — another tenant's partition. Confined to the ``role#…`` SK
-        space: non-role rows (``tenant``/``module#*``/``config#*``/``scopegrant#…``)
-        are never listed and never deleted (they have their own lifecycle).
-
-        Idempotent: on an unchanged re-sync the stored set equals the desired set,
-        so nothing is deleted; deleting an already-absent row would be a harmless
-        no-op regardless.
-
-        Args:
-            administration: The tenant scope (partition key) to reconcile.
-            desired_items: The DESIRED role items just built for this tenant.
-
-        Returns:
-            The count of obsolete ``role#…`` rows deleted.
-        """
-        desired_sks = {item.sort_key for item in desired_items}
-        deleted = 0
-        for stored_sk in self._list_role_sort_keys(administration):
-            if stored_sk in desired_sks:
-                continue
-            self.table.delete_item(Key=schema.build_key(administration, stored_sk))
-            deleted += 1
-        return deleted
-
-    def _list_role_sort_keys(self, administration: str) -> list[str]:
-        """Return the stored ``role#…`` sort keys for one tenant.
-
-        Queries only THIS tenant's partition (``tenant_id = administration``) with
-        a ``begins_with(sk, 'role#')`` key condition, so the read is tenant-scoped
-        (Property 1/2) and confined to the ``role#…`` SK space (no other record type
-        is listed). Paginates via ``LastEvaluatedKey`` so a tenant with many roles is
-        fully reconciled.
-
-        Args:
-            administration: The tenant scope (partition key) to list.
-
-        Returns:
-            The stored ``role#…`` sort-key values (possibly empty).
-        """
-        role_prefix = schema.RECORD_TYPE_ROLE + schema.SORT_KEY_SEPARATOR
-        query_kwargs: dict[str, Any] = {
-            "KeyConditionExpression": ("#pk = :pk AND begins_with(#sk, :sk_prefix)"),
-            "ExpressionAttributeNames": {
-                "#pk": schema.PARTITION_KEY_ATTR,
-                "#sk": schema.SORT_KEY_ATTR,
-            },
-            "ExpressionAttributeValues": {
-                ":pk": administration,
-                ":sk_prefix": role_prefix,
-            },
-        }
-        sort_keys: list[str] = []
-        while True:
-            response = self.table.query(**query_kwargs)
-            if not isinstance(response, Mapping):
-                break
-            for row in response.get("Items", ()) or ():
-                if not isinstance(row, Mapping):
-                    continue
-                sort_key = row.get(schema.SORT_KEY_ATTR)
-                if isinstance(sort_key, str) and sort_key.startswith(role_prefix):
-                    sort_keys.append(sort_key)
-            last_key = response.get("LastEvaluatedKey")
-            if not last_key:
-                break
-            query_kwargs["ExclusiveStartKey"] = last_key
-        return sort_keys
-
-    def delete_config_views_residue(
-        self, administrations: Sequence[str], *, dry_run: bool = True
-    ) -> dict[str, int]:
-        """Delete stored ``config#views`` PROJECTION residue per tenant (R2.1/R2.6).
-
-        Phase 2 step (d): ``config#views`` (the retired Members ``view_contexts``
-        column-layouts) is NO LONGER emitted — the builder was removed and the sync
-        never produces the row (``config#views`` would even fail
-        :func:`validate_items` now). BUT a stored row written BEFORE retirement is
-        ORPHANED: unlike ``scopegrant#…`` rows (swept by
-        :meth:`_reconcile_scopegrants`), ``config#*`` rows are UPSERT-ONLY — the
-        reconcile is confined to the ``scopegrant#…`` SK space and never deletes a
-        ``config#*`` row (see
-        ``test_sync_reconcile_never_deletes_non_scopegrant_rows``). So an orphaned
-        ``config#views`` row is never swept automatically; this explicit, tenant-scoped
-        cleanup removes it.
-
-        Tenant-scoped (Property 1/2, R5.4): each tenant's row is addressed by its own
-        partition key (``build_key(administration, 'config#views')``) via ``get_item``
-        — the loop never addresses another tenant's partition. Confined to the single
-        ``config#views`` SK per tenant: no other record type is read or deleted.
-
-        Idempotent (R2.1): a tenant with no residue contributes 0; a re-run after a
-        successful apply finds nothing and deletes 0 — a safe no-op.
-
-        ``dry_run`` is the DEFAULT: a dry run COUNTS the present residue rows and makes
-        NO write; pass ``dry_run=False`` to actually ``delete_item`` them. Mirrors the
-        ``--dry-run`` contract of the companion MySQL migration
-        (``retire_members_view_contexts.py``) — but this touches the DynamoDB projection
-        table, not MySQL, so it lives with the sole-writer of that table (here), not in
-        a MySQL migration.
-
-        Args:
-            administrations: The tenant scopes to clean. No tenant name is hardcoded —
-                the caller supplies the tenants from the data (`31` Data Ownership).
-            dry_run: When True (default), only count; when False, delete.
-
-        Returns:
-            A summary dict ``{"scanned": <rows present>, "deleted": <rows deleted>}``.
-            ``deleted`` is 0 on a dry run.
-        """
-        views_sk = schema.build_sort_key(
-            schema.RECORD_TYPE_CONFIG, schema.CONFIG_ID_VIEWS
-        )
-        scanned = 0
-        deleted = 0
-        for administration in administrations:
-            key = schema.build_key(administration, views_sk)
-            response = self.table.get_item(Key=key)
-            stored = response.get("Item") if isinstance(response, Mapping) else None
-            if not stored:
-                continue
-            scanned += 1
-            logger.info(
-                "config#views residue present for tenant %r%s",
-                administration,
-                " (dry run — not deleting)" if dry_run else "",
-            )
-            if dry_run:
-                continue
-            self.table.delete_item(Key=key)
-            deleted += 1
-        logger.info(
-            "config#views residue cleanup %s: %d scanned, %d deleted.",
-            "DRY RUN" if dry_run else "APPLIED",
-            scanned,
-            deleted,
-        )
-        return {"scanned": scanned, "deleted": deleted}
 
     def _stored_item(self, item: ProjectionItem) -> Mapping[str, Any] | None:
         """Return the FULL currently-stored row for ``item``'s key, or ``None``.

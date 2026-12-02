@@ -8,9 +8,11 @@ import type { PLRecord } from '../types/financialReports';
 
 /**
  * Format a numeric amount for display based on the selected format.
- * Uses nl-NL locale with € prefix.
+ * Uses the nl-NL locale with a € prefix. `format` defaults to 2dec (two decimals with
+ * thousands separators), the shape the banking hook and most report call sites use, so this is
+ * the ONE money formatter: `hooks/useBankingState` re-exports it instead of copying this case.
  */
-export function formatAmount(amount: number, format: string): string {
+export function formatAmount(amount: number, format: string = '2dec'): string {
   const num = Number(amount) || 0;
 
   switch (format) {

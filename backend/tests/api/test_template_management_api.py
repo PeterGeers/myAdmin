@@ -10,11 +10,12 @@ These tests verify:
 - Rate limiting (if implemented)
 """
 
-import sys
-import os
-import pytest
 import json
-from unittest.mock import Mock, patch, MagicMock
+import os
+import sys
+from unittest.mock import Mock, patch
+
+import pytest
 
 # Set TEST_MODE before importing app
 os.environ['TEST_MODE'] = 'true'
@@ -23,8 +24,6 @@ os.environ['TEST_MODE'] = 'true'
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
 from app import app
-from database import DatabaseManager
-
 
 # Test configuration
 TEST_ADMINISTRATION = 'TestTenant'
@@ -43,9 +42,9 @@ def client():
 def mock_auth_and_tenant():
     """Mock all authentication and tenant context functions at route level"""
     with patch('auth.cognito_utils.extract_user_credentials') as mock_extract, \
-         patch('tenant_admin_routes.get_current_tenant') as mock_get_tenant, \
-         patch('tenant_admin_routes.get_user_tenants') as mock_get_tenants, \
-         patch('tenant_admin_routes.is_tenant_admin') as mock_is_admin:
+         patch('auth.tenant_context.get_current_tenant') as mock_get_tenant, \
+         patch('auth.tenant_context.get_user_tenants') as mock_get_tenants, \
+         patch('auth.tenant_context.is_tenant_admin') as mock_is_admin:
         
         # Setup default return values
         mock_extract.return_value = (TEST_USER_EMAIL, ['Tenant_Admin'], None)

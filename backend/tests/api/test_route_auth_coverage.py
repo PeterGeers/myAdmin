@@ -61,6 +61,9 @@ PUBLIC_ENDPOINTS = {
     # Static predefined config definitions from a bundled JSON file (no tenant data).
     "config.get_ledger_parameters": "static ledger parameter definitions (bundled JSON)",
     "config.get_members_parameters": "static members parameter definitions (bundled JSON)",
+    # Public deployment/environment descriptor (read-only; no secrets). Code-quality
+    # task 5 keeps environment_routes.py public and leak-free by design.
+    "environment.get_environment_report": "public environment/deployment descriptor (no secrets)",
     # Public landing-page CMS endpoints (anonymous visitors).
     "landing_page.submit_contact": "public landing contact form",
     "landing_page.resolve_slug": "public landing slug resolution",

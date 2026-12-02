@@ -8,8 +8,24 @@ Tests the tenant filtering implementation for:
 import pytest
 import json
 import base64
+from unittest.mock import patch
 from flask import Flask
 from bnb_routes import bnb_bp
+
+
+@pytest.fixture(autouse=True)
+def _resolve_roles_without_db():
+    """Resolve tenant roles from the JWT path, never the role store.
+
+    `@cognito_required` resolves a user's roles through
+    `auth.role_cache.get_tenant_roles`, which queries the database. On a box
+    without MySQL (CI) that raises `RoleDivergenceError` BEFORE the view runs,
+    which turned every case here into an error rather than the 200/403 the
+    contract allows. Patching the resolver lets these tests exercise the
+    route's own tenant-filtering logic instead of the role store.
+    """
+    with patch('auth.role_cache.get_tenant_roles', return_value=['STR_Read']):
+        yield
 
 
 class TestBnbListingDataTenantFiltering:

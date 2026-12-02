@@ -9,54 +9,45 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "..", "src"))
 
 pytestmark = [pytest.mark.api]
 
-# Mock the decorators before importing the routes
-with (
-    patch("auth.cognito_utils.cognito_required") as mock_cognito,
-    patch("auth.tenant_context.tenant_required") as mock_tenant,
-):
-    # Make decorators pass through and inject required parameters
-    def mock_cognito_decorator(required_permissions=None):
-        def decorator(f):
-            def wrapper(*args, **kwargs):
-                return f(
-                    user_email="test@example.com",
-                    user_roles=["Finance_CRUD"],
-                    *args,
-                    **kwargs,
-                )
-
-            wrapper.__name__ = f.__name__
-            return wrapper
-
-        return decorator
-
-    def mock_tenant_decorator():
-        def decorator(f):
-            def wrapper(*args, **kwargs):
-                return f(
-                    tenant="GoodwinSolutions",
-                    user_tenants=["GoodwinSolutions", "PeterPrive"],
-                    *args,
-                    **kwargs,
-                )
-
-            wrapper.__name__ = f.__name__
-            return wrapper
-
-        return decorator
-
-    mock_cognito.side_effect = mock_cognito_decorator
-    mock_tenant.side_effect = mock_tenant_decorator
-
-    from reporting_routes import ReportingService, reporting_bp
-
+# Import the blueprints with their REAL auth decorators and authenticate requests via the
+# fixture below. The previous design patched `cognito_required` / `tenant_required` at
+# IMPORT time, which only worked if THIS module happened to be the first to import the
+# shared blueprints — once another suite imported them (Python caches modules) the
+# already-wrapped views enforced auth and every request 401'd. A fixture is order-
+# independent and, unlike a module reload, does not mutate the shared module for other
+# suites (task 22: `tests/api` must be self-isolating).
 from flask import Flask
+
+from reporting_routes import ReportingService, reporting_bp
+from routes.financial_reporting_routes import financial_reporting_bp
+
+
+@pytest.fixture(autouse=True)
+def _authenticated_caller():
+    """Authenticate every request here as a GoodwinSolutions ``Finance_CRUD`` caller.
+
+    Mirrors what the old import-time decorator mocks injected (email / roles / tenant /
+    user_tenants), but through the REAL decorators so the module can be imported in any
+    order. ``auth.role_cache.get_tenant_roles`` stays pinned by the directory conftest.
+    """
+    with (
+        patch(
+            "auth.cognito_utils.extract_user_credentials",
+            return_value=("test@example.com", ["Finance_CRUD"], None),
+        ),
+        patch("auth.tenant_context.get_current_tenant", return_value="GoodwinSolutions"),
+        patch(
+            "auth.tenant_context.get_user_tenants",
+            return_value=["GoodwinSolutions", "PeterPrive"],
+        ),
+    ):
+        yield
 
 
 class TestReportingService:
     @patch("reporting_routes.DatabaseManager")
     def test_init_uses_fixed_mutaties_table(self, mock_db):
-        # Phase-3 task 16: `test_mode` is removed from ReportingService. The schema
+        # `test_mode` is removed from ReportingService. The schema
         # is always `finance` (environment selected by APP_ENV), so the table name
         # is fixed to `mutaties` — there is no `mutaties_test` switch anymore.
         service = ReportingService()
@@ -66,23 +57,24 @@ class TestReportingService:
 
     @patch("reporting_routes.DatabaseManager")
     def test_get_cursor_context_manager(self, mock_db):
-        mock_conn = Mock()
         mock_cursor = Mock()
-        # The class get_cursor now delegates to self.db.get_cursor(), which is a
-        # context manager yielding (cursor, conn). It re-yields only the cursor.
-        mock_db.return_value.get_cursor.return_value.__enter__ = Mock(
-            return_value=(mock_cursor, mock_conn)
+        # The service reads through `self.db.get_cursor_only()` - the connection-free READ
+        # accessor (steering 31) - which yields ONLY the cursor, so there is no `conn` to mock.
+        mock_db.return_value.get_cursor_only.return_value.__enter__ = Mock(
+            return_value=mock_cursor
         )
-        mock_db.return_value.get_cursor.return_value.__exit__ = Mock(return_value=False)
+        mock_db.return_value.get_cursor_only.return_value.__exit__ = Mock(return_value=False)
 
         service = ReportingService()
 
         with service.get_cursor() as cursor:
             assert cursor == mock_cursor
 
-        # Lifecycle (close) is owned by the manager's get_cursor context manager.
-        mock_db.return_value.get_cursor.return_value.__enter__.assert_called_once()
-        mock_db.return_value.get_cursor.return_value.__exit__.assert_called_once()
+        # Lifecycle (close) is owned by the manager's get_cursor_only context manager, and the
+        # write-capable accessor must NOT be used on this read path.
+        mock_db.return_value.get_cursor_only.return_value.__enter__.assert_called_once()
+        mock_db.return_value.get_cursor_only.return_value.__exit__.assert_called_once()
+        mock_db.return_value.get_cursor.assert_not_called()
 
     def test_build_where_clause_empty_conditions(self):
         service = ReportingService()
@@ -130,7 +122,6 @@ class TestReportingService:
 
     @patch("reporting_routes.DatabaseManager")
     def test_get_str_revenue_summary_success(self, mock_db):
-        mock_conn = Mock()
         mock_cursor = Mock()
         mock_cursor.fetchall.return_value = [
             {
@@ -140,11 +131,11 @@ class TestReportingService:
                 "gross_revenue": 5000.0,
             }
         ]
-        # Read now goes through self.db.get_cursor() -> (cursor, conn).
-        mock_db.return_value.get_cursor.return_value.__enter__ = Mock(
-            return_value=(mock_cursor, mock_conn)
+        # Read now goes through self.db.get_cursor_only() -> cursor (no conn).
+        mock_db.return_value.get_cursor_only.return_value.__enter__ = Mock(
+            return_value=mock_cursor
         )
-        mock_db.return_value.get_cursor.return_value.__exit__ = Mock(return_value=False)
+        mock_db.return_value.get_cursor_only.return_value.__exit__ = Mock(return_value=False)
 
         service = ReportingService()
         result = service.get_str_revenue_summary("2023-01-01", "2023-12-31")
@@ -156,7 +147,7 @@ class TestReportingService:
 
     @patch("reporting_routes.DatabaseManager")
     def test_get_str_revenue_summary_error(self, mock_db):
-        mock_db.return_value.get_cursor.side_effect = Exception("Database error")
+        mock_db.return_value.get_cursor_only.side_effect = Exception("Database error")
 
         service = ReportingService()
         result = service.get_str_revenue_summary("2023-01-01", "2023-12-31")
@@ -175,12 +166,22 @@ class TestReportingRoutes:
     def app(self):
         app = Flask(__name__)
         app.register_blueprint(reporting_bp, url_prefix="/api/reporting")
+        # The reporting surface is split across TWO blueprints now: `/balance-data`,
+        # `/trends-data` and `/reference-analysis` live in `financial_reporting_bp`
+        # (src/routes/financial_reporting_routes.py). Register both on the same prefix,
+        # exactly as src/app.py does (url_prefix="/api/reports" there).
+        app.register_blueprint(financial_reporting_bp, url_prefix="/api/reporting")
         app.config["TESTING"] = True
         return app
 
     @pytest.fixture
     def client(self, app):
-        return app.test_client()
+        c = app.test_client()
+        # Send a Bearer token on every request so @tenant_required reads the caller's
+        # tenants (patched by `_authenticated_caller`) instead of 403-ing on a missing
+        # Authorization header.
+        c.environ_base = {**(c.environ_base or {}), "HTTP_AUTHORIZATION": "Bearer test-token"}
+        return c
 
     @patch("reporting_routes.ReportingService")
     def test_get_str_revenue_success(self, mock_service, client):
@@ -238,7 +239,11 @@ class TestReportingRoutes:
         assert data["success"] is True
         assert len(data["data"]) == 1
 
-    @patch("reporting_routes.ReportingService")
+    # These three endpoints moved to `routes/financial_reporting_routes.py`, whose handlers
+    # build a `FinancialReportingService` - patching the OLD `reporting_routes.ReportingService`
+    # symbol left the real service (and a real DatabaseManager) running, which is what turned
+    # these into 500s once the blueprint was registered again.
+    @patch("routes.financial_reporting_routes.FinancialReportingService")
     def test_get_balance_data_success(self, mock_service, client):
         mock_cursor = Mock()
         mock_cursor.fetchall.return_value = [
@@ -256,7 +261,11 @@ class TestReportingRoutes:
         assert data["success"] is True
         assert len(data["data"]) == 1
 
-    @patch("reporting_routes.ReportingService")
+    # These three endpoints moved to `routes/financial_reporting_routes.py`, whose handlers
+    # build a `FinancialReportingService` - patching the OLD `reporting_routes.ReportingService`
+    # symbol left the real service (and a real DatabaseManager) running, which is what turned
+    # these into 500s once the blueprint was registered again.
+    @patch("routes.financial_reporting_routes.FinancialReportingService")
     def test_get_trends_data_success(self, mock_service, client):
         mock_cursor = Mock()
         mock_cursor.fetchall.return_value = [
@@ -421,7 +430,11 @@ class TestReportingRoutes:
         assert data["summary"][0]["total_amount"] == 100.0
         assert len(data["transactions"]) == 2
 
-    @patch("reporting_routes.ReportingService")
+    # These three endpoints moved to `routes/financial_reporting_routes.py`, whose handlers
+    # build a `FinancialReportingService` - patching the OLD `reporting_routes.ReportingService`
+    # symbol left the real service (and a real DatabaseManager) running, which is what turned
+    # these into 500s once the blueprint was registered again.
+    @patch("routes.financial_reporting_routes.FinancialReportingService")
     def test_get_reference_analysis_success(self, mock_service, client):
         mock_cursor = Mock()
         mock_cursor.fetchall.side_effect = [

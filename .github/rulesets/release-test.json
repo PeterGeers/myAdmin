@@ -1,5 +1,5 @@
 {
-  "_note": "Committed copy of GitHub ruleset 28312125: the TEST gate for refs/heads/test. PR-only (merge or squash), required checks CodeQL x3 + GitGuardian, zero bypass actors. See steering 43-cicd-deploys.md.",
+  "_note": "Committed copy of GitHub ruleset 28312125: the TEST gate for refs/heads/test. PR-only (merge or squash), required checks CodeQL x3 + GitGuardian + Backend Gate (pr-gate.yml), zero bypass actors. See steering 43-cicd-deploys.md.",
   "id": 28312125,
   "name": "release-test",
   "target": "branch",
@@ -53,6 +53,9 @@
           },
           {
             "context": "GitGuardian Security Checks"
+          },
+          {
+            "context": "Backend Gate"
           }
         ]
       }

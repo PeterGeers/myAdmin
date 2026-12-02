@@ -6,7 +6,7 @@ closed-period 400, error 500). Routes delegate to the service layer, so the
 services are mocked; the tests assert the route's own observable behavior and
 tenant handling.
 
-Isolation pattern (mirrors tests/api/test_zzp_phase1_routes.py): the auth
+Isolation pattern (mirrors tests/api/test_zzp_field_config_routes.py): the auth
 decorators are patched to pass through and inject the Flask-plane context
 (user_email, user_roles, tenant='TestTenant', user_tenants), the route module is
 reloaded so the passthroughs apply, and the blueprint is mounted on a bare Flask

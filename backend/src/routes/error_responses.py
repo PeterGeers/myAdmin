@@ -38,12 +38,29 @@ Two legacy response shapes are supported:
 ``error_payload`` returns the plain ``dict`` (no ``jsonify``) for callers that
 build the response themselves — e.g. Server-Sent-Events generators that
 ``json.dumps`` an error frame rather than returning a Flask response.
+
+``handle_route_errors`` is the DECORATOR form of the same contract, for the far more
+common case where a handler wraps its whole body in ``try: ... except Exception as e:
+logger.error(...); return <error response>``. Applied directly above the view (so it
+sits INSIDE the auth decorators and only ever sees body failures):
+
+    @zzp_bp.route("/api/zzp/vehicles", methods=["POST"])
+    @cognito_required(required_permissions=["zzp_crud"])
+    @handle_route_errors("An internal error occurred", include_error_id=False)
+    def create_vehicle(tenant):
+        ...
+
+``include_error_id=False`` reproduces the legacy bare ``{"success": False, "error": ...}``
+shape (no correlation id) that a handful of route modules still serve; leave it at the
+default ``True`` for the full ``error_response`` envelope.
 """
 
 from __future__ import annotations
 
+import functools
 import logging
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 from flask import jsonify
@@ -160,3 +177,129 @@ def error_response(
         log_context=log_context,
     )
     return jsonify(body), status
+
+
+def handle_route_errors(
+    client_message: str = _DEFAULT_CLIENT_MESSAGE,
+    *,
+    status: int = 500,
+    include_success: bool = True,
+    include_error_id: bool = True,
+    log_context: str | Callable[[tuple, dict], str] | None = None,
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Decorator form of :func:`error_response`: one shared ``except`` for a handler.
+
+    Replaces the copy-pasted envelope every route used to carry around its body::
+
+        def create_vehicle(...):
+            try:
+                ...
+            except Exception as e:
+                logger.error("create_vehicle error for %s: %s", tenant, e)
+                return jsonify({"success": False, "error": "An internal error occurred"}), 500
+
+    with a single declaration::
+
+        @handle_route_errors(
+            "An internal error occurred",
+            include_error_id=False,
+            log_context=lambda args, kwargs: f"create_vehicle error for {kwargs.get('tenant')}",
+        )
+        def create_vehicle(...):
+            ...
+
+    Apply it DIRECTLY ABOVE the view function, i.e. BELOW ``@cognito_required`` /
+    ``@tenant_required``. Those decorators inject ``user_email`` / ``user_roles`` /
+    ``tenant`` / ``user_tenants`` as keyword arguments *before* calling the wrapped
+    function, so an outermost error decorator would turn a 401/403 into a 500. As the
+    innermost decorator it sees exactly what the old ``try`` block saw: the handler body.
+
+    Args:
+        client_message: Generic, caller-safe message returned to the client. Never
+            pass ``str(exc)`` here.
+        status: HTTP status code (default 500, matching every migrated site).
+        include_success: Include ``"success": False`` in the body (default), or return
+            the bare ``{"error": ...}`` shape.
+        include_error_id: ``True`` (default) returns the full :func:`error_response`
+            envelope (``error`` + ``error_id``, id also logged). ``False`` reproduces
+            the legacy two-key ``{"success": False, "error": ...}`` shape that the zzp
+            blueprints still serve; the exception is still logged with its stack, but
+            without a client-visible correlation id.
+        log_context: Static label for the server log line, or a callable
+            ``(args, kwargs) -> str`` evaluated at failure time so the log keeps the
+            request context (tenant / record id) the old per-handler log line carried.
+            Defaults to the view function's name.
+
+    Returns:
+        A decorator that returns ``(flask.Response, status)`` on any uncaught exception.
+    """
+
+    def decorator(view: Callable[..., Any]) -> Callable[..., Any]:
+        @functools.wraps(view)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            try:
+                return view(*args, **kwargs)
+            except Exception as exc:
+                context = (
+                    log_context(args, kwargs) if callable(log_context) else log_context
+                )
+                context = context or view.__name__
+                if include_error_id:
+                    return error_response(
+                        exc,
+                        client_message,
+                        status=status,
+                        include_success=include_success,
+                        log_context=context,
+                    )
+                # Legacy bare shape: no client-visible correlation id, but the
+                # server log still carries the message and the full stack.
+                logger.error("%s: %s", context, exc, exc_info=exc)
+                body: dict[str, Any] = {"success": False} if include_success else {}
+                body["error"] = client_message or _DEFAULT_CLIENT_MESSAGE
+                return jsonify(body), status
+
+        return wrapper
+
+    return decorator
+
+
+def legacy_handle_route_errors(
+    operation: str,
+    *context_fields: str,
+    status: int = 500,
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Preset of :func:`handle_route_errors` for the legacy two-key route modules.
+
+    The zzp blueprints serve ``{"success": False, "error": "An internal error occurred"}``
+    (no ``error_id``) and each used to log ``<operation> error for <field>/<field>: <exc>``.
+    This collapses that whole convention into a one-line declaration::
+
+        @legacy_handle_route_errors("update_vehicle", "tenant", "vehicle_id")
+        def update_vehicle(...):
+
+    which logs exactly ``update_vehicle error for <tenant>/<vehicle_id>`` plus the stack,
+    and returns the same two-key body with ``status`` (500 by default).
+
+    Args:
+        operation: The view/operation name used in the server log line.
+        *context_fields: Handler parameter names (injected by ``@tenant_required`` etc.)
+            to render after ``for``, joined by ``/`` — the same shape the hand-written
+            log lines carried.
+        status: HTTP status code for the error response.
+    """
+
+    def _context(args: tuple, kwargs: dict) -> str:
+        rendered = (
+            "/".join(str(kwargs.get(field)) for field in context_fields)
+            if context_fields
+            else ""
+        )
+        return f"{operation} error for {rendered}" if rendered else f"{operation} error"
+
+    return handle_route_errors(
+        "An internal error occurred",
+        status=status,
+        include_error_id=False,
+        log_context=_context,
+    )

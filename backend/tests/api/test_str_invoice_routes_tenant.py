@@ -4,11 +4,13 @@ Working STR Invoice routes tenant filtering tests
 Tests tenant filtering functionality for STR invoice operations using proper authentication
 """
 
-import pytest
-import json
 import base64
-from unittest.mock import patch, MagicMock
+import json
+from unittest.mock import MagicMock, patch
+
+import pytest
 from flask import Flask
+
 from str_invoice_routes import str_invoice_bp
 
 
@@ -30,8 +32,7 @@ class TestStrInvoiceRoutesTenantFiltering:
     
     def create_valid_jwt_token(self, email, tenants, roles=None):
         """Create a properly formatted JWT token that works with the auth system"""
-        import time
-        from datetime import datetime, timedelta
+        from datetime import datetime, timedelta, timezone
         
         # Create proper JWT header
         header = {
@@ -41,7 +42,7 @@ class TestStrInvoiceRoutesTenantFiltering:
         }
         
         # Create proper JWT payload with all required Cognito fields
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc)
         exp = now + timedelta(hours=1)
         
         payload = {

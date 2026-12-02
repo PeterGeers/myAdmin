@@ -17,6 +17,7 @@ import * as Yup from 'yup';
 import type {
   FieldConfig, FieldConfigField, LocalizedLabel, Member,
 } from '../../types/members';
+import { buildInitialValues as seedFlatValues } from '../../shared/fieldModel';
 import { evaluateShowWhen, resolveLabel, isEditableField } from './fieldForm';
 
 /** The flat Formik value map: every editable field keyed by its bare field key + `region`. */
@@ -62,17 +63,18 @@ function memberValue(member: Member | null, field: FieldConfigField): string {
  * Build the flat Formik `initialValues`: every editable field (+ `region`) pre-filled from the
  * member being edited, or blank for a create. The `region` key is always present (the scope
  * control binds to it) even if no `region` field is in the resolved set.
+ *
+ * The flat-map shape itself comes from the shared field-model core; this wrapper only supplies
+ * the members-specific seed (the member's stored value) and the always-present `region` key.
  */
 export function buildInitialValues(
   fields: FieldConfigField[],
   member: Member | null,
 ): FormValues {
-  const base: FormValues = { region: member?.region != null ? String(member.region) : '' };
-  for (const f of fields) {
-    const name = f.key === 'region' ? 'region' : f.key;
-    base[name] = memberValue(member, f);
-  }
-  return base;
+  return {
+    region: member?.region != null ? String(member.region) : '',
+    ...seedFlatValues(fields, (field) => memberValue(member, field)),
+  };
 }
 
 interface SchemaDeps {
