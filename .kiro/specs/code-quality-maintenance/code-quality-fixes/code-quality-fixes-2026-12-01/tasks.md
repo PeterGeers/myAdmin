@@ -8,23 +8,28 @@ Prioritized improvement tasks from the 2026-12-01 local code-quality review (see
 **Status (2026-12-02, third pass — final):** **23 of 24** top-level tasks done — the original **1, 2, 3, 6,
 7, 8, 10, 11, 19, 21** **plus NEW tasks 22, 23 & 24**, plus the continuation passes' **4, 5, 9, 12,
 13, 15, 16, 17, 18 & 20** — and **8 of 8 sub-tasks** done (20.1–20.8). Sole open item: **14
-(PARTIAL: 3 of the 8 >800 files split — 5 remain**: backend `scalability_routes.py` 852,
+(PARTIAL: 4 of the 8 >800 files split — 4 remain**: backend `scalability_routes.py` 852,
 `routes/str_routes.py` 841; SAM `domain/application_form_render.py` 957,
-`repository/projection_config_write_repository.py` 828, `domain/application_publish.py` 819;
-frontend: 0 remaining).
+`repository/projection_config_write_repository.py` 828; frontend: 0 remaining).
 `tests/integration` is **535 passed / 0 failed / 65 skipped** and `tests/api` is **1287 passed /
-36 skipped / 0 failed**. `Backend Gate` is BLOCKING in `pr-gate.yml` and listed as a required
-check in both rulesets (`release-test.json` + `release-main.json`). `tasks.meta.json` holds **20**
-records — one per completed top-level task with a pre-existing record or completed in these passes
-(4, 5, 9, 12, 13, 15, 16, 17, 18, 20); task 20's sub-tasks did not run via the task runner, so
-checkbox/meta parity still holds for every `[x]` task.
+36 skipped / 0 failed**, so the integration step is BLOCKING (no `continue-on-error`) in both
+`pr-gate.yml` (`Backend Gate`) and `full-test-suite.yml`. `Backend Gate` is a required check on
+`test` (`release-test.json`). On `main` (`release-main.json`) the required set is the four security
+checks ONLY — `Backend Gate` and `Require source branch test` were deliberately dropped on
+2026-12-02 (`3ffa8f6f`: a PR-dispatch-lagged context coupled every promotion); both still RUN on a
+promotion PR and a red one is a stop signal, but neither gates the merge.
+`tasks.meta.json` holds **19** execution records. **Known gap, stated rather than papered over:**
+tasks **20**, **22**, **23** and **24** are `[x]` with NO meta record (closed by sessions whose ids
+are not in that file), so "checkbox/meta parity for every `[x]` task" is NOT true today; adding
+those four records is follow-up work.
 Tasks **22–24** were added from `task-20.8-findings.md` (the `tests/api` sweep): **22** = kill the
 cross-file test pollution (DONE — `pytest tests/api -q` is 1287 passed / 36 skipped / 0 failed in
 one process); **23** = clear the remaining never-run `tests/api` files (DONE); **24** = flip the
-surface into the required gate (DONE — new `pr-gate.yml` job `Backend Gate`, applied to both
-rulesets).
-“Done” means implemented AND verified; the work is **COMMITTED and pushed** on
-`chore/branch-protection-as-code` (**PR #290** → `test`, then promoted `test → main`).
+surface into the required gate (DONE for `test` — `pr-gate.yml`'s `Backend Gate` is required in
+`release-test.json`; on `main` it was dropped again on 2026-12-02 per `3ffa8f6f`, see above).
+“Done” means implemented AND verified; this cycle's work is **COMMITTED, pushed and MERGED into
+`test`** (PR #296 → `7031434d`, PR #298 → `246905f0` for task 20.8, PR #299 → `823f7738` for the
+task-14 splits), with `#297` (`test → main`) held until the Full Test Suite on `test` is green.
 Every other task in this file is still the plan.
 
 Every task obeys the execution principles: reuse before rewrite (steering
@@ -593,7 +598,8 @@ repository (steering `39`); and drag the paired tests along whenever observable 
 - [ ] 14. **Re-scope the opportunistic 500-1000 split task (was last cycle's task 15, never started).** [L] PARTIAL —
   DONE 2026-12-02: the re-scope rule is in the scan prompt (task 16 records **files > 800** and
   the mass in the >500 band, per plane), and **4 of the 8 >800 files were split** — all with
-  zero behaviour change and their paired suites green:
+  zero behaviour change and their paired suites green (2 landed with PR #296, the other 2 with
+  the task-14 follow-up PRs #298/#299, all squash-merged into `test`):
   - `backend/src/services/media_asset/lifecycle.py` **852 → 491**, via TWO new cohesive mixins on
     the SAME `MediaAssetService` (so every `self.db` / `self.ps` / `_delete_raw` seam and the
     composed public surface are unchanged): `unregistered_ops.py` (176: the
@@ -640,6 +646,13 @@ repository (steering `39`); and drag the paired tests along whenever observable 
   `domain/application_form_render.py` 957, `repository/projection_config_write_repository.py` 828.
   Frontend: **0** (the last >800 file, `MemberPivotViews.tsx`, sits at 797 after task 10).
   Re-scope honoured: no task was opened for a file tasks 10/11 already cover.
+  **Known constraint on the 4 that remain (probed 2026-12-02, do not retry blind):**
+  `projection_config_write_repository.py`'s tail helpers (`_reject_overlapping_paths`,
+  `_bucket_entry_count`, `_project_bucket`) raise `ChangeOpError`, which that same module
+  defines — extracting them needs the error classes co-moved (which are themselves imported
+  by handlers), so it is a real refactor, not a tail-end cut. The other three are a 490-line
+  single function (`build_form_body_html`), a route module whose handlers share decorators +
+  the blueprint, and the second route module of that pair — each needs its own pass.
 
 - [x] 15. **Verify and resolve the `chakraMock.tsx` orphan.** [S]
   DONE 2026-12-02 — genuinely unreferenced, DELETED. Verified first, as the task required:
@@ -710,7 +723,7 @@ repository (steering `39`); and drag the paired tests along whenever observable 
   | 20.5 | `tests/api/test_zzp_debtor_routes.py` | 5 -> 0 | DONE |
   | 20.6 | `tests/api/test_reporting_routes.py` | 6 -> 0 | DONE |
   | 20.7 | `tests/integration/test_multitenant_isolation.py` | 12 -> 0 (3 stale) | DONE |
-  | 20.8 | Gate: put these surfaces into the nightly required checks | - | PARTIAL (re-scoped; see 20.8 + `task-20.8-findings.md`) |
+  | 20.8 | Gate: put these surfaces into the nightly required checks | - | DONE (blocking; PR #298) |
 
 - [x] 20.1 **Fix the app-fixture regression task 11 introduced.** [S] DONE 2026-12-01.
   The `app` fixture patched `database.DatabaseManager` to a MagicMock INSTANCE before importing
@@ -802,8 +815,8 @@ repository (steering `39`); and drag the paired tests along whenever observable 
   `tests/integration/test_multitenant_isolation.py`, `conftest`/fixtures as needed. Verify: either
   green against a real DB, or a clean, explained skip set.
 
-- [x] 20.8 **Put these surfaces into the nightly gate (the whole point of the task).** [M] DONE —
-  DONE 2026-12-02 (third pass — the integration isolation pass this task was waiting for). The
+- [x] 20.8 **Put these surfaces into the nightly gate (the whole point of the task).** [M] DONE
+  2026-12-02 (third pass — the integration isolation pass this task was waiting for). The
   directory is now **535 passed / 0 failed / 65 skipped in ~33 s** in one process (was 483 passed /
   52 failed / 65 skipped) and **the gate is BLOCKING**: `continue-on-error` is deleted from both
   `pr-gate.yml` (`Backend integration tests`) and `full-test-suite.yml` (`Run API test suite` /
@@ -864,6 +877,20 @@ repository (steering `39`); and drag the paired tests along whenever observable 
   Verify: `cd backend && DB_HOST=127.0.0.1 … pytest tests/integration -q` → **535 passed / 65
   skipped / 0 failed in 33 s, exit 0**; `pytest tests/api -q` → 1287 passed / 36 skipped;
   `ruff check src/` → All checks passed; `check_db_imports` + `check_raw_connection` → OK.
+  **Landed as PR #298 → `test` (squash `246905f0`)**, and flipping the step to blocking exposed a
+  second, real gap that report-only mode had hidden (fixed in the same PR): the gate runs on a
+  runner with NO MySQL service, and 7 integration files opened a real connection without the
+  documented guard → 10 failed + 8 errors instead of skipping. Added the bounded
+  `database_available()` guard to `test_migration_integration`,
+  `test_str_invoice_tenant_filtering`, `test_duplicate_system_comprehensive`,
+  `test_duplicate_integration_e2e`, `test_template_management_integration`,
+  `test_invoice_upload_tenant` and `test_tenant_filtering_performance` (that last one also
+  swallowed the DB error and fabricated tenants, so it MUST skip without a DB). Result:
+  **no DB → 445 passed / 64 skipped / 0 failed, exit 0**; with DB → unchanged 535/0. The same PR
+  also rewired `tests/unit/test_opening_balance_migrator.py` to the migrator's current
+  context-managed seams (`get_cursor_only` + `transaction`, MagicMock because a plain Mock's
+  return_value cannot be a context manager) and made `test_s3_system_of_record_scope` ignore the
+  GENERATED `.aws-sam/` build copies (it was red on a dev box, green in CI).
   History of the earlier passes (kept because the fixes are load-bearing):
   **2026-12-02 second pass** — made the directory RUNNABLE at all: `test_scalability_10x.py` (a real
   HTTP server plus a 10-MINUTE load scenario) became opt-in via `RUN_SCALABILITY_LOAD_TEST=1`; four
