@@ -75,29 +75,35 @@ Never click-ops a ruleset change — GitHub would silently diverge from the comm
 CI cannot read rulesets (the `Administration` permission is not grantable to a workflow
 `GITHUB_TOKEN`, and this repo keeps no admin credentials in CI), so the live comparison is
 the owner-run command above; CI gates the committed config *structurally* via
-`backend/tests/unit/test_branch_ruleset_drift.py` (nightly Full Test Suite).
+`backend/tests/unit/test_branch_ruleset_drift.py` — as a step in `pr-gate.yml`
+("Backend Gate") on every PR into `main`/`test` since 2026-12-03, plus the nightly Full
+Test Suite (a ruleset edit whose matching test change was forgotten used to surface only
+at 02:00 the next night).
 
-> **Known gap (unchanged by this config):** the required checks above are security +
-> source-branch only. No per-PR lint/test gate can block a `test → main` merge today —
-> Backend CI and Frontend CI are `disabled_manually` and `full-test-suite.yml` is nightly.
-> Closing it means either re-enabling those CIs or adding a lean, path-scoped `pr-gate.yml`
-> (unit tests + the stdlib guards) and adding its job name to both rulesets.
+> **Known gap (unchanged by this config):** on `main` the required checks above are the
+> security scans only, so no per-PR lint/test gate blocks a `test → main` merge — Backend CI
+> and Frontend CI are `disabled_manually` and `full-test-suite.yml` is nightly. `pr-gate.yml`
+> ("Backend Gate") IS ACTIVE and required on `test`, but `release-main.json` dropped that
+> context on 2026-12-02 so a promote never waits on PR-dispatch. Closing the gap on `main`
+> means re-adding that context (accepting the dispatch lag) or re-enabling those CIs.
 
 ## Quality gates (no deploy)
 
-> **CURRENT STATE (`gh workflow list --all`): Backend CI and Frontend CI are
-> `disabled_manually`** — their YAML is still committed but GitHub does not run them on
-> push or PR. So today the only per-PR checks are **CodeQL + GitGuardian**, and the only
-> automated lint/test gate is the nightly **`full-test-suite.yml`**. The per-PR gates below
-> are the *intended* design for when re-enabled (Frontend CI needs its `--max-warnings=0`
-> ESLint backlog cleared/scoped first, or it goes red immediately).
+> **CURRENT STATE (`gh workflow list --all`, 2026-12-03): `pr-gate.yml` ("PR Gate") is
+> ACTIVE** and its `Backend Gate` job is a required check on `test`. **Backend CI and
+> Frontend CI are `disabled_manually`** — their YAML is still committed but GitHub does not
+> run them on push or PR. So the per-PR checks today are **CodeQL x3 + GitGuardian +
+> `Backend Gate` (on `test` only)**, and the authoritative full run is the nightly
+> **`full-test-suite.yml`**. Frontend CI stays disabled until its `--max-warnings=0` ESLint
+> backlog is cleared/scoped, or it goes red immediately.
 
 | Workflow | State | What it does (trigger when enabled) |
 | --- | --- | --- |
+| `pr-gate.yml` ("PR Gate" → job `Backend Gate`) | **ACTIVE** | Stdlib guards + offline ruleset-drift check + `backend/tests/api` + `backend/tests/integration` (self-skips without a DB). PR→`main`/`test`, deliberately NOT path-filtered (a required check must always report). Required on `test`; advisory on `main` since 2026-12-02. |
 | `backend-code-quality.yml` ("Backend CI") | **DISABLED** | ruff lint+format, vulture, py_compile, unit tests. PR→`main` paths `backend/**`. |
 | `frontend-ci.yml` ("Frontend CI") | **DISABLED** | ESLint `--max-warnings=0`, vitest (`continue-on-error`), build. PR→`main` paths `frontend/**`. |
-| `full-test-suite.yml` ("Full Test Suite") | **ACTIVE — sole lint/test gate today** | Full backend+SAM+frontend suites + artifacts (SAM/frontend lint report-only). Nightly cron `37 1 * * *` + dispatch (scope: all/backend/sam/frontend). |
-| CodeQL + GitGuardian | ACTIVE (only per-PR gates today) | Code scanning + secret scanning. Must be green on a PR before merge. |
+| `full-test-suite.yml` ("Full Test Suite") | **ACTIVE — authoritative full run (nightly)** | Full backend+SAM+frontend suites + artifacts (SAM/frontend lint report-only). Nightly cron `37 1 * * *` + dispatch (scope: all/backend/sam/frontend). |
+| CodeQL + GitGuardian | ACTIVE (per-PR security gates) | Code scanning + secret scanning. Must be green on a PR before merge. |
 | `main-source-guard.yml` ("Main Source Guard") | ACTIVE | Fails any PR into `main` whose head is not `test`. Runs on every promotion PR but is **not** a required check since 2026-12-02 (dropped with `Backend Gate` so a release does not wait on PR-dispatch lag) — a red guard is advisory: read it and re-open the PR from `test`. |
 
 **CodeQL** is an ADVANCED-SETUP workflow committed at `.github/workflows/codeql.yml`
