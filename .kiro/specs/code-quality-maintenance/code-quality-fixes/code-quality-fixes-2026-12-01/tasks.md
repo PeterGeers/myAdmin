@@ -1200,4 +1200,5 @@ has shipped. The code landed on `test` via PR #301 (squash `a7afbd08`, 2026-12-0
 
 Lessons learned: the 2026-12-03 entry in `## Notes` records the shared-blueprint trick that made
 the last splits safe, and why the URL-map diff — not a code review — is the proof they stayed safe.
-Open-PR caveat and the corrected scalability-test premise are in the header and task 14.
+The corrected scalability-test premise is in task 14; the only thing this spec still needs
+is the owner-run `test → main` merge (steering 43).
