@@ -228,7 +228,9 @@ a backend migration) are owner-run only, never agent-run, and never without a re
     resource; the manual `apply` happens in the same release window as the merge, not after.
 
 4. **Clear security gates** — CodeQL **and** GitGuardian green on the PR; fix root cause, don't suppress.
-5. **Merge with a MERGE COMMIT** (not squash) to preserve phase history on `main`.
+5. **Merge with a MERGE COMMIT** (not squash) to preserve phase history on `main`. **OWNER-RUN:** an
+   agent session STOPS here and reports the PR ready (see Non-negotiables) — this click is the last
+   human gate before production.
 6. **Watch the deploys** — the merge fires each deploy workflow whose paths changed (up to three
    runs, same title ≠ duplicate). Confirm each `success`, then verify the stack with the AWS CLI.
    **The CLI is authoritative — `gh run list` lags by minutes and makes a finished deploy look
@@ -252,6 +254,17 @@ a backend migration) are owner-run only, never agent-run, and never without a re
 - **Branch decides the env** — resolve from `github.ref`, never hard-code `prod`/`test`.
 - **`workflow_dispatch` defaults to `test`** — a mis-click must never deploy production.
 - **A merge to `main` IS a production deploy** — treat every `test → main` merge as a release.
+- **The `main` MERGE IS OWNER-RUN — an agent session stops at "ready to merge".** Because the merge
+  above IS the release, a Cline/Kiro/automation session may open the promotion PR, watch the gates
+  go green and REPORT it as ready — it must **not** run `gh pr merge <n>` (or click Merge) for a PR
+  whose base is `main`. Stop at: PR open + `mergeable` / `mergeStateStatus = CLEAN` + every required
+  check green + the Full Test Suite on `test` green, then hand over; the owner performs the merge
+  from the GitHub UI or their own terminal. Rationale: the ruleset cannot distinguish a human
+  decision from an agent action — GitHub records the identity that holds the token (`merged_by`), so
+  an agent merge is INDISTINGUISHABLE from the owner's and ships to production unreviewed. Same
+  model as `terraform apply` and `scripts/apply_branch_rulesets.sh` (owner-run, never click-ops).
+  **Scope:** PRs targeting `main` only — merging into `test` stays allowed for an agent session,
+  because `test` is not a deploy and its gate (`Backend Gate`) is the per-PR check.
 - **A stuck promote has exactly ONE escape hatch — and it must be scripted.** A personal repo has no
   `User`/`Role`/`Team` bypass-actor type (`bypass_actors` with `actor_type: "User"` → HTTP 422) and
   `enforcement: "evaluate"` is also rejected with HTTP 422 on this plan. So a required check that
