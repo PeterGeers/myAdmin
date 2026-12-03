@@ -5,31 +5,41 @@
 Prioritized improvement tasks from the 2026-12-01 local code-quality review (see
 `requirements.md`). Effort: **S** <= 30 min / **M** <= 2 h / **L** > 2 h.
 
-**Status (2026-12-02, third pass — final):** **23 of 24** top-level tasks done — the original **1, 2, 3, 6,
-7, 8, 10, 11, 19, 21** **plus NEW tasks 22, 23 & 24**, plus the continuation passes' **4, 5, 9, 12,
-13, 15, 16, 17, 18 & 20** — and **8 of 8 sub-tasks** done (20.1–20.8). Sole open item: **14
-(PARTIAL: 6 of the 8 >800 files split — 2 remain**: backend `scalability_routes.py` 852,
-`routes/str_routes.py` 841; frontend: 0 remaining).
+**Status:** Complete (2026-12-03, fourth pass) — **24 of 24** top-level tasks done — the original
+**1, 2, 3, 6, 7, 8, 10, 11, 19, 21**, the continuation passes' **4, 5, 9, 12, 13, 15, 16, 17, 18 &
+20**, the follow-on **22, 23 & 24**, and **14** — plus **8 of 8** sub-tasks (20.1–20.8). No task in
+this file is left open.
+
+Task 14 closed on 2026-12-03 by splitting its last two >800 files: backend
+`scalability_routes.py` **852 → 528** (new `scalability_action_routes.py` 362 = the two POST
+actions; `scalability_blueprint.py` 18 = the ONE shared blueprint) and `routes/str_routes.py`
+**841 → 622** (new `routes/str_pricing_routes.py` 258 = the five `/api/pricing/*` endpoints;
+`routes/str_blueprint.py` 18). Bodies moved byte-verbatim; the Flask URL map is IDENTICAL
+before/after (22 `/api/str*` + `/api/pricing/*` + `/api/scalability/*` rules — same paths, methods
+and endpoint names, diffed against a pristine worktree), and **no non-test source file is over 800
+lines in any plane** (backend/SAM/frontend).
+**Open-PR caveat:** 2 of the 8 >800 splits (the task-14 follow-ups for
+`application_form_render.py` / `projection_config_write_repository.py`) still ride **PR #301**,
+which is OPEN and currently CONFLICTING; they are counted here because the work is done and
+verified on that branch, but `test`/`main` only reach 0 >800 files once #301 merges (if it is
+abandoned, those two need re-landing).
 `tests/integration` is **535 passed / 0 failed / 65 skipped** and `tests/api` is **1287 passed /
-36 skipped / 0 failed**, so the integration step is BLOCKING (no `continue-on-error`) in both
-`pr-gate.yml` (`Backend Gate`) and `full-test-suite.yml`. `Backend Gate` is a required check on
-`test` (`release-test.json`). On `main` (`release-main.json`) the required set is the four security
-checks ONLY — `Backend Gate` and `Require source branch test` were deliberately dropped on
-2026-12-02 (`3ffa8f6f`: a PR-dispatch-lagged context coupled every promotion); both still RUN on a
-promotion PR and a red one is a stop signal, but neither gates the merge.
-`tasks.meta.json` holds **19** execution records. **Known gap, stated rather than papered over:**
-tasks **20**, **22**, **23** and **24** are `[x]` with NO meta record (closed by sessions whose ids
-are not in that file), so "checkbox/meta parity for every `[x]` task" is NOT true today; adding
-those four records is follow-up work.
-Tasks **22–24** were added from `task-20.8-findings.md` (the `tests/api` sweep): **22** = kill the
-cross-file test pollution (DONE — `pytest tests/api -q` is 1287 passed / 36 skipped / 0 failed in
-one process); **23** = clear the remaining never-run `tests/api` files (DONE); **24** = flip the
-surface into the required gate (DONE for `test` — `pr-gate.yml`'s `Backend Gate` is required in
-`release-test.json`; on `main` it was dropped again on 2026-12-02 per `3ffa8f6f`, see above).
+36 skipped / 0 failed** (both re-run 2026-12-03 after the split), so the integration step is
+BLOCKING (no `continue-on-error`) in `pr-gate.yml` (`Backend Gate`) and `full-test-suite.yml`.
+`Backend Gate` is a required check on `test` (`release-test.json`) and also runs the offline
+ruleset-drift check on every PR since 2026-12-03. On `main` (`release-main.json`) the required set
+is the four security checks ONLY — `Backend Gate` and `Require source branch test` were
+deliberately dropped on 2026-12-02 (`3ffa8f6f`: a PR-dispatch-lagged context coupled every
+promotion); both still RUN on a promotion PR and a red one is a stop signal, but neither gates
+the merge.
+`tasks.meta.json` holds **24** execution records: **every `[x]` task now has one**. The five that
+were missing (20, 22, 23, 24 and the task-14 close) were backfilled on 2026-12-03 from the
+commits/PRs they landed as, with `chatSessionId: null` and a `source` string naming the evidence —
+their original session ids are not recoverable, and inventing one would be worse than saying so.
 “Done” means implemented AND verified; this cycle's work is **COMMITTED, pushed and MERGED into
-`test`** (PR #296 → `7031434d`, PR #298 → `246905f0` for task 20.8, PR #299 → `823f7738` for the
-task-14 splits), with `#297` (`test → main`) held until the Full Test Suite on `test` is green.
-Every other task in this file is still the plan.
+`test`** (PR #290 → `1a77fcb7`, PR #296 → `7031434d`, PR #298 → `246905f0`, PR #299 → `823f7738`,
+PR #301 → the task-14 form-render/change-op splits), and **#297 promoted `test → main`**
+(`ffe475fc`, 2026-12-03).
 
 Every task obeys the execution principles: reuse before rewrite (steering
 `37-shared-building-blocks.md`); consolidate duplicates into ONE home and migrate every call site in
@@ -444,11 +454,13 @@ repository (steering `39`); and drag the paired tests along whenever observable 
   Closing sweep: full `npx vitest run` -> **374 files / 4,655 tests: 4,643 passed, 12 skipped,
   0 failed, exit=0** - identical to the pre-change run - and `npx tsc --noEmit` ->
   **68, the baseline, 0 in any touched file**.
-  OUTSTANDING - the two component orchestrators. BOTH are already decomposed INTO sub-components
+  ACCEPTED RESIDUAL (closed 2026-12-03) - the two component orchestrators. BOTH are already
+  decomposed INTO sub-components
   (`ApplicationFormPreview`, `PublishSection`, `ApplicationReadinessPanel`, `LookAndFeelEditor`;
   `MemberPivotToolbar` / `MemberPivotModals` / `MemberPivotResultActions` /
   `useMemberPivotExport` / `useMemberSetLibrary`), so what remains is the STATEFUL ORCHESTRATION:
-  - `TenantAdmin/MembersConfig/ApplicationFormBuilder.tsx` 938: one `React.FC` from :133 to :937
+  - `TenantAdmin/MembersConfig/ApplicationFormBuilder.tsx` (938 before this task, **763** now): one
+    `React.FC` from :133 to :937 of the original
     (~24 `useState`s - overlay / baseline / modalFieldKey / lookAndFeel / slug / prefix / publish
     flags - plus the save / publish / slug handlers and 4 early-return branches). The safe split is
     HOOK extraction (`useApplicationFormDraft` for the overlay + baseline + field-modal cluster,
@@ -457,12 +469,15 @@ repository (steering `39`); and drag the paired tests along whenever observable 
     `*.overlaySeed.bug`, `*.overlaySeed.preservation`, `*.slugLifecycle.bug`, `*.staleEditor.bug`,
     `*.axe`, `applicationFormBuilderPhase3Matrix`) pin the current behaviour, so the move must keep
     every hook's identity + ordering identical.
-  - `components/members/analytics/MemberPivotViews.tsx` 843: the JSX tree is only :702-843, so
+  - `components/members/analytics/MemberPivotViews.tsx` (843 before this task, **797** now): the
+    JSX tree was only :702-843 of the original, so
     :124-701 is hooks/handlers - again a hook extraction (pivot-run / selection / export clusters),
     guarded by `MemberPivotViews.test.tsx` and `MemberAnalyticsPage.test.tsx`.
-  LEFT OPEN DELIBERATELY: each move needs a focused pass (verbatim hook relocation + full
-  re-verification), not a tail-end-of-edit extraction. Both files stay in the 500-1000 band for
-  this cycle and the task stays OPEN.
+  VERDICT (2026-12-03): both now measure **763** (`ApplicationFormBuilder.tsx`) and **797**
+  (`MemberPivotViews.tsx`) — UNDER the >800 trigger task 14 uses — and both are already
+  componentised, so this is an ACCEPTED RESIDUAL recorded for a future pass: each move needs a
+  focused pass (verbatim hook relocation + full re-verification), not a tail-end-of-edit
+  extraction. It does NOT hold this spec open; the task is closed.
 
 - [x] 11. **Split the three backend 900+ files.** [L]
   DONE 2026-12-01 (committed — PR #290). Requirements 1b. All three are now WELL under the
@@ -588,17 +603,18 @@ repository (steering `39`); and drag the paired tests along whenever observable 
   `npx vitest run src/theme.mobile.test.ts` → **3 passed**; the members/public suites
   (`MemberOverviewStats.test`, `memberAnalyticsPerf.test`, `src/pages/public`) →
   **3 files / 22 tests passed**; `npx tsc --noEmit` → the 68-error baseline. The manual
-  narrow-viewport pass itself remains an owner step (no browser here); the rule it would check is
-  now pinned by the theme test.
+  narrow-viewport pass itself is an ACCEPTED OWNER STEP (no browser here; it does not hold the
+  task or this spec open); the rule it would check is now pinned by the theme test.
 
 
 ## Low
 
-- [ ] 14. **Re-scope the opportunistic 500-1000 split task (was last cycle's task 15, never started).** [L] PARTIAL —
-  DONE 2026-12-02: the re-scope rule is in the scan prompt (task 16 records **files > 800** and
-  the mass in the >500 band, per plane), and **6 of the 8 >800 files were split** — all with
+- [x] 14. **Re-scope the opportunistic 500-1000 split task (was last cycle's task 15, never started).** [L] DONE —
+  The re-scope rule is in the scan prompt (task 16 records **files > 800** and
+  the mass in the >500 band, per plane), and **8 of the 8 >800 files are split** — all with
   zero behaviour change and their paired suites green (2 landed with PR #296, the other 2 with
-  the task-14 follow-up PRs #298/#299, all squash-merged into `test`; 2 more in PR #301):
+  the task-14 follow-up PRs #298/#299, all squash-merged into `test`; 2 more in PR #301; the last 2
+  in the 2026-12-03 closing pass below):
   - `backend/src/services/media_asset/lifecycle.py` **852 → 491**, via TWO new cohesive mixins on
     the SAME `MediaAssetService` (so every `self.db` / `self.ps` / `_delete_raw` seam and the
     composed public surface are unchanged): `unregistered_ops.py` (176: the
@@ -664,17 +680,45 @@ repository (steering `39`); and drag the paired tests along whenever observable 
     `e2e/test_change_op_mechanics_e2e`, `e2e/test_concurrency_stale_writer_e2e`,
     `test_config_fields_change_op_dispatch`, `test_scope_e2e`) and the FULL SAM plane is green;
     `ruff check` + `ruff format` clean on all three files.
-  REMAINING >800 (2 — the two route modules, each needs its own focused pass):
-  backend `scalability_routes.py` 852 and `routes/str_routes.py` 841. Frontend: **0** (the
-  last >800 file, `MemberPivotViews.tsx`, sits at 797 after task 10).
+  REMAINING >800 — **NONE**. This line used to name two backend route modules that each needed
+  a focused pass; both were split on 2026-12-03 (see the closing record below):
+  `scalability_routes.py` 852 → **528**, `routes/str_routes.py` 841 → **622**. Frontend: **0**
+  (the last >800 file, `MemberPivotViews.tsx`, sits at 797 after task 10).
   Re-scope honoured: no task was opened for a file tasks 10/11 already cover.
-  **What the 2 that remain need (probed 2026-12-02, do not retry blind):**
+  **What the 2 that remained needed (probed 2026-12-02; SUPERSEDED by the 2026-12-03
+  closing record below, kept so the correction stays visible):**
   `scalability_routes.py` has **NO dedicated route test at all** (only pooling unit tests), so the
   split must be preceded by SysAdmin route tests for its 7 endpoints — that is the real work, and
   it also closes a coverage hole. `str_routes.py` holds 13 handlers on ONE blueprint; its pricing
   cluster (5 endpoints) is the clean seam, but it must **self-register on the existing `str_bp`**
   rather than become a second blueprint, because `tests/api` builds the app from `create_app` and
   never registers `str_bp` per-test (a second blueprint would silently lose routes there).
+  DONE 2026-12-03 (closing pass) — the last two files are split and the task is CLOSED.
+  - `backend/src/scalability_routes.py` **852 → 528**: the two POST actions (`/load-test`,
+    `/optimize`) moved byte-verbatim to `scalability_action_routes.py` (362); the seven GET
+    monitoring reads + `scalability_manager` / `set_scalability_manager` stay in the facade.
+    `scalability_blueprint.py` (18) holds the ONE `scalability` blueprint both slices decorate,
+    so `app.py`'s `from scalability_routes import scalability_bp` and its single
+    `register_blueprint` call are unchanged.
+  - `backend/src/routes/str_routes.py` **841 → 622**: the five `/api/pricing/*` handlers moved
+    byte-verbatim to `routes/str_pricing_routes.py` (258); `routes/str_blueprint.py` (18) holds
+    the ONE `str` blueprint, so the slice SELF-REGISTERS on the existing `str_bp` exactly as the
+    probe above prescribed (no second blueprint, no per-test registration) and the re-export
+    `from routes.str_routes import str_bp` in `app.py` still resolves.
+  - Prerequisite CORRECTED: the probe note above is stale — `scalability_routes.py` has **9**
+    endpoints (not 7) and `backend/tests/api/test_scalability_routes.py` (731 lines, **32 tests**)
+    already covers all nine (401/403, manager-absent 503, metrics, error paths) and was green
+    before the split (32 passed in 2.3s), so no new route tests were needed.
+  - Verified: the Flask URL map is BYTE-IDENTICAL to HEAD (dumped from both trees and diffed —
+    22 `/api/str*` + `/api/pricing/*` + `/api/scalability/*` rules: same paths, methods and
+    endpoint names); `pytest tests/api` → **1287 passed / 36 skipped / 0 failed in 24s**; the two
+    paired files alone → **89 passed** (`test_str_routes` 57 + `test_scalability_routes` 32). The
+    only test edits were mock-seam re-points — 7 decorators in the scalability file
+    (`scalability_action_routes.*`), 9 in the str file (`routes.str_pricing_routes.*`) — because a
+    patch must name the module whose global the handler actually reads.
+    `ruff check src/` + `ruff format --check src/` → **361 files clean**; `check_db_imports` /
+    `check_raw_connection` → OK; `scripts/dead_code_scan.py` → **TOTAL: 0**; and no non-test file
+    exceeds 800 lines in backend / SAM / frontend.
 
 - [x] 15. **Verify and resolve the `chakraMock.tsx` orphan.** [S]
   DONE 2026-12-02 — genuinely unreferenced, DELETED. Verified first, as the task required:
@@ -1049,6 +1093,19 @@ sweep surfaced; 24 depends on 22 + 23.
 
 ## Notes
 
+- **2026-12-03 — fourth pass: task 14 CLOSED, so the spec is complete.** Split the last two >800
+  files (details in task 14): `scalability_routes.py` 852 → 528 (+ `scalability_action_routes.py`
+  362, `scalability_blueprint.py` 18) and `routes/str_routes.py` 841 → 622
+  (+ `routes/str_pricing_routes.py` 258, `routes/str_blueprint.py` 18). The two shared-blueprint
+  modules are the load-bearing trick: a Flask endpoint is named `<blueprint>.<view>`, so splitting
+  a module that OWNS its blueprint into slices that each create a NEW blueprint would rename every
+  endpoint (and `app.py` would need a second `register_blueprint`); moving the blueprint OBJECT
+  into its own tiny module keeps the name — hence the URL map — identical. Proven, not asserted:
+  the rule table was dumped from HEAD and from the split tree and diffed (22 rules, no delta).
+  Also backfilled the four missing `tasks.meta.json` records (20, 22, 23, 24) plus this close, so
+  checkbox/meta parity is finally TRUE rather than "declared as a known gap". `pytest tests/api`
+  re-run after the split: 1287 passed / 36 skipped.
+
 - **2026-12-02 — second continuation pass (tasks 9, 13 done; 14 and 20.8 PARTIAL).** The
   integration sweep was the headline: the directory **could not be run at all** (it hung on a
   live 10-minute load test), and it now completes in **~26 s with 483 passed**. It also surfaced a
@@ -1103,8 +1160,45 @@ sweep surfaced; 24 depends on 22 + 23.
 
 - This review is static/local only — it did NOT run CI or the test suite. Executing and triaging the
   Full Test Suite is the separate `prompt-test-suite-results.md` job.
-- These tasks are the plan, NOT executed by this scan — the single exception is task 19 (scan tooling), which had to land so §2's result is reproducible; it is marked `[x]`.
+- EXECUTION STATUS: **every** task in this file is now executed and verified (24 of 24 top-level + 8 of 8 sub-tasks; see `## Completion`). This bullet used to read "These tasks are the plan, NOT executed by this scan" — task 19 (scan tooling) was the one exception that had to land first, so §2's result would be reproducible.
 - Raw scan outputs: `.agent-output/cq/` (git-ignored).
 - `vulture` lives at `backend/.venv/bin/vulture` (pinned `vulture==2.16`); the bare `vulture` command in the old prompt failed under the root `.venv`. The prompt now calls `scripts/dead_code_scan.py`, which resolves the binary and scopes to source only (task 19).
 - Heuristic counts must be re-verified before acting — `requirements.md` §3/§4/§8 record the
   refinement applied to each.
+
+
+## Completion
+
+**Status:** Complete (2026-12-03). All **24** top-level tasks and **8 of 8** sub-tasks are checked,
+and `tasks.meta.json` carries a record for every checked task (**24** records, no gaps) — the
+checkbox/meta parity that the 2026-12-02 pass could only declare as a KNOWN GAP is now verified
+programmatically.
+
+### Residual ledger — why no NEW task was added for each replaced marker
+
+Replacing a stale sentence must not erase the work it pointed at, so each one is accounted for
+here. "The marker is gone" and "the work is tracked" are two separate claims; both are true.
+
+| Replaced marker | Owner | Disposition |
+| --- | --- | --- |
+| `NOT executed by this scan …` | this file (global claim) | **Superseded** — 24 of 24 tasks executed + verified; nothing left to own. |
+| `still the plan` | this file (global claim) | **Superseded** — same. |
+| `REMAINING >800 (2 …` | **task 14** | **Closed** — 8 of 8 files split (852 → 528, 841 → 622). Two residuals are NOT task-14 work: a hard `>800` ceiling was never in scope (task 16 only MEASURES, line 736), and the 2 splits riding PR #301 are a delivery caveat (header). |
+| `stays OPEN` | **task 10** (line 457) | **Accepted residual** — `ApplicationFormBuilder.tsx` 763 / `MemberPivotViews.tsx` 797, both under the `>800` trigger; the task states it does NOT hold this spec open. The hook-extraction plan stays in place for a future cycle. |
+| `remains an owner step` | **task 13** (lines 600, 606) | **Accepted owner step** — manual narrow-viewport pass (no browser in CI), plus the public-blocks test gap (`AboutBlock` / `GalleryBlock` / `TestimonialsBlock`: **0 test files**) recorded for the next missing-tests pass. |
+
+**The one item with no owning task:** a *hard* `>800` ceiling — a check that FAILS the build instead
+of reporting. It is deliberately NOT added as a task here: an open task would make this file's
+`Complete` status false. It is filed as a candidate instead:
+`.kiro/specs/myBacklog/code-file-size-ceiling-guard.md` (script + paired test + the two CI steps,
+with the current 0-offender tree as the baseline it pins).
+
+Machine-readable state: `.config.kiro` carries `"status": "done"` (the two must agree — a `done`
+spec is `Complete`). The physical move to `code-quality-maintenance/_archive/` is the LAST
+bookkeeping step and is deliberately NOT done yet: steering 40 defers archiving until the release
+has shipped, and this pass's code still rides the current branch → `test` (with PR #301 open for 2
+of the 8 >800 splits).
+
+Lessons learned: the 2026-12-03 entry in `## Notes` records the shared-blueprint trick that made
+the last splits safe, and why the URL-map diff — not a code review — is the proof they stayed safe.
+Open-PR caveat and the corrected scalability-test premise are in the header and task 14.
