@@ -18,11 +18,10 @@ actions; `scalability_blueprint.py` 18 = the ONE shared blueprint) and `routes/s
 before/after (22 `/api/str*` + `/api/pricing/*` + `/api/scalability/*` rules — same paths, methods
 and endpoint names, diffed against a pristine worktree), and **no non-test source file is over 800
 lines in any plane** (backend/SAM/frontend).
-**Open-PR caveat:** 2 of the 8 >800 splits (the task-14 follow-ups for
-`application_form_render.py` / `projection_config_write_repository.py`) still ride **PR #301**,
-which is OPEN and currently CONFLICTING; they are counted here because the work is done and
-verified on that branch, but `test`/`main` only reach 0 >800 files once #301 merges (if it is
-abandoned, those two need re-landing).
+**All 8 splits are on `test`:** PR #301 merged on 2026-12-03 (squash `a7afbd08`) together with the
+two route-module splits, and the post-merge sweep on `origin/test` finds **0** non-test source
+files >800 in backend/src, sam and frontend/src. The promotion to `main` follows as a separate,
+owner-run `test → main` merge (steering 43).
 `tests/integration` is **535 passed / 0 failed / 65 skipped** and `tests/api` is **1287 passed /
 36 skipped / 0 failed** (both re-run 2026-12-03 after the split), so the integration step is
 BLOCKING (no `continue-on-error`) in `pr-gate.yml` (`Backend Gate`) and `full-test-suite.yml`.
@@ -1183,7 +1182,7 @@ here. "The marker is gone" and "the work is tracked" are two separate claims; bo
 | --- | --- | --- |
 | `NOT executed by this scan …` | this file (global claim) | **Superseded** — 24 of 24 tasks executed + verified; nothing left to own. |
 | `still the plan` | this file (global claim) | **Superseded** — same. |
-| `REMAINING >800 (2 …` | **task 14** | **Closed** — 8 of 8 files split (852 → 528, 841 → 622). Two residuals are NOT task-14 work: a hard `>800` ceiling was never in scope (task 16 only MEASURES, line 736), and the 2 splits riding PR #301 are a delivery caveat (header). |
+| `REMAINING >800 (2 …` | **task 14** | **Closed** — 8 of 8 files split (852 → 528, 841 → 622). Two residuals are NOT task-14 work: a hard `>800` ceiling was never in scope (task 16 only MEASURES, line 736), and the 2 splits that rode PR #301 are now on `test` (merged 2026-12-03). |
 | `stays OPEN` | **task 10** (line 457) | **Accepted residual** — `ApplicationFormBuilder.tsx` 763 / `MemberPivotViews.tsx` 797, both under the `>800` trigger; the task states it does NOT hold this spec open. The hook-extraction plan stays in place for a future cycle. |
 | `remains an owner step` | **task 13** (lines 600, 606) | **Accepted owner step** — manual narrow-viewport pass (no browser in CI), plus the public-blocks test gap (`AboutBlock` / `GalleryBlock` / `TestimonialsBlock`: **0 test files**) recorded for the next missing-tests pass. |
 
@@ -1196,8 +1195,8 @@ with the current 0-offender tree as the baseline it pins).
 Machine-readable state: `.config.kiro` carries `"status": "done"` (the two must agree — a `done`
 spec is `Complete`). The physical move to `code-quality-maintenance/_archive/` is the LAST
 bookkeeping step and is deliberately NOT done yet: steering 40 defers archiving until the release
-has shipped, and this pass's code still rides the current branch → `test` (with PR #301 open for 2
-of the 8 >800 splits).
+has shipped. The code landed on `test` via PR #301 (squash `a7afbd08`, 2026-12-03); the
+`test → main` promotion is a separate, owner-run merge.
 
 Lessons learned: the 2026-12-03 entry in `## Notes` records the shared-blueprint trick that made
 the last splits safe, and why the URL-map diff — not a code review — is the proof they stayed safe.
