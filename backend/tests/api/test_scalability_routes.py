@@ -440,7 +440,7 @@ class TestRunLoadTest:
         data = json.loads(response.data)
         assert "Maximum 300" in data["error"]
 
-    @patch("scalability_routes.get_scalability_manager")
+    @patch("scalability_action_routes.get_scalability_manager")
     def test_load_test_no_manager_returns_503(
         self, mock_get_manager, client, mock_auth_sysadmin
     ):
@@ -479,8 +479,8 @@ class TestOptimizeScalability:
             response = client.post("/api/scalability/optimize", json={})
         assert response.status_code in (401, 403)
 
-    @patch("scalability_routes.get_scalability_manager")
-    @patch("scalability_routes.DatabaseManager")
+    @patch("scalability_action_routes.get_scalability_manager")
+    @patch("scalability_action_routes.DatabaseManager")
     def test_optimize_database_type_success(
         self, mock_db_class, mock_get_manager, client, mock_auth_sysadmin
     ):
@@ -505,8 +505,8 @@ class TestOptimizeScalability:
         )
         assert db_opt["status"] == "completed"
 
-    @patch("scalability_routes.get_scalability_manager")
-    @patch("scalability_routes.DatabaseManager")
+    @patch("scalability_action_routes.get_scalability_manager")
+    @patch("scalability_action_routes.DatabaseManager")
     def test_optimize_all_with_manager(
         self, mock_db_class, mock_get_manager, client, mock_auth_sysadmin
     ):
@@ -538,8 +538,8 @@ class TestOptimizeScalability:
         assert data["success_rate"] > 0
         assert "scalability_improvement" in data
 
-    @patch("scalability_routes.get_scalability_manager")
-    @patch("scalability_routes.DatabaseManager")
+    @patch("scalability_action_routes.get_scalability_manager")
+    @patch("scalability_action_routes.DatabaseManager")
     def test_optimize_database_failure_handled(
         self, mock_db_class, mock_get_manager, client, mock_auth_sysadmin
     ):
