@@ -1,18 +1,21 @@
 name: PR Gate
 
-# Steering 43's "known gap": the required checks on `main`/`test` are security +
-# source-branch only — no per-PR lint/test gate can block a merge, because
+# Steering 43's "known gap": on `main` the required checks are security-only (CodeQL x3 +
+# GitGuardian) — no per-PR lint/test gate blocks a `test -> main` merge, because
 # `full-test-suite.yml` is NIGHTLY (it never reports on a PR, so its jobs cannot be
 # required status checks). This is the lean, PR-triggered gate steering 43 prescribes;
-# its job name ("Backend Gate") is listed in `.github/rulesets/release-main.json` and
-# `release-test.json` as a required check, so it must report on every PR.
+# its job name ("Backend Gate") IS a required check on `test`
+# (`.github/rulesets/release-test.json`). `release-main.json` dropped it on 2026-12-02,
+# so on a promotion PR this gate still runs and reports, but a red result there is
+# advisory — read it before merging.
 #
 # Deliberate deviation from steering 43's "path-scoped": a REQUIRED status check must
 # REPORT on every PR, and a `paths:`-filtered workflow that does not run leaves its
 # check "Expected" — blocking the PR forever. So this workflow is intentionally NOT
 # path-filtered.
 #
-# DELIBERATELY LEAN (~40s): the four stdlib guards + `tests/api` only. The full
+# DELIBERATELY LEAN (~45s): the four stdlib guards + the sub-second offline ruleset-drift
+# check (below) + `tests/api`. The full
 # `tests/unit` suite is NOT duplicated here — that suite is what the nightly
 # `full-test-suite.yml` exists for, and running it per-PR made this gate ~10 min,
 # i.e. as slow as the FTS it is meant to complement rather than replace. A required
@@ -59,6 +62,21 @@ jobs:
           python backend/scripts/check_raw_connection.py
           python backend/scripts/check_projection_config_authorship.py
           python scripts/check_sam_config_crud.py
+
+      # Branch protection is COMMITTED CONFIG (steering 43): `.github/rulesets/*.json` is the
+      # source of truth and `test_branch_ruleset_drift.py` pins the policy those files encode.
+      # Without this step a ruleset edit that forgets the matching test change stays green on
+      # the PR and goes red only in the nightly: on 2026-12-02 (#295) `release-main.json`
+      # dropped the source guard, the unit test still required it, and because that PR touched
+      # ONLY `.github/` the `backend/**`-filtered Backend CI never ran it.
+      # Offline + stdlib-only (no network, no Administration token) and sub-second, so it fits
+      # the lean budget; the live-vs-committed comparison stays owner-run
+      # (`python3 scripts/check_branch_rulesets.py --strict`).
+      - name: Ruleset drift (offline)
+        working-directory: .
+        run: |
+          python scripts/check_branch_rulesets.py --offline
+          python -m pytest backend/tests/unit/test_branch_ruleset_drift.py -q -p no:cacheprovider
 
       # tests/api had NEVER run in CI before spec task 20.8; it is now self-isolating
       # and green in one process (1248 passed / 32 skipped / 0 failed, ~20s), so it is

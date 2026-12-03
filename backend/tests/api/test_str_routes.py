@@ -26,9 +26,7 @@ def _isolated_upload_dir(tmp_path, monkeypatch):
     """
     import routes.str_routes as str_routes_mod
 
-    monkeypatch.setattr(
-        str_routes_mod, "UPLOAD_FOLDER", str(tmp_path), raising=False
-    )
+    monkeypatch.setattr(str_routes_mod, "UPLOAD_FOLDER", str(tmp_path), raising=False)
 
 
 @pytest.fixture
@@ -360,7 +358,7 @@ class TestPricingGenerate:
 class TestPricingRecommendations:
     """Tests for GET /api/pricing/recommendations."""
 
-    @patch("routes.str_routes.DatabaseManager")
+    @patch("routes.str_pricing_routes.DatabaseManager")
     def test_recommendations_success(self, mock_db_cls, client, str_auth):
         """Successfully returns pricing recommendations."""
         mock_db = MagicMock()
@@ -399,7 +397,7 @@ class TestPricingRecommendations:
         assert data["count"] == 1
         assert data["recommendations"][0]["listing_name"] == "Beach House"
 
-    @patch("routes.str_routes.DatabaseManager")
+    @patch("routes.str_pricing_routes.DatabaseManager")
     def test_recommendations_empty(self, mock_db_cls, client, str_auth):
         """Empty recommendations returns success with empty list."""
         mock_db = MagicMock()
@@ -415,7 +413,7 @@ class TestPricingRecommendations:
         assert data["success"] is True
         assert data["count"] == 0
 
-    @patch("routes.str_routes.DatabaseManager")
+    @patch("routes.str_pricing_routes.DatabaseManager")
     def test_recommendations_db_exception(self, mock_db_cls, client, str_auth):
         """Database exception returns 500."""
         mock_db_cls.return_value.get_cursor_only.side_effect = Exception(
@@ -437,7 +435,7 @@ class TestPricingRecommendations:
 class TestPricingHistorical:
     """Tests for GET /api/pricing/historical."""
 
-    @patch("routes.str_routes.DatabaseManager")
+    @patch("routes.str_pricing_routes.DatabaseManager")
     def test_historical_success(self, mock_db_cls, client, str_auth):
         """Returns historical and recommended ADR data."""
         mock_db = MagicMock()
@@ -473,7 +471,7 @@ class TestPricingHistorical:
         assert len(data["historical"]) == 1
         assert len(data["recommended"]) == 1
 
-    @patch("routes.str_routes.DatabaseManager")
+    @patch("routes.str_pricing_routes.DatabaseManager")
     def test_historical_db_exception(self, mock_db_cls, client, str_auth):
         """Database exception returns 500."""
         mock_db_cls.return_value.get_cursor_only.side_effect = Exception("Timeout")
@@ -491,7 +489,7 @@ class TestPricingHistorical:
 class TestPricingListings:
     """Tests for GET /api/pricing/listings."""
 
-    @patch("routes.str_routes.DatabaseManager")
+    @patch("routes.str_pricing_routes.DatabaseManager")
     def test_listings_success(self, mock_db_cls, client, str_auth):
         """Returns active listing names."""
         mock_db = MagicMock()
@@ -511,7 +509,7 @@ class TestPricingListings:
         assert "Beach House" in data["listings"]
         assert "City Apartment" in data["listings"]
 
-    @patch("routes.str_routes.DatabaseManager")
+    @patch("routes.str_pricing_routes.DatabaseManager")
     def test_listings_db_exception(self, mock_db_cls, client, str_auth):
         """Database exception returns 500."""
         mock_db_cls.return_value.get_cursor_only.side_effect = Exception("DB error")
@@ -529,7 +527,7 @@ class TestPricingListings:
 class TestPricingMultipliers:
     """Tests for GET /api/pricing/multipliers."""
 
-    @patch("routes.str_routes.DatabaseManager")
+    @patch("routes.str_pricing_routes.DatabaseManager")
     def test_multipliers_success(self, mock_db_cls, client, str_auth):
         """Returns multiplier breakdown for a listing."""
         mock_db = MagicMock()
@@ -570,7 +568,7 @@ class TestPricingMultipliers:
         data = json.loads(response.data)
         assert data["success"] is False
 
-    @patch("routes.str_routes.DatabaseManager")
+    @patch("routes.str_pricing_routes.DatabaseManager")
     def test_multipliers_db_exception(self, mock_db_cls, client, str_auth):
         """Database exception returns 500."""
         mock_db_cls.return_value.get_cursor_only.side_effect = Exception("DB error")

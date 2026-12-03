@@ -75,29 +75,35 @@ Never click-ops a ruleset change — GitHub would silently diverge from the comm
 CI cannot read rulesets (the `Administration` permission is not grantable to a workflow
 `GITHUB_TOKEN`, and this repo keeps no admin credentials in CI), so the live comparison is
 the owner-run command above; CI gates the committed config *structurally* via
-`backend/tests/unit/test_branch_ruleset_drift.py` (nightly Full Test Suite).
+`backend/tests/unit/test_branch_ruleset_drift.py` — as a step in `pr-gate.yml`
+("Backend Gate") on every PR into `main`/`test` since 2026-12-03, plus the nightly Full
+Test Suite (a ruleset edit whose matching test change was forgotten used to surface only
+at 02:00 the next night).
 
-> **Known gap (unchanged by this config):** the required checks above are security +
-> source-branch only. No per-PR lint/test gate can block a `test → main` merge today —
-> Backend CI and Frontend CI are `disabled_manually` and `full-test-suite.yml` is nightly.
-> Closing it means either re-enabling those CIs or adding a lean, path-scoped `pr-gate.yml`
-> (unit tests + the stdlib guards) and adding its job name to both rulesets.
+> **Known gap (unchanged by this config):** on `main` the required checks above are the
+> security scans only, so no per-PR lint/test gate blocks a `test → main` merge — Backend CI
+> and Frontend CI are `disabled_manually` and `full-test-suite.yml` is nightly. `pr-gate.yml`
+> ("Backend Gate") IS ACTIVE and required on `test`, but `release-main.json` dropped that
+> context on 2026-12-02 so a promote never waits on PR-dispatch. Closing the gap on `main`
+> means re-adding that context (accepting the dispatch lag) or re-enabling those CIs.
 
 ## Quality gates (no deploy)
 
-> **CURRENT STATE (`gh workflow list --all`): Backend CI and Frontend CI are
-> `disabled_manually`** — their YAML is still committed but GitHub does not run them on
-> push or PR. So today the only per-PR checks are **CodeQL + GitGuardian**, and the only
-> automated lint/test gate is the nightly **`full-test-suite.yml`**. The per-PR gates below
-> are the *intended* design for when re-enabled (Frontend CI needs its `--max-warnings=0`
-> ESLint backlog cleared/scoped first, or it goes red immediately).
+> **CURRENT STATE (`gh workflow list --all`, 2026-12-03): `pr-gate.yml` ("PR Gate") is
+> ACTIVE** and its `Backend Gate` job is a required check on `test`. **Backend CI and
+> Frontend CI are `disabled_manually`** — their YAML is still committed but GitHub does not
+> run them on push or PR. So the per-PR checks today are **CodeQL x3 + GitGuardian +
+> `Backend Gate` (on `test` only)**, and the authoritative full run is the nightly
+> **`full-test-suite.yml`**. Frontend CI stays disabled until its `--max-warnings=0` ESLint
+> backlog is cleared/scoped, or it goes red immediately.
 
 | Workflow | State | What it does (trigger when enabled) |
 | --- | --- | --- |
+| `pr-gate.yml` ("PR Gate" → job `Backend Gate`) | **ACTIVE** | Stdlib guards + offline ruleset-drift check + `backend/tests/api` + `backend/tests/integration` (self-skips without a DB). PR→`main`/`test`, deliberately NOT path-filtered (a required check must always report). Required on `test`; advisory on `main` since 2026-12-02. |
 | `backend-code-quality.yml` ("Backend CI") | **DISABLED** | ruff lint+format, vulture, py_compile, unit tests. PR→`main` paths `backend/**`. |
 | `frontend-ci.yml` ("Frontend CI") | **DISABLED** | ESLint `--max-warnings=0`, vitest (`continue-on-error`), build. PR→`main` paths `frontend/**`. |
-| `full-test-suite.yml` ("Full Test Suite") | **ACTIVE — sole lint/test gate today** | Full backend+SAM+frontend suites + artifacts (SAM/frontend lint report-only). Nightly cron `37 1 * * *` + dispatch (scope: all/backend/sam/frontend). |
-| CodeQL + GitGuardian | ACTIVE (only per-PR gates today) | Code scanning + secret scanning. Must be green on a PR before merge. |
+| `full-test-suite.yml` ("Full Test Suite") | **ACTIVE — authoritative full run (nightly)** | Full backend+SAM+frontend suites + artifacts (SAM/frontend lint report-only). Nightly cron `37 1 * * *` + dispatch (scope: all/backend/sam/frontend). |
+| CodeQL + GitGuardian | ACTIVE (per-PR security gates) | Code scanning + secret scanning. Must be green on a PR before merge. |
 | `main-source-guard.yml` ("Main Source Guard") | ACTIVE | Fails any PR into `main` whose head is not `test`. Runs on every promotion PR but is **not** a required check since 2026-12-02 (dropped with `Backend Gate` so a release does not wait on PR-dispatch lag) — a red guard is advisory: read it and re-open the PR from `test`. |
 
 **CodeQL** is an ADVANCED-SETUP workflow committed at `.github/workflows/codeql.yml`
@@ -222,7 +228,9 @@ a backend migration) are owner-run only, never agent-run, and never without a re
     resource; the manual `apply` happens in the same release window as the merge, not after.
 
 4. **Clear security gates** — CodeQL **and** GitGuardian green on the PR; fix root cause, don't suppress.
-5. **Merge with a MERGE COMMIT** (not squash) to preserve phase history on `main`.
+5. **Merge with a MERGE COMMIT** (not squash) to preserve phase history on `main`. **OWNER-RUN:** an
+   agent session STOPS here and reports the PR ready (see Non-negotiables) — this click is the last
+   human gate before production.
 6. **Watch the deploys** — the merge fires each deploy workflow whose paths changed (up to three
    runs, same title ≠ duplicate). Confirm each `success`, then verify the stack with the AWS CLI.
    **The CLI is authoritative — `gh run list` lags by minutes and makes a finished deploy look
@@ -246,6 +254,17 @@ a backend migration) are owner-run only, never agent-run, and never without a re
 - **Branch decides the env** — resolve from `github.ref`, never hard-code `prod`/`test`.
 - **`workflow_dispatch` defaults to `test`** — a mis-click must never deploy production.
 - **A merge to `main` IS a production deploy** — treat every `test → main` merge as a release.
+- **The `main` MERGE IS OWNER-RUN — an agent session stops at "ready to merge".** Because the merge
+  above IS the release, a Cline/Kiro/automation session may open the promotion PR, watch the gates
+  go green and REPORT it as ready — it must **not** run `gh pr merge <n>` (or click Merge) for a PR
+  whose base is `main`. Stop at: PR open + `mergeable` / `mergeStateStatus = CLEAN` + every required
+  check green + the Full Test Suite on `test` green, then hand over; the owner performs the merge
+  from the GitHub UI or their own terminal. Rationale: the ruleset cannot distinguish a human
+  decision from an agent action — GitHub records the identity that holds the token (`merged_by`), so
+  an agent merge is INDISTINGUISHABLE from the owner's and ships to production unreviewed. Same
+  model as `terraform apply` and `scripts/apply_branch_rulesets.sh` (owner-run, never click-ops).
+  **Scope:** PRs targeting `main` only — merging into `test` stays allowed for an agent session,
+  because `test` is not a deploy and its gate (`Backend Gate`) is the per-PR check.
 - **A stuck promote has exactly ONE escape hatch — and it must be scripted.** A personal repo has no
   `User`/`Role`/`Team` bypass-actor type (`bypass_actors` with `actor_type: "User"` → HTTP 422) and
   `enforcement: "evaluate"` is also rejected with HTTP 422 on this plan. So a required check that

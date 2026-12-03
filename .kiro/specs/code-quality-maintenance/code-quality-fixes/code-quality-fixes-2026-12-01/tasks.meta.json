@@ -133,6 +133,46 @@
         "chatSessionId": "cline-session-2026-12-02",
         "timestamp": 1796245200000
       }
+    ],
+    "14. Re-scope the opportunistic 500-1000 split task (was last cycle's task 15, never started).": [
+      {
+        "executionId": "backfill-task14-close-2026-12-03",
+        "chatSessionId": null,
+        "timestamp": 1796328673114,
+        "source": "Recorded 2026-12-03 by the closing pass that split the last two >800 files (evidence + verification are in tasks.md task 14); recorded live in that session, no id withheld."
+      }
+    ],
+    "20. Bring the never-run test surfaces back to green and gate them.": [
+      {
+        "executionId": "backfill-246905f0-task20",
+        "chatSessionId": null,
+        "timestamp": 1796251499000,
+        "source": "Backfilled 2026-12-03: sub-tasks landed as PR #296 (7031434d) and PR #298 (squash 246905f0); the original session id is not recoverable."
+      }
+    ],
+    "22. Make `tests/api` self-isolating \u2014 kill the process-global JWT-verifier pollution.": [
+      {
+        "executionId": "backfill-1a77fcb7-task22",
+        "chatSessionId": null,
+        "timestamp": 1796236243000,
+        "source": "Backfilled 2026-12-03: landed as PR #290 (squash 1a77fcb7); the original session id is not recoverable."
+      }
+    ],
+    "23. Bring the remaining never-run `tests/api` files back to green.": [
+      {
+        "executionId": "backfill-1a77fcb7-task23",
+        "chatSessionId": null,
+        "timestamp": 1796236243000,
+        "source": "Backfilled 2026-12-03: landed as PR #290 (squash 1a77fcb7); the original session id is not recoverable."
+      }
+    ],
+    "24. Flip `tests/api` + `tests/integration` into the REQUIRED gate.": [
+      {
+        "executionId": "backfill-1a77fcb7-task24",
+        "chatSessionId": null,
+        "timestamp": 1796236243000,
+        "source": "Backfilled 2026-12-03: pr-gate.yml added in 9f32f829, rulesets applied, merged as PR #290 (squash 1a77fcb7); the original session id is not recoverable."
+      }
     ]
   }
 }

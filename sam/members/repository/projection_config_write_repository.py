@@ -65,6 +65,23 @@ from typing import Any
 
 from services import projection_schema as schema
 
+from sam.members.repository.projection_change_op_contracts import (
+    REMOVE,
+    SET,
+    ChangeOpError,
+    StaleVersionError,
+    TruncationTripwireError,
+)
+from sam.members.repository.projection_change_op_paths import (
+    bucket_entry_count as _bucket_entry_count,
+)
+from sam.members.repository.projection_change_op_paths import (
+    project_bucket as _project_bucket,
+)
+from sam.members.repository.projection_change_op_paths import (
+    reject_overlapping_paths as _reject_overlapping_paths,
+)
+
 __all__ = [
     "FIELDS_SKELETON_PARENTS",
     "REMOVE",
@@ -92,11 +109,6 @@ __all__ = [
 #: defaults. It carries no field/group entries, so it is outside the truncation tripwire's buckets.
 FIELDS_SKELETON_PARENTS = ("fields", "overrides", "functional_groups", "look_and_feel")
 
-#: The two op actions the Change-Op path supports. A ``SET`` writes a value at a path; a
-#: ``REMOVE`` deletes the attribute at a path. These are the ONLY two verbs — there is no
-#: whole-record replace on the Change-Op path (R1.5).
-SET = "SET"
-REMOVE = "REMOVE"
 _VALID_ACTIONS = frozenset({SET, REMOVE})
 
 #: Sentinel ``base_version`` for case (ii) — an EXISTING row that predates the version model
@@ -108,44 +120,6 @@ LEGACY_NO_VERSION = "__legacy_no_version__"
 #: Attribute that stores the last applied ``client_op_id`` for lost-response idempotency
 #: (review Should-fix; task 4.2). Compared on a conditional-check failure to recognise a replay.
 _CLIENT_OP_ID_ATTR = "last_client_op_id"
-
-
-class ChangeOpError(ValueError):
-    """A caller-safe, deterministic rejection of a malformed / unsafe Change-Op set.
-
-    Raised BEFORE any ``update_item`` so the service (tasks 2.2/2.3) can surface an intelligible
-    400 (steering 35/39 — no raw internals). Covers: an empty op list, a malformed op shape, an
-    unknown action, a blank/empty path segment, and — the important one — OVERLAPPING paths in the
-    same request (the "document paths overlap" class DynamoDB would otherwise reject opaquely).
-    """
-
-
-class StaleVersionError(RuntimeError):
-    """The version-conditional write failed — the row changed under the caller (design D5, R6).
-
-    Raised when DynamoDB rejects the single ``update_item`` with
-    ``ConditionalCheckFailedException`` and the write is NOT a recognised idempotent replay. The
-    service maps this to a caller-safe 409 "reload and retry" (task 4.1). No partial change was
-    made — the whole op set is atomic (all-or-nothing)."""
-
-
-class TruncationTripwireError(RuntimeError):
-    """LAST-LINE DEFENSE: an ``apply_ops`` call would SILENTLY shrink the catalog / field set
-    (spec 03 task 8.4 / R11.5) — refused before any write, nothing persisted.
-
-    The Change-Op model already makes catalog truncation STRUCTURALLY hard (a path ``update_item``
-    only writes the attributes the ops name, so a partial payload cannot replace a whole map —
-    design C1/D1). This tripwire is the runtime backstop UNDERNEATH that guarantee: even if a LOGIC
-    BUG upstream produced an op set that would reduce the stored group or field COUNT, the write is
-    refused unless that reduction is EXPLAINED by an explicit whole-entry delete op in the SAME
-    request. A legitimate ``delete_field`` / ``delete_group`` / ``reset_field`` (a ``REMOVE`` of a
-    whole ``fields.<key>`` / ``overrides.<dotted>`` / ``functional_groups.<gkey>`` entry) is allowed
-    — the count may drop by exactly what those deletes remove. A SILENT shrink (the projected count
-    would fall with NO delete op accounting for it) is refused with a caller-safe message.
-
-    This does NOT fire on GROWTH: the C6 ``ensure_skeleton`` create and the first write onto an
-    empty skeleton go empty→populated (an increase), and the migration whole-row write never goes
-    through ``apply_ops``. Only a net REDUCTION not covered by explicit deletes trips it."""
 
 
 #: The CLOSED set of ``config#<id>`` ids this repository may write (R2.1). The tokens come from
@@ -703,115 +677,6 @@ class MembersConfigWriteRepository:
                     f"with only {explicit_deletes} explicit delete(s) — a silent "
                     "truncation. No change was made (reload and retry)."
                 )
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Module-level helpers (no boto3; pure logic)
-# ─────────────────────────────────────────────────────────────────────────────
-
-
-def _reject_overlapping_paths(paths: list[tuple[str, ...]]) -> None:
-    """Reject a Change-Op set whose paths overlap (design C2 multi-op semantics).
-
-    Two paths OVERLAP when one is a prefix of (or identical to) the other, e.g.
-    ``("overrides", "x")`` and ``("overrides", "x", "label")`` — DynamoDB would fail with
-    "Two document paths overlap near …" on the expression, but we catch it first so the error
-    is intelligible + BEFORE the call (caller-safe, no side effects).
-
-    Raises :class:`ChangeOpError` naming BOTH paths so the caller can fix.
-    """
-    for i, a in enumerate(paths):
-        for j, b in enumerate(paths):
-            if i >= j:
-                continue
-            # a is a prefix of b (or vice versa) when slicing yields equality.
-            shorter = min(len(a), len(b))
-            if a[:shorter] == b[:shorter]:
-                raise ChangeOpError(
-                    f"document paths overlap: {list(a)} and {list(b)} — DynamoDB "
-                    f"would reject this; split into separate calls"
-                )
-
-
-def _bucket_entry_count(stored: Mapping[str, Any], parent_keys: tuple[str, ...]) -> int:
-    """Count the entries a truncation bucket holds in the STORED row (task 8.4 / R11.5).
-
-    A bucket is one or more stored parent maps (``functional_groups`` for the group catalog;
-    ``fields`` + ``overrides`` for the field set). The count is the total number of keys across
-    those maps. A missing / non-map parent contributes 0 (an unauthored row is empty, not an
-    error — it can only grow, so it never trips the tripwire)."""
-    total = 0
-    for parent in parent_keys:
-        value = stored.get(parent)
-        if isinstance(value, Mapping):
-            total += len(value)
-    return total
-
-
-def _project_bucket(
-    stored: Mapping[str, Any],
-    parent_keys: tuple[str, ...],
-    normalized: list[dict],
-) -> tuple[int, int]:
-    """Project a bucket's post-write entry count + count explicit whole-entry deletes (R11.5).
-
-    Walks the normalized ops and applies ONLY those that change the ENTRY COUNT of a map in this
-    bucket — i.e. ops whose path is exactly ``[parent, entry_key]`` (a WHOLE entry), for a parent in
-    ``parent_keys``:
-      * ``SET`` of a whole entry whose key is NOT already present → +1 (growth / create).
-      * ``SET`` of a whole entry whose key IS already present → 0 (replace in place).
-      * ``REMOVE`` of a whole entry that IS present → -1, AND counts as one explicit delete.
-    Attribute-level ops (path length != 2, e.g. ``[parent, key, attr]``) never change the entry
-    count and are ignored here. Ops targeting a different bucket's parents are ignored.
-
-    Returns ``(projected_count, explicit_whole_entry_deletes)`` — the projected total entry count
-    across the bucket's maps after the ops, and how many of the ops were whole-entry REMOVEs (the
-    legitimate deletes the tripwire allows the count to drop by)."""
-    # Per-parent entry-key sets, started from what is actually stored, then mutated by the ops so
-    # the projected count reflects the post-write state. A WHOLE-PARENT op (path length 1) replaces
-    # or removes the entire map — that is the classic silent-truncation vector (the "replace the
-    # whole fields/functional_groups map with a partial payload" bug this spec exists to kill), so
-    # it MUST be scored, not ignored.
-    present: dict[str, set] = {}
-    for parent in parent_keys:
-        value = stored.get(parent)
-        present[parent] = set(value.keys()) if isinstance(value, Mapping) else set()
-
-    explicit_deletes = 0
-
-    for op in normalized:
-        path = op["path"]
-        parent = path[0]
-        if parent not in present:
-            continue  # not this bucket
-
-        if len(path) == 1:
-            # WHOLE-PARENT op — replaces/removes the entire map (the truncation vector). The
-            # Change-Op model should NEVER emit this (it addresses individual entries); if a logic
-            # bug does, score it by the new value's entry count so a partial payload is caught.
-            if op["action"] == SET:
-                new_value = op["value"]
-                present[parent] = (
-                    set(new_value.keys()) if isinstance(new_value, Mapping) else set()
-                )
-            else:  # REMOVE of the whole parent map — zero entries left
-                present[parent] = set()
-            continue
-
-        if len(path) != 2:
-            continue  # attribute-level op (len >= 3) — does not change entry count
-
-        entry_key = path[1]
-        keys = present[parent]
-        if op["action"] == SET:
-            # Add a NEW entry (growth); a SET on an existing key replaces in place (no change).
-            keys.add(entry_key)
-        else:  # REMOVE of a whole entry — an explicit, legitimate delete
-            keys.discard(entry_key)
-            explicit_deletes += 1
-
-    projected = sum(len(keys) for keys in present.values())
-    return projected, explicit_deletes
 
 
 def _client_error_code(exc: BaseException) -> str:
