@@ -10,8 +10,8 @@ and intentionally NOT asserted here):
 1. **Forced status (R3.1)** — the created record is ``status=application`` regardless of any
    client-supplied status.
 2. **Privileged-field strip (R4.7/R4.8, verify-before-trust)** — a client ``member_id`` /
-   ``tenant_id`` / ``status`` / ``member_number`` / ``created_at`` is dropped; the ``member_id``
-   is a SYSTEM-minted uuid4.
+   ``tenant_id`` / ``status`` / ``member_number`` / ``previous_years`` / ``created_at`` is dropped;
+   the ``member_id`` is a SYSTEM-minted uuid4.
 3. **Application-selected-only (R3.4/R4.8)** — ONLY fields a tenant marked
    ``application_visible`` land on the record; an unselected ``membership`` field, a staff-only
    field, or an unknown key posted anyway is ignored.
@@ -258,6 +258,23 @@ class TestPrivilegedFieldStrip:
         rec = _create(service, body, session_key="s1")
         assert "member_number" not in rec["membership"]
         assert "created_at" not in rec["membership"]
+
+    def test_previous_years_is_stripped(self, service):
+        # previous_years is admin-entered tenure — a public applicant may never set it.
+        body = {
+            "personal": {
+                "first_name": "Sam",
+                "last_name": "Jansen",
+                "email": "sam@example.com",
+                "birth_date": "1990-05-01",
+            },
+            "membership": {
+                "membership_type": "gewoon",
+                "previous_years": "42",
+            },
+        }
+        rec = _create(service, body, session_key="s1")
+        assert "previous_years" not in rec["membership"]
 
 
 # ── 3. application-selected-only ──────────────────────────────────────────────────────

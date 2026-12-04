@@ -17,7 +17,7 @@ NOT set here):
                  email, phone, street, postal_code, city, country
                  (address fields STORE under ``personal``; their display group "address" is
                  parameter-driven, task 1.4a — not here)
-    membership:  member_number, status, membership_type, joined_date,
+    membership:  member_number, status, membership_type, joined_date, previous_years,
                  created_at, updated_at   (the last two are system timestamps; per the
                  classification table their functional group is "administrative", but their
                  STORAGE bucket is ``membership`` — the FieldGroup enum stays personal/membership)

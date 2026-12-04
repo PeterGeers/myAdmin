@@ -82,6 +82,14 @@ def test_every_calculated_field_declares_inputs_and_is_computable():
         )
 
 
+def test_years_member_declares_every_derivation_input():
+    # The registry dependency set is the traceability contract: tenure derives from the current
+    # period's join date PLUS the admin-entered prior years.
+    calc = calculated_field_by_key("membership.years_member")
+    assert calc is not None
+    assert calc.inputs == ("membership.joined_date", "membership.previous_years")
+
+
 def test_calculated_field_by_key_round_trips_and_misses_gracefully():
     for c in CALCULATED_FIELDS:
         assert calculated_field_by_key(c.dotted_key()) is c
@@ -314,6 +322,38 @@ def test_years_member_missing_or_malformed_returns_none(bad):
 
 def test_years_member_missing_group_returns_none():
     assert _derive_years_member({}, today=_TODAY) is None
+
+
+@pytest.mark.parametrize("prior", ["4", 4])
+def test_years_member_adds_previous_years_to_current_tenure(prior):
+    # Prior tenure is one admin-entered integer; stored legacy values may be text or int.
+    rec = _record(membership={"joined_date": "2020-01-01", "previous_years": prior})
+    assert _derive_years_member(rec, today=_TODAY) == 4 + 5
+
+
+def test_years_member_zero_previous_years_keeps_current_tenure():
+    rec = _record(membership={"joined_date": "2020-01-01", "previous_years": "0"})
+    assert _derive_years_member(rec, today=_TODAY) == 5
+
+
+def test_years_member_closed_period_freezes_at_leaving_date():
+    # A closed membership with a leaving date freezes the period length; `today` must not be used.
+    rec = _record(
+        membership={
+            "joined_date": "2015-05-01",
+            "previous_years": "0",
+            "status": "left",
+            "leaving_date": "2021-06-30",
+        }
+    )
+    assert _derive_years_member(rec, today=_TODAY) == 6
+
+
+@pytest.mark.parametrize("bad_prior", [None, "", "   ", "-3", "abc", "1.5"])
+def test_years_member_malformed_previous_years_reads_as_zero(bad_prior):
+    # Read robustness: never a raise; absent/blank/invalid stored prior values count as 0.
+    rec = _record(membership={"joined_date": "2020-01-01", "previous_years": bad_prior})
+    assert _derive_years_member(rec, today=_TODAY) == 5
 
 
 # ── application_year ─────────────────────────────────────────────────────────────────

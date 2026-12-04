@@ -1314,6 +1314,7 @@
       "status": "Status",
       "membership_type": "Lidmaatschapstype",
       "joined_date": "Ingangsdatum",
+      "previous_years": "Eerdere lidmaatschapsjaren",
       "created_at": "Aangemaakt op",
       "updated_at": "Bijgewerkt op",
       "display_name": "Korte naam",

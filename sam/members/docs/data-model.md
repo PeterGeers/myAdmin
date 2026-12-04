@@ -290,6 +290,36 @@ Note the identity split in one table: `member#…` is keyed by `member_id` (a da
 `preflist#<sub>` / `colprefs#<sub>` are keyed by the Cognito `sub` (a USER). Same table, two
 identity universes, no link.
 
+### Member record tenure — `previous_years` and the derived `years_member`
+
+A member's prior tenure is stored as **one admin-entered non-negative integer** on the existing bare
+member item — no history table, event log, or tenure child items:
+
+```json
+{
+  "sk": "member#<member_id>",
+  "entity_type": "member",
+  "membership": {
+    "status": "active",
+    "joined_date": "2024-02-01",
+    "previous_years": "6"
+  }
+}
+```
+
+- **`membership.previous_years`** — optional, default `0`, stored as canonical decimal text (the
+  field model has no integer type; legacy integer values read the same). It holds the member's
+  **total prior tenure** and is set/changed by the administrator through the normal member CRUD
+  (create/edit). A rejoin replaces it with the new total; the system never accumulates tenure on
+  leave/lapse. It is staff-only and stripped from the public application.
+- **No history.** The child `member#<member_id>#membership#<membership_id>` items serve other
+  membership data and are not read for tenure.
+- **`membership.years_member`** — a calculated field, **derived on read and never stored**:
+  `previous_years + (reference.year - joined_date.year)`. For a closed membership (`left` /
+  `lapsed`) with an optional `leaving_date`, the reference date is `leaving_date` (the closed period
+  is frozen); otherwise it is today. A missing/malformed `joined_date` omits the field. The count is
+  the whole-year difference, not an exact anniversary.
+
 ### Membership-type catalog entry — RETIRED (03b)
 
 The `membershiptype#<type_code>` catalog row no longer exists. Under the unified enum model (03b),
