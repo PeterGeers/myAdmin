@@ -79,6 +79,7 @@ __all__ = [
     "VALIDATION_INVALID_EMAIL",
     "VALIDATION_INVALID_IBAN",
     "VALIDATION_MUST_BE_A_STRING",
+    "VALIDATION_MUST_BE_NON_NEGATIVE_INTEGER",
     "VALIDATION_MUST_BE_ONE_OF",
     "VALIDATION_MUST_NOT_BE_BLANK",
     # field-level validation codes (validation.* namespace)
@@ -145,6 +146,9 @@ VALIDATION_MUST_NOT_BE_BLANK = "errors.validation.mustNotBeBlank"
 
 #: A string/reference/open-enum field received a non-string (or blank open-enum) value.
 VALIDATION_MUST_BE_A_STRING = "errors.validation.mustBeAString"
+
+#: A year-count field (``previous_years``) received a value that is not a non-negative integer.
+VALIDATION_MUST_BE_NON_NEGATIVE_INTEGER = "errors.validation.mustBeNonNegativeInteger"
 
 #: A closed-enum value was not in the allowed set. ``params`` carries ``{"allowed": [...]}``.
 VALIDATION_MUST_BE_ONE_OF = "errors.validation.mustBeOneOf"

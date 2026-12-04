@@ -30,6 +30,7 @@ const PLAIN_CODES = [
   'errors.validation.failed',
   'errors.validation.mustNotBeBlank',
   'errors.validation.mustBeAString',
+  'errors.validation.mustBeNonNegativeInteger',
   'errors.member.numberFormat',
   'errors.transition.denied',
   'errors.membershiptype.conflict',

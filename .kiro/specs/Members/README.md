@@ -21,6 +21,7 @@ serving), the application app, and member analytics. Numbered prefixes indicate 
 | 15 - sam-page-look-and-feel | active | SAM page look and feel. | [15 - sam-page-look-and-feel](15%20-%20sam-page-look-and-feel) |
 | 20 - member-analytics | active | Member analytics. | [20 - member-analytics](20%20-%20member-analytics) |
 | 50 - memberships | active | Membership-type vocabulary + fee catalog; derived fee calculated field. | [50 - memberships](50%20-%20memberships) |
+| 51 - years-member-rejoin | active | Prior tenure via `previous_years`; `years_member` = prior + current. | [51 - years-member-rejoin](51%20-%20years-member-rejoin) |
 | members-overview-tweaks | active | Members overview tweaks. | [members-overview-tweaks](members-overview-tweaks) |
 
 > Note: a loose working note lives at

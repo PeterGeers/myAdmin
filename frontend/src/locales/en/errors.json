@@ -42,7 +42,8 @@
     "failed": "Validation failed. Please check your input.",
     "mustNotBeBlank": "This field must not be blank.",
     "mustBeAString": "This field must be text.",
-    "mustBeOneOf": "Must be one of: {{allowed}}."
+    "mustBeOneOf": "Must be one of: {{allowed}}.",
+    "mustBeNonNegativeInteger": "Must be a whole number of 0 or more."
   },
   "member": {
     "numberFormat": "The member number does not match the required format."

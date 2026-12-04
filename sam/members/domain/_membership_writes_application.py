@@ -192,8 +192,9 @@ class ApplicationWritesMixin:
     #: Privileged keys a PUBLIC applicant may NEVER set on a member record — stripped on top of
     #: the base sanitizer (``tenant_id`` / ``PK`` / ``member_id``) before processing (R4.7/R4.8,
     #: verify-before-trust). ``status`` is forced to ``application`` server-side (R3.1) so a body
-    #: status is dropped; ``member_number`` / ``created_at`` / ``updated_at`` are staff-owned
-    #: (R4.3). These live under the ``membership`` bucket; the create spine never trusts them.
+    #: status is dropped; ``member_number`` / ``previous_years`` / ``created_at`` / ``updated_at``
+    #: are staff-owned (R4.3). These live under the ``membership`` bucket; the create spine never
+    #: trusts them.
     _APPLICATION_PRIVILEGED_MEMBERSHIP_KEYS: frozenset[str] = (
         APPLICATION_SERVER_SET_MEMBERSHIP_KEYS
     )

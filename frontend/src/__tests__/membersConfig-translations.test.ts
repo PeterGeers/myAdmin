@@ -49,6 +49,7 @@ const EXPECTED_FIELD_KEYS = [
   'status',
   'membership_type',
   'joined_date',
+  'previous_years',
   'created_at',
   'updated_at',
   // CALCULATED_FIELDS

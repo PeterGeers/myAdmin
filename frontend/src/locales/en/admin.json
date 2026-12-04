@@ -1318,6 +1318,7 @@
       "status": "Status",
       "membership_type": "Membership type",
       "joined_date": "Joined date",
+      "previous_years": "Previous membership years",
       "created_at": "Created at",
       "updated_at": "Updated at",
       "display_name": "Display name",

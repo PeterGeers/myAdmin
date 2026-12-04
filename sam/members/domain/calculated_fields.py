@@ -14,7 +14,7 @@ The registry, with English canonical ``snake_case`` keys + ``{nl,en}`` labels (R
     personal:    display_name   (from first_name + name_infix + last_name)
                  age            (from birth_date)
                  birthday       (day+month from birth_date)
-    membership:  years_member   (from joined_date)
+    membership:  years_member      (from joined_date + previous_years)
     administrative (functional group; stored bucket membership):
                  application_year (from the record's creation year — created_at)
 
@@ -364,7 +364,7 @@ CALCULATED_FIELDS: tuple[CalculatedField, ...] = (
         group=FieldGroup.MEMBERSHIP,
         type=FieldType.STRING,
         label={"nl": "Jaren lid", "en": "Years member"},
-        inputs=("membership.joined_date",),
+        inputs=("membership.joined_date", "membership.previous_years"),
         order=45,
         compute=_derive_years_member,
     ),

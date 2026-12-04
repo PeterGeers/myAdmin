@@ -37,6 +37,12 @@ describe('fieldValue.renderFieldValue', () => {
       .toBe('12');
   });
 
+  it('stringifies a rejoined member tenure (prior years already included)', () => {
+    // The backend derives 9 = 6 prior + 3 current; the surface renders that number as text.
+    expect(renderFieldValue(field({ key: 'years_member', type: 'string', origin: 'calculated' }), 9, 'nl'))
+      .toBe('9');
+  });
+
   it('renders the dash placeholder for null/undefined/empty', () => {
     expect(renderFieldValue(field(), null, 'nl')).toBe(EMPTY_CELL);
     expect(renderFieldValue(field(), undefined, 'nl')).toBe(EMPTY_CELL);
