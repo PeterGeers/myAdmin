@@ -17,6 +17,9 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from sam.members.domain.error_codes import (
+    VALIDATION_MUST_BE_NON_NEGATIVE_INTEGER,
+)
 from sam.members.domain.fixed_fields import (
     FIXED_FIELD_GROUPS,
     FIXED_FIELDS,
@@ -87,6 +90,7 @@ def test_registry_covers_personal_and_membership_fields():
         "status",
         "membership_type",
         "joined_date",
+        "previous_years",
         "created_at",
         "updated_at",
     }
@@ -132,6 +136,18 @@ def test_status_field_is_an_open_enum_like_gender():
     # The seed options exist as DATA (a fresh tenant's starting values) but are NOT a gate.
     assert status.options is not None
     assert "application" in {o.value for o in status.options}
+
+
+def test_previous_years_is_an_optional_string_after_joined_date():
+    fld = field_by_key("membership.previous_years")
+    assert fld is not None
+    assert fld.type is FieldType.STRING
+    assert fld.required is False
+    assert fld.order == 41
+    assert fld.label == {
+        "nl": "Eerdere lidmaatschapsjaren",
+        "en": "Previous membership years",
+    }
 
 
 # ── Validation: happy path ────────────────────────────────────────────────────────────
@@ -294,6 +310,42 @@ def test_blank_required_string_fails():
     assert "personal.last_name" in exc.value.errors
 
 
+# previous_years — admin-entered prior tenure as canonical non-negative integer text.
+@pytest.mark.parametrize("value", ["0", "7", " 12 ", "007"])
+def test_previous_years_accepts_non_negative_integer_text(value):
+    m = _valid_member()
+    m["membership"]["previous_years"] = value
+    validate_fixed_fields(m)  # must not raise
+
+
+@pytest.mark.parametrize("value", ["-1", "+3", "1.5", "1 2", "abc"])
+def test_previous_years_rejects_non_integer_text(value):
+    m = _valid_member()
+    m["membership"]["previous_years"] = value
+    with pytest.raises(FieldValidationError) as exc:
+        validate_fixed_fields(m)
+    fe = exc.value.errors["membership.previous_years"]
+    assert fe.code == VALIDATION_MUST_BE_NON_NEGATIVE_INTEGER
+
+
+def test_previous_years_rejects_non_string():
+    m = _valid_member()
+    m["membership"]["previous_years"] = 7
+    with pytest.raises(FieldValidationError) as exc:
+        validate_fixed_fields(m)
+    assert (
+        exc.value.errors["membership.previous_years"].code
+        == "errors.validation.mustBeAString"
+    )
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_previous_years_blank_is_unset_and_valid(blank):
+    m = _valid_member()
+    m["membership"]["previous_years"] = blank
+    validate_fixed_fields(m)  # optional → blank means "not set"
+
+
 def test_wrong_type_string_fails():
     m = _valid_member()
     m["personal"]["last_name"] = 12345
@@ -315,6 +367,8 @@ def test_all_errors_are_collected_at_once():
 
 def _value_for(fld: FixedField) -> st.SearchStrategy:
     """A generator that produces a valid value for a given fixed field."""
+    if fld.key == "previous_years":
+        return st.integers(min_value=0, max_value=500).map(str)
     if fld.type is FieldType.ENUM:
         # A closed enum draws from its choices; an OPEN enum (choices=None, e.g. gender —
         # tenant config, R4.2) accepts any non-blank string.

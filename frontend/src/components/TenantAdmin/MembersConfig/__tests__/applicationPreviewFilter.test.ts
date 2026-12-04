@@ -65,6 +65,12 @@ describe('buildPreviewConfig — selection (application_visible)', () => {
     const overlay: MembersConfigValue = { fields: { custom: { application_visible: true } } };
     expect(buildPreviewConfig(config, overlay).fields.map((f) => f.key)).toEqual(['overlay.custom']);
   });
+
+  it('previous_years is staff-only and absent from the application form', () => {
+    // Fixed admin field, default application_visible=false → never an applicant field.
+    const config = cfg([field('previous_years', 'membership', { order: 41 })]);
+    expect(buildPreviewConfig(config, {}).fields).toHaveLength(0);
+  });
 });
 
 describe('buildPreviewConfig — projection (R5.3 shape)', () => {

@@ -1008,6 +1008,16 @@ _EMPTY_OVERLAY_PROJECTION = [
         (("en", "Joined date"), ("nl", "Ingangsdatum")),
     ),
     (
+        "membership.previous_years",
+        "fixed",
+        "string",
+        False,
+        False,
+        "membership",
+        41,
+        (("en", "Previous membership years"), ("nl", "Eerdere lidmaatschapsjaren")),
+    ),
+    (
         "membership.years_member",
         "calculated",
         "string",
@@ -1293,6 +1303,16 @@ _SEED_OVERLAY_PROJECTION = [
         "membership",
         40,
         (("en", "Joined date"), ("nl", "Ingangsdatum")),
+    ),
+    (
+        "membership.previous_years",
+        "fixed",
+        "string",
+        False,
+        False,
+        "membership",
+        41,
+        (("en", "Previous membership years"), ("nl", "Eerdere lidmaatschapsjaren")),
     ),
     (
         "membership.years_member",

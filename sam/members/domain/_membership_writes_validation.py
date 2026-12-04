@@ -62,7 +62,7 @@ APPLICATION_REQUIRED_IDENTITY_KEYS: tuple[str, ...] = (
 #: Membership keys a PUBLIC applicant may never set (stripped / forced server-side, R3.1/R4.7/R4.8).
 #: Single source for the application write path and :func:`effective_application_required`.
 APPLICATION_SERVER_SET_MEMBERSHIP_KEYS: frozenset[str] = frozenset(
-    {"status", "member_number", "created_at", "updated_at"}
+    {"status", "member_number", "previous_years", "created_at", "updated_at"}
 )
 
 

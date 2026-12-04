@@ -229,6 +229,27 @@ class TestFieldConfigSurfacesTask44Attributes:
         assert mn["member_number_format"]["regex"] == r"^Nr\-\d{4}$"
         assert mn["member_number_format"]["example"] == "Nr-0001"
 
+    def test_previous_years_fixed_and_years_member_calculated_surface(self, service):
+        config = service.get_field_config("h-dcn")
+
+        previous = next(f for f in config["fields"] if f["key"] == "previous_years")
+        assert previous["origin"] == "fixed"
+        assert previous["group"] == "membership"
+        assert previous["type"] == "string"
+        assert previous["required"] is False
+        assert previous["read_only"] is False
+        assert previous["order"] == 41
+        assert previous["label"] == {
+            "nl": "Eerdere lidmaatschapsjaren",
+            "en": "Previous membership years",
+        }
+
+        years = next(f for f in config["fields"] if f["key"] == "years_member")
+        assert years["origin"] == "calculated"
+        assert years["group"] == "membership"
+        assert years["read_only"] is True
+        assert years["order"] == 45
+
     def test_field_config_is_json_serializable(self, service):
         json.dumps(service.get_field_config("h-dcn"))  # must not raise
 

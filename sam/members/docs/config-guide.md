@@ -124,6 +124,26 @@ an unauthored field simply isn't on the public form.
 The per-tenant mail-enabled gate and sender identity, authored in the module's typed Mail config.
 The module reads it to decide whether to offer mail actions.
 
+## 6. Rejoining a member (previous years)
+
+When a member left (`status` `left` / `lapsed`) and later rejoins, their earlier tenure is not lost.
+On the member edit:
+
+1. set the **new join date** (`Ingangsdatum` / `Joined date`);
+2. set **Eerdere lidmaatschapsjaren** / **Previous membership years** to the total whole years served
+   before — your own judgement as administrator (`0` or more);
+3. set **status** to `active`.
+
+The member overview then shows **Jaren lid** / **Years member** = previous years + years since the
+new join date.
+
+- `previous_years` is an **ordinary optional field**, default `0`. There is **no automatic
+  accumulation**: the system does not add tenure when a member leaves or lapses.
+- If you leave it empty on a rejoin, the member shows only the current period's tenure; you can set
+  or correct it later by editing the field at any time.
+- It does **not** appear on the public application form — only staff set it.
+- The count is **whole years** (calendar-year difference), not exact months or anniversaries.
+
 ---
 
 ## Why `region` behaves differently from the other dropdowns

@@ -123,6 +123,60 @@ describe('groupFieldsBySection (R4.9) — sectioning by functional_group', () =>
   });
 });
 
+describe('previous_years — config-driven modal field (R7.1, R7.3)', () => {
+  const catalog: FunctionalGroup[] = [
+    { key: 'membership', label: { nl: 'Lidmaatschap', en: 'Membership' }, order: 1 },
+  ];
+  const fields: FieldConfigField[] = [
+    {
+      key: 'joined_date',
+      group: 'membership',
+      functional_group: 'membership',
+      type: 'date',
+      origin: 'fixed',
+      required: true,
+      order: 40,
+    },
+    {
+      key: 'previous_years',
+      group: 'membership',
+      functional_group: 'membership',
+      type: 'string',
+      origin: 'fixed',
+      required: false,
+      order: 41,
+    },
+    {
+      key: 'years_member',
+      group: 'membership',
+      functional_group: 'membership',
+      origin: 'calculated',
+      read_only: true,
+      order: 45,
+    },
+  ];
+
+  it('is editable (not calculated) and ordered after joined_date', () => {
+    const editable = editableFields(formFields({ fields } as never)).map((f) => f.key);
+    expect(editable).toContain('previous_years');
+    expect(editable.indexOf('previous_years')).toBeGreaterThan(editable.indexOf('joined_date'));
+    // The calculated tenure stays OUT of the edit form.
+    expect(editable).not.toContain('years_member');
+  });
+
+  it('sits before the calculated years_member in the full view order', () => {
+    const all = formFields({ fields } as never).map((f) => f.key);
+    expect(all.indexOf('previous_years')).toBeGreaterThan(all.indexOf('joined_date'));
+    expect(all.indexOf('years_member')).toBeGreaterThan(all.indexOf('previous_years'));
+  });
+
+  it('renders in the membership functional section', () => {
+    const sections = groupFieldsBySection(formFields({ fields } as never), catalog);
+    const membership = sections.find((s) => s.key === 'membership');
+    expect(membership?.fields.map((f) => f.key)).toContain('previous_years');
+  });
+});
+
 describe('formFields — visibility + read-only + system-field rules', () => {
   const fields: FieldConfigField[] = [
     { key: 'first_name', group: 'personal', visible: true, order: 10 },

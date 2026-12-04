@@ -100,6 +100,7 @@ CLASSIFICATION_TABLE: tuple[tuple[str | None, str, str], ...] = (
         "fixed",
     ),  # Fixed string; Parameter format; manual entry
     ("joined_date", "membership", "fixed"),
+    ("previous_years", "membership", "fixed"),
     ("years_member", "membership", "calculated"),
     # communication prefs (one row → four Parameter keys; illustrative — encode by group)
     (None, "membership", "parameter"),  # magazine_pref

@@ -15,6 +15,7 @@ from sam.members.domain.error_codes import (
     MEMBER_NUMBER_FORMAT,
     VALIDATION_INVALID_DATE,
     VALIDATION_MUST_BE_A_STRING,
+    VALIDATION_MUST_BE_NON_NEGATIVE_INTEGER,
     VALIDATION_MUST_BE_ONE_OF,
     VALIDATION_MUST_NOT_BE_BLANK,
     VALIDATION_REQUIRED,
@@ -72,6 +73,9 @@ def validate_member_number_format(
 
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
+#: Canonical non-negative integer text (ASCII digits only) — used by ``previous_years``.
+_NON_NEGATIVE_INT_RE = re.compile(r"^[0-9]+$")
+
 
 def _validate_date(value: Any) -> FieldError | None:
     """Return a :class:`FieldError` if ``value`` is not an ISO-8601 (YYYY-MM-DD) date, else None.
@@ -113,6 +117,14 @@ def _validate_value(fld: FixedField, value: Any) -> FieldError | None:
                     code=VALIDATION_MUST_NOT_BE_BLANK, detail="must not be blank"
                 )
             return None
+        # previous_years is canonical non-negative integer text (one admin-entered tenure value).
+        if fld.key == "previous_years" and not _NON_NEGATIVE_INT_RE.fullmatch(
+            value.strip()
+        ):
+            return FieldError(
+                code=VALIDATION_MUST_BE_NON_NEGATIVE_INTEGER,
+                detail="must be a non-negative whole number",
+            )
         return None
 
     if fld.type is FieldType.DATE:

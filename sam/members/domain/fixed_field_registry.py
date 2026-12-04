@@ -198,6 +198,17 @@ MEMBERSHIP_FIELDS: tuple[FixedField, ...] = (
         label={"nl": "Ingangsdatum", "en": "Joined date"},
         order=40,
     ),
+    # previous_years — Admin-entered prior tenure for a rejoin (one non-negative integer, stored as
+    # canonical decimal text; the field model has no integer type). Optional/default 0 — no history,
+    # no accumulation. `years_member` adds it to the current period's tenure.
+    FixedField(
+        key="previous_years",
+        group=FieldGroup.MEMBERSHIP,
+        type=FieldType.STRING,
+        required=False,
+        label={"nl": "Eerdere lidmaatschapsjaren", "en": "Previous membership years"},
+        order=41,
+    ),
     # System timestamps — Fixed (system). Classification functional group is "administrative";
     # STORAGE bucket is `membership` (the FieldGroup enum stays personal/membership). Optional at
     # the registry level — they are stamped by the repository, not required user input.

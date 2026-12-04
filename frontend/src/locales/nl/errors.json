@@ -42,7 +42,8 @@
     "failed": "Validatie mislukt. Controleer uw invoer.",
     "mustNotBeBlank": "Dit veld mag niet leeg zijn.",
     "mustBeAString": "Dit veld moet tekst zijn.",
-    "mustBeOneOf": "Moet een van de volgende zijn: {{allowed}}."
+    "mustBeOneOf": "Moet een van de volgende zijn: {{allowed}}.",
+    "mustBeNonNegativeInteger": "Moet een heel getal van 0 of hoger zijn."
   },
   "member": {
     "numberFormat": "Het lidnummer voldoet niet aan het vereiste formaat."
