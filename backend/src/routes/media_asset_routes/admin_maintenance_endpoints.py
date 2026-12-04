@@ -71,7 +71,7 @@ def delete_unregistered(
         500: {success: false, error: '<message>'}
     """
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         if not data:
             return jsonify({"success": False, "error": "Request body is required"}), 400
 
@@ -122,7 +122,7 @@ def import_assets(user_email, user_roles, tenant, user_tenants) -> ResponseRetur
         500: {success: false, error: '<message>'}
     """
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         if not data:
             return jsonify({"success": False, "error": "Request body is required"}), 400
 
@@ -244,7 +244,7 @@ def merge_duplicates(
         500: {success: false, error: '<message>'}
     """
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         if not data:
             return jsonify({"success": False, "error": "Request body is required"}), 400
 
@@ -330,7 +330,7 @@ def update_retention_settings(
         500: {success: false, error: '<message>'}
     """
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
         if not data:
             return jsonify({"success": False, "error": "Request body is required"}), 400
 

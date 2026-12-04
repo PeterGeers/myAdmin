@@ -17,6 +17,7 @@ import {
   VStack
 } from '@chakra-ui/react';
 import { useTypedTranslation } from '../../hooks/useTypedTranslation';
+import { formatAmount } from '../../utils/financialReportUtils';
 import { authenticatedGet, buildEndpoint } from '../../services/apiService';
 import { FilterPanel } from '../filters/FilterPanel';
 import BnbYearMonthMatrix from './BnbYearMonthMatrix';
@@ -85,24 +86,6 @@ const BnbActualsReport: React.FC = () => {
   const [bnbChannelData, setBnbChannelData] = useState<BnbDataRow[]>([]);
   const [expandedYears, setExpandedYears] = useState<Set<string>>(new Set());
   const [expandedQuarters, setExpandedQuarters] = useState<Set<string>>(new Set());
-
-  // Format amount based on display format
-  const formatAmount = (amount: number, format: string): string => {
-    const num = Number(amount) || 0;
-    
-    switch (format) {
-      case '2dec':
-        return `€${num.toLocaleString('nl-NL', {minimumFractionDigits: 2})}`;
-      case '0dec':
-        return `€${Math.round(num).toLocaleString('nl-NL')}`;
-      case 'k':
-        return `€${(num / 1000).toFixed(1)}K`;
-      case 'm':
-        return `€${(num / 1000000).toFixed(1)}M`;
-      default:
-        return `€${num.toLocaleString('nl-NL', {minimumFractionDigits: 2})}`;
-    }
-  };
 
   // Render expandable BNB data with Listing/Channel as columns (X-axis) and Period as rows (Y-axis)
   const renderExpandableBnbData = (

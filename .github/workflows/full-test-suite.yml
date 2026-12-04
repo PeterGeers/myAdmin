@@ -81,6 +81,15 @@ jobs:
         working-directory: .
         run: python backend/scripts/check_projection_config_authorship.py
 
+      # .kiro context-layer guard (2026-12-03 code-quality task 5): every steering/skills file
+      # must LOAD (bare '---' on line 1, fence closed within 6 lines, legal `inclusion:` mode,
+      # `fileMatchPattern` when fileMatch) and must name only artefacts that exist. A dead
+      # always-on file injects no context and misleads every change silently. Over-100-line
+      # files are reported only (the trim backlog is a reviewed change, not a guard decision).
+      - name: .kiro steering/skills guard
+        working-directory: .
+        run: python backend/scripts/check_steering_frontmatter.py
+
       - name: Ruff lint
         working-directory: backend
         run: |

@@ -30,16 +30,11 @@ import {
 } from '@chakra-ui/react';
 import { FilterableHeader } from '@/components/filters/FilterableHeader';
 import { useCheckReference } from '@/hooks/useCheckReference';
+import { formatAmount } from '@/utils/financialReportUtils';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/** Format a number as Dutch-locale currency */
-const formatAmount = (amount: number): string => {
-  const num = Number(amount) || 0;
-  return `€${num.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`;
-};
 
 // ---------------------------------------------------------------------------
 // Component

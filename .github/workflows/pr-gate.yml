@@ -62,6 +62,7 @@ jobs:
           python backend/scripts/check_raw_connection.py
           python backend/scripts/check_projection_config_authorship.py
           python scripts/check_sam_config_crud.py
+          python backend/scripts/check_steering_frontmatter.py
 
       # Branch protection is COMMITTED CONFIG (steering 43): `.github/rulesets/*.json` is the
       # source of truth and `test_branch_ruleset_drift.py` pins the policy those files encode.
