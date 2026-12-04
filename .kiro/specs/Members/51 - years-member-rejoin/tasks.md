@@ -1,6 +1,6 @@
 # Tasks — Years-member rejoin support (`previous_years` + current tenure)
 
-- Status: **In Progress** (Phase 7 verified; production gate 7.4 pending; Phases 8–9 remain).
+- Status: **In Progress** (Phase 7 verified; PR #310 green; production gate 7.4 pending; Phases 8–9 remain).
 - Area: Members — `.kiro/specs/Members/51 - years-member-rejoin/`.
 - Requirements: [`requirements.md`](requirements.md) (R1–R12).
 - Design: [`design.md`](design.md).
@@ -293,6 +293,8 @@ suite fails between tasks.
   - Verified: `codeql.yml` runs on push/PR to `main` + `test`; the committed rulesets
     (`release-test.json` / `release-main.json`) require CodeQL ×3 + GitGuardian Security Checks.
     The diff contains no secrets or credentials.
+  - **PR #310 checks green**: CodeQL Analyze (actions / javascript-typescript / python), the CodeQL
+    aggregator, and GitGuardian Security Checks all passed.
   - _Steering: 43-cicd-deploys_
   - _Requirements: 11.3_
 
@@ -302,6 +304,8 @@ suite fails between tasks.
   - Verified locally: full **SAM** suite green (4 skipped); canonical SAM ruff
     (`--config backend/ruff.toml`) clean; full **frontend** suite 4726 passed / 12 skipped (385 files).
     The Flask backend is untouched (`backend/**` does not trigger Backend CI for this change).
+  - **PR #310**: **Backend Gate passed** (static guards + SAM ruff + api/integration). Frontend CI is
+    `main`-only, so the full frontend run above is the relevant local/nightly equivalent.
   - _Steering: 43-cicd-deploys, 34-backend-testing, 33-frontend-testing_
   - _Requirements: 11.3, 10.9, 10.10_
 
@@ -332,6 +336,8 @@ suite fails between tasks.
     canonical SAM ruff, full frontend suite).
   - Deploy: `deploy-sam-members` (test→TEST, main→PROD, OIDC + samconfig) and `deploy-frontend`
     (main→Pages) verified; no new plumbing needed.
+  - **PR #310 (head `e4c7746c`) is green**: CodeQL ×3 + aggregator, GitGuardian, and Backend Gate all
+    passed.
   - Remaining: **7.4 production promotion** (requires TEST verification + `test`→`main`).
   - _Requirements: 11.3, 11.4_
 

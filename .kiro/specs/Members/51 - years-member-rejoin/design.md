@@ -1,6 +1,6 @@
 # Design — Years-member rejoin support (`previous_years` + current tenure)
 
-- Status: **In Progress** (Phase 7 verified; production gate 7.4 pending; Phases 8–9 remain).
+- Status: **In Progress** (Phase 7 verified; PR #310 green; production gate 7.4 pending; Phases 8–9 remain).
 - Area: Members — `.kiro/specs/Members/51 - years-member-rejoin/`.
 - Companion requirements: [`requirements.md`](requirements.md) (R1–R12).
 - Origin: [`yrs-member-earlier-members.md`](yrs-member-earlier-members.md) (moved from

@@ -2,8 +2,8 @@
 
 ## Years-member rejoin support — prior tenure via `previous_years`
 
-- Status: **In Progress** — Phase 7 verified; the production promotion gate (7.4) is pending; Phases
-  8–9 remain.
+- Status: **In Progress** — Phase 7 verified; PR #310 green; production gate 7.4 pending; Phases 8–9
+  remain.
 - Area: Members — `.kiro/specs/Members/51 - years-member-rejoin/`.
 - Origin: [`yrs-member-earlier-members.md`](yrs-member-earlier-members.md) (moved here from
   `myBacklog/`) — the backlog note and its chosen variant (A: admin-entered previous years, no

@@ -1,15 +1,15 @@
 # Members 51 — years-member rejoin support
 
-## Status: In Progress — Phase 7 verified (release gate pending)
+## Status: In Progress — Phase 7 verified; PR #310 green (release gate pending)
 
-Phases 1–6 are complete; Phase 7's CI/CD surface is verified locally:
-- full SAM suite green (4 skipped) and canonical SAM ruff clean;
-- full frontend suite **4726 passed / 12 skipped** (385 files);
-- CodeQL/GitGuardian/rulesets and the codified `deploy-sam-members` / `deploy-frontend` paths verified;
-- no new workflow/samconfig/IAM/table/index/route needed.
+Phases 1–6 are complete; Phase 7's CI/CD surface is verified:
+- **PR #310 is green** — CodeQL ×3 + aggregator, GitGuardian, and Backend Gate all pass;
+- full SAM suite green (4 skipped) and canonical SAM ruff clean locally;
+- full frontend suite **4726 passed / 12 skipped** (385 files) locally;
+- codified `deploy-sam-members` / `deploy-frontend` paths verified; no new plumbing needed.
 
-Remaining: **7.4 production promotion** (`test`→`main`, requires TEST access), then Phases 8–9
-(no-migration round-trip and completion/bookkeeping).
+The draft PR remains open until the remaining work is done: **7.4 production promotion**
+(`test`→`main`, requires TEST access), then Phases 8–9 (no-migration round-trip and completion).
 
 ## Summary
 
