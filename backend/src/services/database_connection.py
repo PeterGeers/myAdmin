@@ -4,12 +4,17 @@ Extracted from ``database.py`` (code-quality-fixes-2026-12-03 task 22). Two
 deliberate adaptations vs a pure byte-verbatim move, both behaviour-preserving:
 
 1. Class-level state (``_scalability_manager`` / ``_use_scalability`` / ``_legacy_pool`` /
-   ``_use_legacy_pool``) is read/written through :func:`_dbm` — a LAZY accessor returning
-   the composed ``DatabaseManager`` class — instead of naming the class directly. A direct
-   ``from database import DatabaseManager`` would be a circular import; ``_dbm()`` resolves
-   the SAME class object at call time, so ``DatabaseManager._x`` and ``_dbm()._x`` are
-   identical (including for a subclass instance, which the old code also pinned to the
-   base class).
+   ``_use_legacy_pool``) can no longer be reached by naming ``DatabaseManager`` directly — a
+   top-level ``from database import DatabaseManager`` here would be a circular import — so it
+   goes through :func:`_dbm`, a LAZY accessor. ``_dbm()`` returns the same class object at call
+   time EXCEPT when ``database`` has been evicted from ``sys.modules`` and re-imported (which
+   ``tests/unit/test_env_import_safety.py`` does deliberately, to prove no import-time
+   ``load_dotenv``): then it hands back a NEW class that diverges from the one the caller holds.
+   ``_get_connection`` is therefore written against ``type(self)`` — equivalent to the old
+   base-class pinning (a subclass falls through to the base for these flags, which neither
+   ``DatabaseManager`` nor ``STRDatabase`` redefines), but immune to that divergence. The
+   remaining ``_dbm()`` reads are on the scalability path, where a divergence degrades to
+   "not initialised" (safe) rather than to a wrong answer — see ``_get_connection``'s note.
 2. ``_drain_pending_results`` moved here from ``database.py``; its only callers were in
    ``get_cursor``.
 """
@@ -201,14 +206,30 @@ class DatabaseConnectionMixin:
         """
         # Prefer the legacy pool: it returns a real pooled connection that the
         # caller closes itself.
-        if _dbm()._use_legacy_pool and _dbm()._legacy_pool:
+        #
+        # Read the flags off the INSTANCE's own class, not via the module-global
+        # ``_dbm()`` accessor. ``_dbm()`` re-resolves ``database.DatabaseManager`` by a
+        # fresh import, which can hand back a DIFFERENT class object when the module has
+        # been evicted from ``sys.modules`` and re-imported — a legitimate technique used
+        # by ``tests/unit/test_env_import_safety.py`` (it pops + re-imports ``database``
+        # to prove no import-time ``load_dotenv``). In that window the caller's class and
+        # ``_dbm()``'s class diverge, so an instance configured through
+        # ``DatabaseManager._legacy_pool`` read as unconfigured here. The pre-split code
+        # did not have this hole: it lived in ``database.py``, so its ``DatabaseManager``
+        # global WAS the module object the caller had imported.
+        #
+        # ``type(self)`` is equivalent to pinning the base class: neither
+        # ``DatabaseManager`` nor ``STRDatabase`` redefines these flags, so attribute
+        # lookup on the subclass falls through to the base.
+        cls = type(self)
+        if cls._use_legacy_pool and cls._legacy_pool:
             try:
-                return _dbm()._legacy_pool.get_connection()
+                return cls._legacy_pool.get_connection()
             except Exception as e:
                 logger.warning(
                     f"⚠️ Legacy pool connection failed, using direct connection: {e}"
                 )
-                _dbm()._use_legacy_pool = False
+                cls._use_legacy_pool = False
 
         # Final fallback to direct connection
         return mysql.connector.connect(**self.config)
