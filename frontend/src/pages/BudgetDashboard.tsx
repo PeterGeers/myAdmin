@@ -27,14 +27,7 @@ import { FilterableHeader } from '../components/filters/FilterableHeader';
 import { useFilterableTable } from '../hooks/useFilterableTable';
 import { DashboardData, DashboardLevel, DashboardPeriod, DashboardRow } from '../types/budget';
 import { getDashboard, generateNarrative, queryBudget } from '../services/budgetService';
-
-/** Format a number to 2 decimal places using Dutch locale */
-const formatAmount = (value: number): string => {
-  return new Intl.NumberFormat('nl-NL', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
-};
+import { formatAmount } from '../utils/financialReportUtils';
 
 /** Period options for the select dropdown */
 const PERIOD_OPTIONS: { value: DashboardPeriod; label: string }[] = [
@@ -474,14 +467,14 @@ const BudgetDashboard: React.FC = () => {
                 >
                   <Td color="white">{row.code}</Td>
                   <Td color="white" display={{ base: 'none', md: 'table-cell' }}>{row.name}</Td>
-                  <Td color="white" isNumeric>{formatAmount(row.budget)}</Td>
-                  <Td color="white" isNumeric>{formatAmount(row.actual)}</Td>
+                  <Td color="white" isNumeric>{formatAmount(row.budget, '2dec', { withCurrencySymbol: false })}</Td>
+                  <Td color="white" isNumeric>{formatAmount(row.actual, '2dec', { withCurrencySymbol: false })}</Td>
                   <Td
                     isNumeric
                     color={row.variance > 0 ? 'red.400' : row.variance < 0 ? 'green.400' : 'white'}
                     fontWeight={row.variance !== 0 ? 'semibold' : 'normal'}
                   >
-                    {formatAmount(row.variance)}
+                    {formatAmount(row.variance, '2dec', { withCurrencySymbol: false })}
                   </Td>
                 </Tr>
               ))}

@@ -60,6 +60,13 @@ jobs:
         working-directory: .
         run: python backend/scripts/check_projection_config_authorship.py
 
+      # .kiro context-layer guard (2026-12-03 code-quality task 5): a steering file that does
+      # not load, or names a deleted script/workflow/path, is a correctness bug — see
+      # backend/scripts/check_steering_frontmatter.py.
+      - name: .kiro steering/skills guard
+        working-directory: .
+        run: python backend/scripts/check_steering_frontmatter.py
+
   test:
     name: Unit Tests
     runs-on: ubuntu-latest

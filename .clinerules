@@ -31,7 +31,7 @@ before answering:
   `35`, `36`, `37`, `38`, `40`, `41`, `43`.
 - `fileMatch` (only when editing matching files): `30` (backend routes/services),
   `31` (backend `*.py`), `32` (frontend `*.ts[x]`), `33` (frontend tests),
-  `34` (`test_*.py`).
+  `34` (`test_*.py`), `39` (SAM `*.py`), `44` (SAM public edge).
 - `manual` (explicit request): `42` (local DynamoDB).
 
 For `fileMatch`/`manual` work, read the matching `.kiro/steering/NN-*.md` first.

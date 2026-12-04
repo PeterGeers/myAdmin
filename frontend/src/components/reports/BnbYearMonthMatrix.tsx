@@ -13,6 +13,7 @@ import {
   Tr
 } from '@chakra-ui/react';
 import { useTypedTranslation } from '../../hooks/useTypedTranslation';
+import { formatAmount } from '../../utils/financialReportUtils';
 import type { BnbDataRow } from './BnbActualsReport';
 
 /** Amount fields the year/month matrix can display. */
@@ -44,24 +45,6 @@ const BnbYearMonthMatrix: React.FC<BnbYearMonthMatrixProps> = ({
   selectedAmounts
 }) => {
   const { t } = useTypedTranslation('reports');
-
-  // Format amount based on display format
-  const formatAmount = (amount: number, format: string): string => {
-    const num = Number(amount) || 0;
-    
-    switch (format) {
-      case '2dec':
-        return `€${num.toLocaleString('nl-NL', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-      case '0dec':
-        return `€${Math.round(num).toLocaleString('nl-NL')}`;
-      case 'k':
-        return `€${(num / 1000).toFixed(1)}K`;
-      case 'm':
-        return `€${(num / 1000000).toFixed(1)}M`;
-      default:
-        return `€${num.toLocaleString('nl-NL', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`;
-    }
-  };
 
   // Group data by year and month
   const yearMonthData = data.reduce((acc, row) => {
@@ -165,11 +148,11 @@ const BnbYearMonthMatrix: React.FC<BnbYearMonthMatrixProps> = ({
                     </Td>
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(month => (
                       <Td key={month} color="white" textAlign="right">
-                        {formatAmount(readAmount(yearData[month], primaryAmount), displayFormat)}
+                        {formatAmount(readAmount(yearData[month], primaryAmount), displayFormat, { maxFractionDigits: 2 })}
                       </Td>
                     ))}
                     <Td color="white" textAlign="right" fontWeight="bold" bg="gray.600">
-                      {formatAmount(yearTotal, displayFormat)}
+                      {formatAmount(yearTotal, displayFormat, { maxFractionDigits: 2 })}
                     </Td>
                   </Tr>
                 );
@@ -193,7 +176,7 @@ const BnbYearMonthMatrix: React.FC<BnbYearMonthMatrixProps> = ({
                     }, 0);
                     return (
                       <Td key={month} color="white" textAlign="right" fontWeight="bold">
-                        {formatAmount(monthTotal, displayFormat)}
+                        {formatAmount(monthTotal, displayFormat, { maxFractionDigits: 2 })}
                       </Td>
                     );
                   })}
@@ -205,7 +188,8 @@ const BnbYearMonthMatrix: React.FC<BnbYearMonthMatrixProps> = ({
                           0
                         );
                       }, 0),
-                      displayFormat
+                      displayFormat,
+                      { maxFractionDigits: 2 }
                     )}
                   </Td>
                 </Tr>

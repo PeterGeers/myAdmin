@@ -1,0 +1,69 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Restore the front-matter opener in `30-backend-api-flask-mysql.md` so the file loads.": [
+      {
+        "executionId": "cline-2026-12-03-cq-high-phase",
+        "chatSessionId": null,
+        "timestamp": 1796336724018,
+        "source": "Executed 2026-12-03 in the Cline High-phase session; verification is recorded on tasks.md task 1 and in its execution-log entry. No Kiro execution id exists for this session, so none is invented."
+      }
+    ],
+    "2. Remove the stray `Yes` line above the front-matter in `43-cicd-deploys.md`.": [
+      {
+        "executionId": "cline-2026-12-03-cq-high-phase",
+        "chatSessionId": null,
+        "timestamp": 1796336724018,
+        "source": "Executed 2026-12-03 in the Cline High-phase session; verification is recorded on tasks.md task 2 and in its execution-log entry. No Kiro execution id exists for this session, so none is invented."
+      }
+    ],
+    "3. Change `41-shell-environment.md` from `inclusion: always` to `inclusion: auto`.": [
+      {
+        "executionId": "cline-2026-12-03-cq-high-phase",
+        "chatSessionId": null,
+        "timestamp": 1796336724018,
+        "source": "Executed 2026-12-03 in the Cline High-phase session; verification is recorded on tasks.md task 3 and in its execution-log entry. No Kiro execution id exists for this session, so none is invented."
+      }
+    ],
+    "4. Correct the steering-39 enforcement claim to name the guard that actually exists.": [
+      {
+        "executionId": "cline-2026-12-03-cq-high-phase",
+        "chatSessionId": null,
+        "timestamp": 1796336724018,
+        "source": "Executed 2026-12-03 in the Cline High-phase session; verification is recorded on tasks.md task 4 and in its execution-log entry. No Kiro execution id exists for this session, so none is invented."
+      }
+    ],
+    "5. Add a steering/skills front-matter + ceiling guard so C1\u2013C3 cannot recur.": [
+      {
+        "executionId": "cline-2026-12-03-cq-high-phase",
+        "chatSessionId": null,
+        "timestamp": 1796336724018,
+        "source": "Executed 2026-12-03 in the Cline High-phase session; verification is recorded on tasks.md task 5 and in its execution-log entry. No Kiro execution id exists for this session, so none is invented."
+      }
+    ],
+    "6. Register `39` in both mode tables.": [
+      {
+        "executionId": "cline-2026-12-03-cq-high-phase",
+        "chatSessionId": null,
+        "timestamp": 1796336724018,
+        "source": "Executed 2026-12-03 in the Cline High-phase session; verification is recorded on tasks.md task 6 and in its execution-log entry. No Kiro execution id exists for this session, so none is invented."
+      }
+    ],
+    "7. Fix the DB migration command path in the `#commands` skill.": [
+      {
+        "executionId": "cline-2026-12-03-cq-high-phase",
+        "chatSessionId": null,
+        "timestamp": 1796336724018,
+        "source": "Executed 2026-12-03 in the Cline High-phase session; verification is recorded on tasks.md task 7 and in its execution-log entry. No Kiro execution id exists for this session, so none is invented."
+      }
+    ],
+    "9. Collapse the 7 local `formatAmount` copies onto the shared formatter.": [
+      {
+        "executionId": "cline-2026-12-03-cq-high-phase",
+        "chatSessionId": null,
+        "timestamp": 1796336724018,
+        "source": "Executed 2026-12-03 in the Cline High-phase session; verification is recorded on tasks.md task 9 and in its execution-log entry. No Kiro execution id exists for this session, so none is invented."
+      }
+    ]
+  }
+}

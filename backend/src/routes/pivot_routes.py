@@ -29,7 +29,7 @@ from flask.typing import ResponseReturnValue
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
 from database import DatabaseManager
-from routes.error_responses import error_response
+from routes.error_responses import error_response, handle_route_errors
 from routes.service_accessors import make_db_service_accessor
 from services.parameter_service import ParameterService
 from services.pivot_model_store import PivotModelStore
@@ -99,6 +99,9 @@ def _get_store() -> PivotModelStore:
 @pivot_bp.route("/execute", methods=["POST"])
 @cognito_required(required_permissions=["reports_read"])
 @tenant_required()
+@handle_route_errors(
+    "Pivot request failed", log_context="Unexpected error executing pivot"
+)
 def execute_pivot(user_email, user_roles, tenant, user_tenants) -> ResponseReturnValue:
     """Execute a dynamic pivot query.
 
@@ -136,9 +139,6 @@ def execute_pivot(user_email, user_roles, tenant, user_tenants) -> ResponseRetur
         return jsonify({"success": False, "error": error_msg}), 400
     except RuntimeError as e:
         return error_response(e, "Pivot request failed", status=500)
-    except Exception as e:
-        logger.error("Unexpected error executing pivot: %s", e)
-        return error_response(e, "Pivot request failed", status=500)
 
 
 # ---------------------------------------------------------------------------
@@ -149,6 +149,7 @@ def execute_pivot(user_email, user_roles, tenant, user_tenants) -> ResponseRetur
 @pivot_bp.route("/columns/<source>", methods=["GET"])
 @cognito_required(required_permissions=["reports_read"])
 @tenant_required()
+@handle_route_errors("Pivot request failed", log_context="Error fetching columns")
 def get_available_columns(
     source, user_email, user_roles, tenant, user_tenants
 ) -> ResponseReturnValue:
@@ -166,14 +167,14 @@ def get_available_columns(
         return jsonify({"success": True, **columns})
     except ValueError as e:
         return jsonify({"success": False, "error": str(e)}), 400
-    except Exception as e:
-        logger.error("Error fetching columns for %s: %s", source, e)
-        return error_response(e, "Pivot request failed", status=500)
 
 
 @pivot_bp.route("/sources", methods=["GET"])
 @cognito_required(required_permissions=["reports_read"])
 @tenant_required()
+@handle_route_errors(
+    "Pivot request failed", log_context="Error fetching registered sources"
+)
 def get_registered_sources(
     user_email, user_roles, tenant, user_tenants
 ) -> ResponseReturnValue:
@@ -182,13 +183,9 @@ def get_registered_sources(
     Returns:
         JSON ``{success: true, data: [{name, label}, ...]}``.
     """
-    try:
-        service = _get_service()
-        sources = service.get_registered_sources()
-        return jsonify({"success": True, "data": sources})
-    except Exception as e:
-        logger.error("Error fetching registered sources: %s", e)
-        return error_response(e, "Pivot request failed", status=500)
+    service = _get_service()
+    sources = service.get_registered_sources()
+    return jsonify({"success": True, "data": sources})
 
 
 # ---------------------------------------------------------------------------
@@ -199,24 +196,22 @@ def get_registered_sources(
 @pivot_bp.route("/models", methods=["GET"])
 @cognito_required(required_permissions=["reports_read"])
 @tenant_required()
+@handle_route_errors("Pivot request failed", log_context="Error listing pivot models")
 def list_models(user_email, user_roles, tenant, user_tenants) -> ResponseReturnValue:
     """List all saved pivot models for the current tenant.
 
     Returns:
         JSON ``{success: true, data: [{id, name, data_source, created_by, created_at}, ...]}``.
     """
-    try:
-        store = _get_store()
-        models = store.list_models(tenant)
-        return jsonify({"success": True, "data": models})
-    except Exception as e:
-        logger.error("Error listing pivot models: %s", e)
-        return error_response(e, "Pivot request failed", status=500)
+    store = _get_store()
+    models = store.list_models(tenant)
+    return jsonify({"success": True, "data": models})
 
 
 @pivot_bp.route("/models", methods=["POST"])
 @cognito_required(required_permissions=["reports_export"])
 @tenant_required()
+@handle_route_errors("Pivot request failed", log_context="Error saving pivot model")
 def save_model(user_email, user_roles, tenant, user_tenants) -> ResponseReturnValue:
     """Save a new pivot model.
 
@@ -261,14 +256,12 @@ def save_model(user_email, user_roles, tenant, user_tenants) -> ResponseReturnVa
         if "not found" in error_msg.lower():
             return jsonify({"success": False, "error": error_msg}), 404
         return jsonify({"success": False, "error": error_msg}), 400
-    except Exception as e:
-        logger.error("Error saving pivot model: %s", e)
-        return error_response(e, "Pivot request failed", status=500)
 
 
 @pivot_bp.route("/models/<int:model_id>", methods=["PUT"])
 @cognito_required(required_permissions=["reports_export"])
 @tenant_required()
+@handle_route_errors("Pivot request failed", log_context="Error updating pivot model")
 def update_model(
     model_id, user_email, user_roles, tenant, user_tenants
 ) -> ResponseReturnValue:
@@ -306,14 +299,12 @@ def update_model(
         if "not found" in error_msg.lower():
             return jsonify({"success": False, "error": error_msg}), 404
         return jsonify({"success": False, "error": error_msg}), 400
-    except Exception as e:
-        logger.error("Error updating pivot model %s: %s", model_id, e)
-        return error_response(e, "Pivot request failed", status=500)
 
 
 @pivot_bp.route("/models/<int:model_id>", methods=["GET"])
 @cognito_required(required_permissions=["reports_read"])
 @tenant_required()
+@handle_route_errors("Pivot request failed", log_context="Error loading pivot model")
 def load_model(
     model_id, user_email, user_roles, tenant, user_tenants
 ) -> ResponseReturnValue:
@@ -334,14 +325,12 @@ def load_model(
         if "not found" in error_msg.lower():
             return jsonify({"success": False, "error": error_msg}), 404
         return jsonify({"success": False, "error": error_msg}), 400
-    except Exception as e:
-        logger.error("Error loading pivot model %s: %s", model_id, e)
-        return error_response(e, "Pivot request failed", status=500)
 
 
 @pivot_bp.route("/models/<int:model_id>", methods=["DELETE"])
 @cognito_required(required_permissions=["reports_export"])
 @tenant_required()
+@handle_route_errors("Pivot request failed", log_context="Error deleting pivot model")
 def delete_model(
     model_id, user_email, user_roles, tenant, user_tenants
 ) -> ResponseReturnValue:
@@ -353,15 +342,11 @@ def delete_model(
     Returns:
         JSON ``{success: true}`` if deleted, 404 if not found.
     """
-    try:
-        store = _get_store()
-        deleted = store.delete_model(tenant, model_id)
-        if not deleted:
-            return jsonify({"success": False, "error": "Pivot model not found"}), 404
-        return jsonify({"success": True})
-    except Exception as e:
-        logger.error("Error deleting pivot model %s: %s", model_id, e)
-        return error_response(e, "Pivot request failed", status=500)
+    store = _get_store()
+    deleted = store.delete_model(tenant, model_id)
+    if not deleted:
+        return jsonify({"success": False, "error": "Pivot model not found"}), 404
+    return jsonify({"success": True})
 
 
 # ---------------------------------------------------------------------------
@@ -372,6 +357,9 @@ def delete_model(
 @pivot_bp.route("/export", methods=["POST"])
 @cognito_required(required_permissions=["reports_read"])
 @tenant_required()
+@handle_route_errors(
+    "Pivot request failed", log_context="Unexpected error exporting pivot data"
+)
 def export_underlying(
     user_email, user_roles, tenant, user_tenants
 ) -> ResponseReturnValue:
@@ -412,7 +400,4 @@ def export_underlying(
     except ValueError as e:
         return jsonify({"success": False, "error": str(e)}), 400
     except RuntimeError as e:
-        return error_response(e, "Pivot request failed", status=500)
-    except Exception as e:
-        logger.error("Unexpected error exporting pivot data: %s", e)
         return error_response(e, "Pivot request failed", status=500)

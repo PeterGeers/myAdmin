@@ -72,7 +72,7 @@ docker-compose up -d --build  # Rebuild
 
 ```bash
 mysql -u <LOCAL_DB_USER> -p             # Connect to local MySQL
-python scripts/database/fix_database_views.py  # Run migrations
+python backend/scripts/database/fix_database_views.py  # Run migrations
 ```
 
 > For Railway DB connections and migration details, use `#database` skill.

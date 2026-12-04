@@ -1,0 +1,472 @@
+# Implementation Plan: Code Quality Fixes 2026-12-03
+
+## Overview
+
+Prioritized improvement tasks from the 2026-12-03 local code-quality review (see
+`requirements.md`). Effort: **S** <= 30 min / **M** <= 2 h / **L** > 2 h.
+
+**Status (2026-12-03): HIGH phase COMPLETE; Medium 4 of 8 done.** All 13 High tasks plus
+Medium 14, 15, 20 and 21 are done and verified (see the execution log). Medium 16-19 and the
+5 Low tasks are untouched. Every task left unticked is
+still unstarted work derived from the scan. The previous cycle (`code-quality-fixes-2026-12-01`) is
+24/24 complete and is NOT re-opened except where §3/§8 record a residue it deliberately deferred.
+
+Every task obeys the execution principles: reuse before rewrite (steering
+`37-shared-building-blocks.md`); consolidate duplicates into ONE home and migrate every call site in
+the same change; verify a symbol is dead before deleting; split large files along cohesion seams
+with a stable public import surface and zero behavior change; keep raw store shape inside the
+repository (steering `39`); and drag the paired tests along whenever observable behavior changes.
+
+Ordering rationale: the three broken steering files are **always-on correctness** (they inject no
+context at all today), so they come before every cosmetic/refactor task even though they are small.
+
+## Execution log (2026-12-03: High phase complete, Medium started)
+
+Done and verified this session - every claim below is backed by a run, not inference:
+
+- **1-3 (steering front-matter): DONE.** `30` line 1 `" ---"` -> `---`; `43` stray `Yes` -> `---`;
+  `41` `inclusion: always` -> `auto`. Re-ran the scan probe: 0 `BAD-OPEN`, 0 `BAD-CLOSE`, 0 illegal
+  inclusion (the only remaining grep hit is the prose quote inside `35`, a false positive), 0 missing
+  artefacts.
+- **4 (steering 39 enforcement): DONE.** The non-existent `scripts/check_sam_service_access.py`
+  claim is replaced by the two real enforcement points: `scripts/check_sam_config_crud.py`
+  (pre-commit + `pr-gate.yml` + `full-test-suite.yml` + Backend CI) and
+  `sam/tests/test_handler_repository_boundary.py`; the now-duplicated "Boundary test" bullet was
+  removed so the fact lives once.
+- **5 (guard): DONE.** New `backend/scripts/check_steering_frontmatter.py` (5 blocking rules plus a
+  report-only 100-line ceiling) with `backend/tests/unit/test_check_steering_frontmatter.py`
+  (**20 tests green**, including a sweep over the real tree). Wired into `.githooks/pre-commit`
+  (before the backend-only early exit, so a docs-only commit is still checked), `pr-gate.yml`,
+  `full-test-suite.yml`, `backend-code-quality.yml`. Whole-tree run:
+  `OK (all files checked, 19 over-ceiling warning(s))`. `ruff check` + `ruff format --check` clean;
+  the hook passes `sh -n`; the three workflow YAMLs parse.
+- **6 (mode registry): DONE.** `39` added to the `00-index.md` fileMatch row and 3x layer row, and to
+  `.clinerules`.
+- **7 (commands.md): DONE.** `scripts/database/fix_database_views.py` ->
+  `backend/scripts/database/fix_database_views.py`.
+- **9 (formatAmount): DONE.** All **7** local copies removed; ONE formatter in
+  `frontend/src/utils/financialReportUtils.ts` with a `FormatAmountOptions` object
+  (`withCurrencySymbol`, `maxFractionDigits`) chosen so every call site renders the identical string
+  (budget grids are symbol-less; the B&B matrix pins 2 decimals). New
+  `frontend/src/utils/financialReportUtils.test.ts` (**7 tests**). Paired suites green:
+  `financialReportUtils` 7 + `useBankingState` 13 + `useBankingProcessor` 3 +
+  `DuplicateWarningDialog` 3 + `BudgetDashboard` 17 + `BnbActualsReport` 15 + `BnbReportsGroup` 3
+  = **61 tests, 0 failures**.
+- **8 (route envelope): IN PROGRESS - 2 of 10 files, 15 handlers.**
+  `routes/budget_routes.py` (10 handlers) and `routes/budget_ai_routes.py` (5 handlers) now use
+  `@handle_route_errors(...)` placed INNERMOST (below `@cognito_required` / `@tenant_required`);
+  every specific handler is preserved (the `ValueError` branches and the nested
+  `except Exception as exc` readers), `print(...)` is replaced by the shared structured log, and the
+  now-unused `error_response` import is dropped. Verified: `ruff check` + `format --check` clean;
+  `pytest tests/unit/test_budget_routes.py tests/unit/test_budget_service.py` **171 passed**;
+  `pytest test_budget_ai_narrative + test_budget_ai_service + test_budget_ai_translate_query +
+  test_budget_routes` **94 passed**.
+  Remaining files: `services/template_service.py`, `routes/tenant_admin_storage.py`,
+  `routes/zzp_debtor_routes.py` (legacy two-key body -> `legacy_handle_route_errors`),
+  `routes/system_health_routes.py`, `routes/pivot_routes.py`, `routes/asset_routes.py`,
+  `routes/aangifte_ib_routes.py`, `services/banking_service.py`. The reusable transform that did the
+  two files is at `.agent-output/cq-2026-12-03/migrate_route_envelope.py` (per-file client-message
+  argument; it asserts the exact tail before touching a line).
+- **8 (route envelope): DONE - all Flask route envelopes.** The two service files in the task list
+  are OUT OF SCOPE and that is now proven, not assumed: `services/template_service.py` and
+  `services/banking_service.py` contain **0** `error_response(` call sites — their `except` blocks
+  log and `raise RuntimeError` (domain errors), they never build an HTTP envelope. Migrated 50
+  handlers: `routes/budget_routes.py` 10, `budget_ai_routes.py` 5, `pivot_routes.py` 9,
+  `asset_routes.py` 9, `tenant_admin_storage.py` 5, `aangifte_ib_routes.py` 5 (its SSE handler keeps
+  `error_payload` — a json.dumps frame is not a route envelope), `zzp_debtor_routes.py` 6 through
+  `legacy_handle_route_errors` (the two-key body + `<op> error for <tenant>` log are preserved
+  exactly), `system_health_routes.py` 1. Every specific handler is untouched. Verified: AST parse +
+  `ruff check`/`format --check` clean on all eight files; `tests/api` on the touched families
+  **165 passed**; `error_response(` sites in `backend/src` **283 -> 239**, decorator usages 103.
+- **10 (backend High-risk tests): DONE.** New `backend/tests/unit/test_cognito_roles_responses.py`
+  (**14 tests**: wildcard short-circuit, union, the 403 bodies, and the CORS
+  `Allow-Credentials: false` invariant) and `backend/tests/api/test_media_asset_maintenance_routes.py`
+  (**11 tests** for the three paths that had none: `GET /unregistered`, `POST /delete-unregistered`,
+  `POST /import` — validation, tenant-scoped key skipping, the 500 envelope, the 501 mapping).
+  `image_endpoints.py` was already covered by `test_landing_page_image_upload.py`, and
+  `admin_endpoints.py`/`user_endpoints.py` by `test_media_asset_routes.py` (path-level).
+  **Found and fixed a real contract bug:** the four maintenance POST/PUT handlers called
+  `request.get_json()`, which raises `UnsupportedMediaType` -> **500** when the body is missing, while
+  their own docstrings promise **400** "Request body is required"; they now use
+  `get_json(silent=True)`. Media suite: **48 passed**.
+- **11 (STR money tests): DONE.** New `backend/tests/unit/test_str_booking_inserts.py` (**11 tests**)
+  over the two extracted mixins: empty-input no-ops, the 25-column `bnb` row map with
+  `administration` as the trailing tenant key, dedupe-on-`reservationCode`, the
+  delete-then-insert `bnbplanned` path (tenant key in the DELETE), the `bnbfuture` summary columns,
+  and the `DESCRIBE bnb` structure guard (including its `DatabaseError -> []` / `-> 0` swallows).
+- **12 (SAM gaps): DONE - verified, no code needed.** The evidence is direct, not name-level:
+  `test_config_write_dispatch.py:264` asserts the retired whole-overlay body returns
+  `errors.api.staleClient` (and `test_config_fields_change_op_dispatch.py` pins whole-overlay ->
+  400), so the stale-bundle policy IS covered; the analytics-set/table routes are exercised by
+  `sam/tests/test_analytics_set_routes.py` + `test_members_routes.py`; the error-mapping outcomes by
+  the bodied-error assertions in `test_public_app_edge.py` / `test_config_write_dispatch.py`;
+  `mail_send_ses` by `test_mail_send_worker.py`. `projection_change_op_paths` /
+  `_contracts` / `template_body_store` are reached through the Change-Op write repository and the
+  mail-worker parent suites — recorded as covered-via-parent, not as gaps.
+- **13 (frontend tests): DONE.** New `useApplicationFormWrites.test.ts` (**10 tests**: prefix-BEFORE-
+  slug ordering, clean-field skip, blank -> `null` clear, inline caller-safe error with NO reload,
+  the two look-and-feel lifts without mutating `prev`, and publish success/failure/throw with
+  `publishing` always cleared) and `UserRoleEditor.test.tsx` (**6 tests**: label, name/description
+  rendering, checked state, add/remove payload, no duplicates).
+
+`tasks.meta.json` carries records for tasks 1-7 and 9 only (executionId
+`cline-2026-12-03-cq-high-phase`, `chatSessionId: null`, plus a `source` naming the evidence).
+This session has no Kiro execution id, so none is invented; tasks 8, 10-13, 20 and 21 are
+ticked here but have no meta record.
+
+## High
+
+- [x] 1. **Restore the front-matter opener in `30-backend-api-flask-mysql.md` so the file loads.** [S]
+  File: `.kiro/steering/30-backend-api-flask-mysql.md`.
+  Action: delete the single leading space on line 1 (`" ---"` → `---`, byte-verified with `cat -A`);
+  leave `inclusion: fileMatch` and
+  `fileMatchPattern: "backend/src/routes/**/*.py,backend/src/services/**/*.py"` untouched.
+  Verification: `sed -n '1p' <file> | cat -A` shows exactly `---$`; the closing fence is line 4; a
+  re-run of the front-matter probe reports no `BAD-OPEN` for this file.
+
+- [x] 2. **Remove the stray `Yes` line above the front-matter in `43-cicd-deploys.md`.** [S]
+  File: `.kiro/steering/43-cicd-deploys.md`.
+  Action: delete line 1 (`Yes`) so line 1 is `---`, line 2 `inclusion: auto`, line 3 `---`.
+  Verification: same probe as task 1; `awk 'NR>1 && /^---$/{print NR; exit}'` returns 3; the file
+  is listed as `auto` in `00-index.md`, `.clinerules` and its own front-matter.
+
+- [x] 3. **Change `41-shell-environment.md` from `inclusion: always` to `inclusion: auto`.** [S]
+  File: `.kiro/steering/41-shell-environment.md` (line 2).
+  Action: `always` is not a legal Kiro mode (`auto` / `fileMatch` / `manual`), so the file never
+  loads; it owns the terminal rules (bash-only, `cat`/`grep`/`wc`, `/home/peter/projects/myAdmin`).
+  Use `auto` — the rules apply to every turn that runs a command.
+  Verification: `grep -n 'inclusion:' <file>` → `inclusion: auto`; probe reports no illegal value;
+  the `00-index.md` and `.clinerules` mode tables already list `41` as auto (no edit needed there).
+
+- [x] 4. **Correct the steering-39 enforcement claim to name the guard that actually exists.** [M]
+  File: `.kiro/steering/39-backend-data-access-sam-dynamodb.md`, "Enforcement" section (~125–140).
+  Action: replace the `scripts/check_sam_service_access.py` paragraph with
+  `scripts/check_sam_config_crud.py` — real wiring is `.githooks/pre-commit:133`,
+  `.github/workflows/pr-gate.yml:64`, `.github/workflows/full-test-suite.yml:359` — and state that
+  the rule list lives in that script's allow-lists (`RAW_WRITE_ALLOWED_FILES`,
+  `RESPONSE_SHAPE_ALLOWED_FILES`), not in a duplicated prose list. If a separate *access* guard is
+  wanted (rule a: service-client import outside repository/shared), create it as a new script and
+  wire it in the same change — do not leave the claim pointing at nothing.
+  Verification: `find . -name 'check_sam_service_access*'` either finds the new script (wired in
+  pre-commit + CI) or the paragraph names `check_sam_config_crud.py`; run
+  `python3 scripts/check_sam_config_crud.py` → `[OK]`.
+
+- [x] 5. **Add a steering/skills front-matter + ceiling guard so C1–C3 cannot recur.** [M]
+  Files: new `backend/scripts/check_steering_frontmatter.py`; `.githooks/pre-commit`;
+  `.github/workflows/backend-code-quality.yml`.
+  Action: fail when (a) line 1 of any `.kiro/steering/*.md` or `.kiro/skills/*.md` is not exactly
+  `---`, (b) the closing fence is not within 6 lines, (c) `inclusion:` is not
+  `auto|fileMatch|manual`, (d) a `fileMatch` file has no `fileMatchPattern`, (e) a named
+  `scripts/*.py|sh`, `.github/workflows/*.yml` or `.kiro/**.md` target does not exist. Print (do not
+  fail on, yet) files over 100 lines so task 15 can burn the backlog down.
+  Verification: run against the current tree → it must fail on `30`, `43`, `41` and pass after tasks
+  1–3; one unit test per rule under `backend/tests/unit/`; confirm the hook blocks a staged broken
+  header.
+
+- [x] 6. **Register `39` in both mode tables.** [S]
+  Files: `.kiro/steering/00-index.md` (load-behaviour table), `.clinerules` (Steering section).
+  Action: add `39` to the `fileMatch` row/list with its pattern `sam/**/*.py`; it is `fileMatch` in
+  its own front-matter but appears in neither registry today.
+  Verification: the three restatements (file, `00-index.md`, `.clinerules`) agree for every file;
+  `grep -n '39' .kiro/steering/00-index.md .clinerules` shows one entry each.
+
+- [x] 7. **Fix the DB migration command path in the `#commands` skill.** [S]
+  File: `.kiro/skills/commands.md:75`.
+  Action: `python scripts/database/fix_database_views.py` →
+  `python backend/scripts/database/fix_database_views.py` (repo-root working directory), matching
+  every other reference in the same file (`backend/scripts/railway-db.sh`,
+  `backend/scripts/verify_schema.py`).
+  Verification: run the corrected command's `--help`/dry path from the repo root; it resolves.
+
+- [x] 8. **Continue the route-error-envelope migration into the next tier of files.** [L]
+  Files (descending `except Exception` count): `backend/src/services/template_service.py` (15),
+  `routes/tenant_admin_storage.py` (13), `routes/zzp_debtor_routes.py` (11),
+  `routes/system_health_routes.py` (11), `routes/pivot_routes.py` (10),
+  `routes/budget_routes.py` (10), `routes/budget_ai_routes.py` (10),
+  `services/banking_service.py` (9), `routes/asset_routes.py` (9),
+  `routes/aangifte_ib_routes.py` (9).
+  Action: adopt `handle_route_errors` / `legacy_handle_route_errors` from
+  `backend/src/routes/error_responses.py` exactly as the 2026-12-01 task 1 did (decorator directly
+  above the view, innermost / BELOW `@cognito_required` / `@tenant_required`); preserve every
+  specific handler (`ClosedPeriodError`, `ValueError`, `RuntimeError`); delete per-handler `print` +
+  `traceback.print_exc` in favour of the shared structured log. Migrate one file family per PR.
+  Verification: AST equivalence check per migrated body (`checked=N structural-mismatches=0`);
+  `pytest` on the paired API suites shows the identical pass/fail set before and after;
+  `grep -c 'error_response(' backend/src` drops by the number of migrated sites (start: 283);
+  `ruff check` + `ruff format --check` clean.
+
+- [x] 9. **Collapse the 7 local `formatAmount` copies onto the shared formatter.** [M]
+  Files: keep `frontend/src/utils/financialReportUtils.ts:15` (already takes `format = '2dec'`);
+  replace the local copies in `pages/CheckReferencePage.tsx:39`, `pages/BudgetDashboard.tsx:32`,
+  `pages/STRChannelRevenuePage.tsx:41`, `components/reports/BudgetDashboardTab.tsx:26`,
+  `components/reports/BnbYearMonthMatrix.tsx:49`, `components/reports/BnbActualsReport.tsx:90`,
+  `components/DuplicateWarningDialog.tsx:73`.
+  Action: per view, decide the display format ONCE (they differ: some drop the currency symbol, some
+  force 0 decimals, `BnbYearMonthMatrix` takes a `format` argument) and pass it to the shared
+  helper; delete the local function. Do not change any rendered output.
+  Verification: grep `function formatAmount|const formatAmount` → 1 hit; the affected view/component
+  tests pass unchanged (rendered strings identical); `npx tsc --noEmit` shows no new errors.
+
+- [x] 10. **Close the backend High-risk test gaps (routes + auth).** [M]
+  Files under test: `backend/src/routes/landing_page_routes/image_endpoints.py`,
+  `backend/src/routes/media_asset_routes/{admin_endpoints,admin_maintenance_endpoints,user_endpoints}.py`,
+  `backend/src/auth/cognito_roles.py`, `backend/src/auth/cognito_responses.py`.
+  Action: extend an existing sibling suite where one exists (preferred:
+  `backend/tests/api/test_media_asset_*.py`, `backend/tests/unit/test_cognito_utils.py`) rather than
+  creating new files; cover the branch that matters most per module — tenant scoping on the media
+  endpoints, and the error-response shape in `cognito_responses`. For the auth modules, first prove
+  they are NOT already exercised through `test_cognito_utils` / `test_auth_*` (they are patched by
+  dotted string, so a name-level gap can be false).
+  Verification: new/updated tests fail on a deliberate mutation of the target branch, pass on the
+  original; `pytest backend/tests/api backend/tests/unit -q` on the touched families is green.
+
+- [x] 11. **Test the two untested STR money modules.** [M]
+  Files: `backend/src/str_bookings_insert.py`, `backend/src/str_bnb_aggregation.py`.
+  Action: unit-test the insert path (tenant/administration scoping, no cross-tenant row) and the
+  aggregation math (per-period totals, empty period, mixed currencies if supported) against a fake
+  cursor, following the `backend/tests/unit/test_str_*` conventions.
+  Verification: tests cover the 3 branch families named above;
+  `pytest backend/tests/unit -k "str_booking or bnb_aggregation"` green.
+
+- [x] 12. **Verify (and only then fill) the SAM handler test gaps.** [M]
+  Files: `sam/members/handler/routes_table_admin.py`, `routes_table_member.py`,
+  `routes_table_analytics.py`, `error_mapping.py`, `stale_bundle.py`, `worker/mail_send_ses.py`.
+  Action: first check path-level coverage (`sam/tests/test_members_routes.py`,
+  `test_handler_repository_boundary.py`, `test_mail_send_worker.py` dispatch by URL/verb, not by
+  module name). Add tests only for the uncovered behaviour: the 409 stale-bundle policy
+  (`stale_bundle`), the ordered `map_dispatch_error` branch table (`error_mapping`), and the SES
+  adapter's failure mapping (`mail_send_ses`).
+  Verification: a deliberate mutation in each newly covered branch fails the suite; the
+  test-exempt list in `requirements.md` §8d is updated for anything proven covered-by-parent.
+
+- [x] 13. **Test the frontend Change-Op commit path and the role editor.** [M]
+  Files: `frontend/src/components/TenantAdmin/MembersConfig/useApplicationFormWrites.ts`,
+  `components/TenantAdmin/UserRoleEditor.tsx`; verify
+  `components/members/analytics/usePivotModalState.ts`.
+  Action: for `useApplicationFormWrites`, assert the four handlers emit the correct Change-Op ops
+  (`set_field` / `set_group` / `reset_field` / `delete_*`) and NEVER a whole-overlay body (steering
+  39); for `UserRoleEditor`, assert the submitted role set and the disabled/read-only cases; for
+  `usePivotModalState`, check whether `MemberPivotViews.test.tsx` already drives it and only add a
+  focused test if not.
+  Verification: the whole-overlay regression is asserted negatively
+  (`expect(body).not.toHaveProperty('field_overlay')`); `npx vitest run` on the affected directories
+  green; eslint 0 new problems.
+
+- **20 (SAM repository-layer tests): DONE.** New `sam/tests/test_repository_adapters.py`
+  (**25 tests**, all `unit`-marked) over the four extracted modules: the Change-Op contract
+  (verbs + the ValueError/RuntimeError taxonomy), the overlap guard (identical + prefix paths
+  rejected, both paths named in the message), the truncation-bucket projections (growth /
+  replace-in-place / explicit delete counted, attribute-level and foreign-bucket ops ignored, a
+  whole-parent SET scored by the new map size = the silent-truncation vector, a whole-parent REMOVE
+  emptied), the SQS adapter (fail-fast `MAIL_SEND_QUEUE_URL`, JSON body + MessageId, non-mapping
+  job fails loud, per-job ordering) and the S3 body store (fail-fast `S3_SHARED_BUCKET`, UTF-8
+  round-trip with `text/html; charset=utf-8`, empty-key rejection, NoSuchKey -> `None`, a real
+  failure propagating, idempotent delete). Run: `cd sam && python -m pytest
+  tests/test_repository_adapters.py` -> green.
+- **21 (frontend Medium gaps): DONE.** Six new suites, **39 tests**:
+  `applicationFormLookAndFeel.model.test.ts` 4 (seven/extra split, retired `columns` dropped),
+  `useApplicationFormLoad.test.ts` 5 (every seeded slice + stored/draft slugs, overlay rebuilt from
+  the RESOLVED config, field-config failure = error, look-and-feel failure = fail-open),
+  `PivotBuilderMeasures.test.tsx` 7 (merged update at the right index, remove index, add, cap,
+  COUNT `*`), `FieldMappingEditor.test.tsx` 8 (parse/emit, invalid + array rejected, empty body,
+  Reset, Load Example), `MembersParamSubEditor.test.tsx` 7 (slice rendering vs whole-object commit,
+  serialize transform, dirty indicator, failure keeps the draft, Reset) and
+  `PivotBuilderModels.test.tsx` 8 (list on mount, load by id, new-vs-update save, duplicate
+  translation, delete after confirm). `eslint` clean on all six.
+
+- **14 (steering split of the two largest files): DONE.** `35-sam-module-architecture-sam.md`
+  **320 -> 100**: the public-intake fence moved VERBATIM-in-substance to the NEW
+  `44-sam-public-intake.md` (69 lines, `fileMatch` on `sam/**/public_*.py` /
+  `sam/**/tenant_directory.py` / `sam/**/template.yaml`, registered in `00-index.md` + `.clinerules`),
+  which REMOVES ~100 lines from the always-on set; the stack-per-env facts became a pointer to `43`;
+  the ASCII layer diagram was compacted and the code sample dropped (the golden rule states it).
+  `43-cicd-deploys.md` **284 -> 100**: the Terraform runbook (state/provider, target account,
+  plan-first steps, stateful-resource STOP rule, ordering, owner-run) moved to
+  `infrastructure/README.md` -> "Terraform apply runbook" (facts preserved, 40 lines added there),
+  leaving a 5-line pointer; rulesets / quality gates / deploys / promote runbook kept, condensed.
+  Guard after: **over-budget files 19 -> 17**, 0 violations.
+- **15 (next tier of over-budget files): DONE - all nine at the ceiling.**
+  `20-platform-architecture.md` 226 -> **100** (status -> `00-index`; the two data-flow sections
+  folded into the producer diagram; entitlement/projection prose condensed with spec pointers),
+  `34-backend-testing.md` 212 -> **96** (ordinal-naming rant, fixture usage example, the tool table
+  and the split-child prose condensed; every command kept), `41-shell-environment.md` 188 -> **83**
+  (AWS-credential narrative -> pointer to `23`; WSL path split, shell rules, exit-code marker,
+  pager facts kept), `36-config-and-parameters.md` 186 -> **98** (look-and-feel 3 layers + the
+  convergence section condensed; a dangling `39-sam-data-access-sam.md` reference corrected to
+  `39-backend-data-access-sam-dynamodb.md`), `skills/specs-reference.md` 163 -> **74**,
+  `23-aws-accounts.md` 158 -> **91** (account/pool inventory + the `update-user-pool` hazard kept;
+  credential model -> pointer to `41`; the suffix/wildcard history condensed to one line),
+  `39-backend-data-access-sam-dynamodb.md` 157 -> **99**, `skills/database.md` 147 -> **100**
+  (connection/migration facts kept), `31-backend-database-flask-mysql.md` 136 -> **100**.
+  Guard after: **over-budget files 17 -> 8**, 0 violations; the 8 left are exactly the task-16 set
+  (`00-index` 111, `10` 121, `12` 127, `30` 134, `37` 101, `38` 102, `40` 121, `commands` 122).
+
+## Medium
+
+- [x] 14. **Split the two biggest over-budget steering files (structural, not cosmetic).** [L]
+  Files: `.kiro/steering/35-sam-module-architecture-sam.md` (320 lines, auto),
+  `.kiro/steering/43-cicd-deploys.md` (284 lines, auto).
+  Action: `35` — keep "The layers" (17–49) + "Responsibility matrix" (50–65) + "Non-negotiable
+  rules" (66–124) + "How this composes" (143–155); move the TEST/PROD stack split (125–142) to a
+  one-line pointer at `43-cicd-deploys.md` (it is deploy topology, not layering); move the
+  public-intake fence (156–255)
+  into a new `fileMatch` file (`44-sam-public-intake.md`, pattern `sam/**/public_*.py`) registered in
+  `00-index.md` + `.clinerules`; trim "Why generic" (256–291) to 3 bullets. `43` — split into
+  "rulesets-as-code + quality gates" and "deploy workflows + promote runbook"; keep the
+  required-check table with the workflow names it must match. Never trim a fact with no other home
+  — move it first.
+  Verification: both files <= 100 lines; `00-index.md`, `.clinerules` and the new file's front-matter
+  agree; every named workflow path still exists; task 5's probe passes.
+
+- [x] 15. **Trim the next tier of over-budget files to <= 100 lines.** [L]
+  Files (current → the trim named in `requirements.md` §9c): `20-platform-architecture.md` 226,
+  `34-backend-testing.md` 212, `41-shell-environment.md` 188, `36-config-and-parameters.md` 186,
+  `skills/specs-reference.md` 163, `23-aws-accounts.md` 158,
+  `39-backend-data-access-sam-dynamodb.md` 157, `skills/database.md` 147,
+  `31-backend-database-flask-mysql.md` 136.
+  Action: place each fact in its ONE home and replace the copy with a one-line pointer
+  (`→ 43-cicd-deploys.md`, `→ #database`); collapse worked examples to a single table row; drop human
+  narrative the agent does not act on. In the same change remove the duplicated
+  `## Keep tests in sync with product code` section from `30` (keep `32`'s, or vice versa) and the
+  duplicate `## The rules` / `## Related` / `## Reference` headers.
+  Verification: task 5's probe prints no file over 100; no fact lost (diff review: every removed
+  sentence either moved or is now a pointer to an existing section); the `grep -rh '^## '` duplicate
+  list is empty.
+
+- [ ] 16. **Trim the remaining over-budget files to close the ceiling backlog.** [M]
+  Files: `30-backend-api-flask-mysql.md` 134, `12-project-structure.md` 127, `skills/commands.md` 122,
+  `40-spec-workflow.md` 121, `10-product.md` 121, `00-index.md` 111,
+  `38-sam-module-field-config.md` 102, `37-shared-building-blocks.md` 101.
+  Action: `30` — the route-error-envelope guidance duplicates `37`'s registry entry → pointer;
+  `12` — the directory listing → the tree itself; `commands` — Docker + DB + Railway blocks into one
+  table; `40` — lifecycle prose → `#specs-reference`; `10` — narrative to one paragraph + pointers;
+  `00-index` — keep the one-paragraph model (its only home), cut reading-order rationale; `38`/`37` —
+  fold duplicate bullets, cut intro prose.
+  Verification: every steering + skill file <= 100 lines; the `00-index` mode table still matches all
+  23 front-matters and `.clinerules`.
+
+- [ ] 17. **Audit the primary-flow mobile surface for real overflow / tap-target defects.** [M]
+  Files: `frontend/src/pages/{Login,TransactionsPage,CheckAccountsPage,BudgetLinesPage,ZZPInvoices,ZZPTripQuick,ZZPDebtors,STRChannelRevenuePage,MembersPage,MemberAnalyticsPage}.tsx`,
+  `components/BankingProcessor.tsx`, `components/BankingPatternPanel.tsx`.
+  Action: for each, verify the wide element has a mobile fallback — a `TableContainer`/`overflow-x`
+  wrapper (the 2026-11 fix pattern) or a stacked/card layout at `base`; confirm 44x44px tap targets on
+  primary actions; add a breakpoint only where the file owns the layout (a leaf that inherits a
+  responsive container needs no marker). Do NOT mass-add `sm:/md:` props to the remaining ~230
+  heuristic files — that count is a proxy, not a violation list.
+  Verification: each audited file gets either a fix or a recorded exemption
+  (`// mobile-exempt: <reason>`); `grep -rn 'mobile-exempt' frontend/src` lists the exemptions; a
+  375 px check shows no horizontal scroll on the audited pages.
+
+- [ ] 18. **Reduce production `any` in the pivot / charts / filters cluster.** [M]
+  Files: `components/pivot/PivotViewsTab.tsx` (4), `components/charts/ViolinChart.tsx` (4),
+  `components/filters/GenericFilter.tsx` (3), `components/filters/FilterPanel.tsx` (3),
+  `components/pivot/usePivotConfig.ts` (2), `components/pivot/PivotResultTablePivoted.tsx` (2),
+  `components/pivot/PivotBuilderFilters.tsx` (2), `components/YearEndClosureSection.tsx` (3).
+  Action: type the pivot value/filter union ONCE (an existing models module or
+  `components/pivot/types.ts`) and reuse it; `catch (error: any)` → `unknown` + a narrowing helper
+  (reuse an existing validator util); the chart's `as any` casts need the charting library's own
+  generics, not a blanket cast.
+  Verification: production `any` count 38 → <= 20 (re-run the recorded grep —
+  `.agent-output/cq-2026-12-03/type-safety-counts.txt`: 46 raw, 38 excluding
+  `react-i18next.d.ts`); `npx tsc --noEmit` run from `frontend/` (bare `tsc` is NOT on PATH here)
+  shows no NEW error versus the recorded baseline
+  `.agent-output/cq-2026-12-03/tsc-baseline-2026-12-03.txt` → **72 errors** (45 under
+  `src/__tests__/`, 27 under `src/`). The "68-error baseline" this task previously cited was never a
+  recorded run, and `tsc-task9.txt` is a failed Windows capture of the npm shim, not a baseline — use
+  the file above; affected vitest suites green.
+
+- [ ] 19. **Add missing type hints, starting with the worst files.** [M]
+  Files: backend `database.py` (37 un-hinted `def`s), `security_audit.py` (24),
+  `performance_optimizer.py` (23), `database_migrations.py` (19), `auth/tenant_context.py` (17),
+  `services/cognito_service.py` (16), `routes/zzp_routes.py` (16); SAM
+  `repository/members_repository.py` (65), `domain/_config_fields_field_ops.py` (15),
+  `domain/_config_fields_slug_ops.py` (14), `domain/template_service.py` (13).
+  Action: PUBLIC functions first (return type + non-obvious params); private one-liners may stay
+  un-hinted. Add hints only where the signature is stable — a `-> None` on every trivial setter is
+  noise, not progress. Do it file-by-file; a pure annotation change must not alter a signature.
+  Verification: the recorded heuristic (`def` lines without `->`) drops materially in the named
+  files; `ruff check` clean; `pytest` on the paired suites green.
+
+- [x] 20. **Close the SAM repository-layer test gaps beside task 12.** [M]
+  Files: `sam/members/repository/projection_change_op_paths.py`,
+  `projection_change_op_contracts.py`, `mail_send_queue.py`, `template_body_store.py`.
+  Action: prove whether the parent suites (`test_config_write_repository_apply_ops.py`,
+  `test_mail_send_worker.py`) already exercise them; where not, add focused tests for the path builder
+  (dotted path correctness, REMOVE vs SET), the contract exceptions, the queue claim/lease, and the
+  template body round-trip.
+  Verification: mutation check per new branch; `python -m pytest sam/tests -q` on the touched files
+  green; nothing added to the exempt list without a parent-suite reference.
+
+- [x] 21. **Close the frontend Medium test gaps.** [M]
+  Files: `components/TenantAdmin/MembersConfig/MembersParamSubEditor.tsx`,
+  `useApplicationFormLoad.ts`, `applicationFormLookAndFeel.model.ts`,
+  `components/pivot/PivotBuilderModels.tsx`, `PivotBuilderMeasures.tsx`,
+  `components/TenantAdmin/TemplateManagement/FieldMappingEditor.tsx`.
+  Action: `applicationFormLookAndFeel.model.ts` is pure logic → co-located `*.test.ts` (the
+  seven/extra split). `useApplicationFormLoad` → test the seed/fallback path (resolved-view
+  reconstruction; assert it never reads a raw `field_overlay` key). `MembersParamSubEditor` → assert
+  the rendered-children filter (only `fields`/`fixed_overrides`). Pivot builders → model functions,
+  one test per measure/filter shape. `FieldMappingEditor` → the mapping submit payload.
+  Verification: `npx vitest run` on the affected directories green; the raw-shape assertion in
+  `useApplicationFormLoad` fails if someone reintroduces `resolvedConfig.field_overlay`.
+
+## Low
+
+- [ ] 22. **Opportunistic splits of the largest backend files (one per PR).** [L]
+  Files: `services/cognito_service.py` 800, `pattern_analyzer.py` 793,
+  `services/budget_mutation_service.py` 792, `database.py` 782,
+  `services/tenant_provisioning_service.py` 777, `services/parameter_service.py` 763.
+  Action: extract ONE cohesive seam per file (see the `requirements.md` §1c table); keep the original
+  module as the facade with explicit re-exports so every existing import keeps working; move bodies
+  byte-verbatim. Zero behavior change.
+  Verification: public import surface unchanged (a test that imports each previously-public name still
+  passes); paired suites green; the file drops below 700 and no new un-hinted surface appears.
+
+- [ ] 23. **Opportunistic splits of the largest frontend files (one per PR).** [L]
+  Files: `components/members/analytics/MemberPivotViews.tsx` 797, `MemberMailCompose.tsx` 790,
+  `types/members.ts` 786, `components/TenantAdmin/MembersConfig/ApplicationFormBuilder.tsx` 763.
+  Action: `MemberPivotViews` / `MemberMailCompose` → hook extraction (the stateful cluster), as in the
+  prior cycle's `usePivotModalState.ts`; `types/members.ts` → split by domain behind a barrel; the
+  builder → extract the block-editor list. Re-export from the original path.
+  Verification: the paired test directories (96 pivot tests, 44 builder files) stay green;
+  `npx tsc --noEmit` no new errors; eslint 0 problems.
+
+- [ ] 24. **Opportunistic splits of the largest SAM files.** [L]
+  Files: `members/domain/fixed_fields.py` 775, `_membership_writes_fieldconfig.py` 762,
+  `members/handler/authorization.py` 756, `members/handler/app.py` 725.
+  Action: `fixed_fields` → per-family field definitions + handlers;
+  `_membership_writes_fieldconfig` → field-write ops vs validation hooks; `authorization` →
+  capability resolution vs scope routing; `app` → dispatch wiring. Keep the repository boundary and
+  the Change-Op contract untouched.
+  Verification: `pytest sam/tests -q` green (parity harness included); `check_sam_config_crud.py`
+  still `[OK]`; no `_`-private child lands without being exercised by its parent suite.
+
+- [ ] 25. **Close the Low-risk test gaps.** [M]
+  Files: backend `services/invoice_test_ai_rerun.py`, `services/media_asset/unregistered_ops.py`,
+  `services/landing_page_renderers/cta_faq.py`; frontend
+  `components/filters/utils/yearGenerator.ts`.
+  Action: one focused test per file for the branching behaviour (rerun idempotency,
+  unregistered-asset cleanup, CTA/FAQ block rendering, year-mode generation); skip anything that is a
+  straight pass-through.
+  Verification: mutation check per branch; the paired suites green.
+
+- [ ] 26. **Retire hardcoded hex colours opportunistically.** [S]
+  Files: 149 hex literals across `frontend/src/**/*.tsx` *(heuristic; report-only in the scan)*.
+  Action: when touching a file for another task, replace literals with the Chakra theme token or the
+  existing `pageStyles` CSS variable at the same visual value. No drive-by sweep.
+  Verification: visual parity (no rendered-colour change in the touched component's test); no new
+  `any`.
+
+## Sequencing notes
+
+- Tasks 1–3 are minutes of work and must land first: until they do, the API conventions, CI/CD rules
+  and terminal rules are absent from every AI context.
+- Task 5 makes the C1–C3 class impossible to reintroduce — do it right after 1–3, before tasks 14–16
+  touch the same files.
+- Task 8 and tasks 10–13 are the only tasks that change behaviour-carrying code; every other task is
+  a move, rename, annotation, or documentation edit.
+- Tasks 14–16 are the only structural steering changes; they must keep the three mode restatements
+  (file front-matter, `00-index.md`, `.clinerules`) in agreement in the SAME change.
+- Nothing here executes the CI suite; each task names its own local verification (pytest / vitest /
+  probe / guard) so a task can be closed without a full-suite run.
+  Verification: run the corrected command's `--help`/dry path from the repo root; it resolves.

@@ -26,6 +26,42 @@
 
 REPO_ROOT=$(git rev-parse --show-toplevel)
 
+# ---------------------------------------------------------------------------
+# .kiro steering/skills front-matter guard (2026-12-03 code-quality task 5).
+#
+# A leading space before the opening fence, a stray line above it, or
+# `inclusion: always` (not a legal Kiro mode) disables a file's inclusion mode
+# SILENTLY — Kiro never loads it, so the rule is absent from every turn while
+# the file still looks present. Three files were dead on arrival on 2026-12-03
+# (30 API conventions, 41 terminal rules, 43 CI/CD runbook). The guard also
+# fails on a `fileMatch` file with no `fileMatchPattern` and on a referenced
+# script/workflow/.kiro path that does not exist; it only WARNS above 100 lines.
+#
+# Scope: STAGED .kiro/steering + .kiro/skills markdown (hook mode). Runs before
+# the early exit below so a docs-only commit is still checked. The authoritative
+# gate is the same script in pr-gate.yml / full-test-suite.yml / Backend CI.
+# Bypassable with `git commit --no-verify` by design (fast local feedback only).
+# ---------------------------------------------------------------------------
+staged_kiro_md=$(git diff --cached --name-only --diff-filter=ACM -- '.kiro/steering/*.md' '.kiro/skills/*.md')
+if [ -n "$staged_kiro_md" ]; then
+    KPY=""
+    if [ -x "$REPO_ROOT/backend/.venv/bin/python" ]; then
+        KPY="$REPO_ROOT/backend/.venv/bin/python"
+    elif command -v python3 >/dev/null 2>&1; then
+        KPY="python3"
+    else
+        KPY="python"
+    fi
+    echo "pre-commit: checking staged .kiro file(s) for front-matter/context defects..."
+    if ! (cd "$REPO_ROOT" && "$KPY" backend/scripts/check_steering_frontmatter.py $staged_kiro_md); then
+        echo "" >&2
+        echo "pre-commit: .kiro steering/skills guard failed — commit blocked." >&2
+        echo "  Restore the bare '---' front-matter / fix the stale reference above," >&2
+        echo "  or bypass with 'git commit --no-verify'." >&2
+        exit 1
+    fi
+fi
+
 # Collect staged, added/copied/modified backend Python files (repo-root-relative
 # POSIX paths — the form the guards' allow-lists are keyed on). Deletions
 # (--diff-filter excludes D) and non-backend / non-.py files are skipped.
