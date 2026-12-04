@@ -21,7 +21,7 @@ Each area's `README.md` is its own at-a-glance index (one-line status + link per
 | ZZP | Sole-trader invoicing, debtors, trip registration. | [ZZP/README.md](ZZP/README.md) |
 | WEBSITE | SaaS marketing/website surface. | [WEBSITE/README.md](WEBSITE/README.md) |
 | support-feedback | In-app support and user feedback. | [support-feedback/README.md](support-feedback/README.md) |
-| code-quality-maintenance | Cross-cutting code-quality and test-suite upkeep. | (folder; no area README yet) |
+| code-quality-maintenance | Cross-cutting code-quality and test-suite upkeep. | [code-quality-maintenance/README.md](code-quality-maintenance/README.md) |
 | Common | Cross-cutting platform concerns. Holds `Serverless-applications/` — the SAM plane, including the `multi-tenant/` platform-evolution tree (start at `Common/Serverless-applications/multi-tenant/Analysis/overall_roadmap.md`). | [Common/README.md](Common/README.md) |
 
 ## Working entries (not areas)

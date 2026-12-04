@@ -26,12 +26,12 @@ _BACKEND_SRC = os.path.join(_REPO_ROOT, "backend", "src")
 if _BACKEND_SRC not in sys.path:
     sys.path.insert(0, _BACKEND_SRC)
 
-from services import projection_schema as schema  # noqa: E402
+from services import projection_schema as schema
 
-from sam.members.repository.projection_config_reader import (  # noqa: E402
+from sam.members.repository.projection_config_reader import (
     MembersProjectionReader,
 )
-from sam.members.repository.projection_config_write_repository import (  # noqa: E402
+from sam.members.repository.projection_config_write_repository import (
     MembersConfigWriteRepository,
 )
 

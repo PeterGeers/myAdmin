@@ -10,15 +10,13 @@ import os
 import sys
 from decimal import Decimal
 
-import pytest
-
 _REPO_ROOT = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 )
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from sam.members.domain.membership_service import MembershipService  # noqa: E402
+from sam.members.domain.membership_service import MembershipService
 
 D = Decimal
 TENANT = "h-dcn"

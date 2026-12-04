@@ -195,7 +195,7 @@ export function FilterPanel({
     // Convert filter config to GenericFilter props
     const filterProps = {
       values: Array.isArray(filter.value) ? filter.value : filter.value ? [filter.value] : [],
-      onChange: (values: any[]) => {
+      onChange: (values: unknown[]) => {
         if (isMultiSelect) {
           filter.onChange(values);
         } else {

@@ -36,31 +36,17 @@ The AREA READMEs and `.kiro/specs/README.md` are maps; the rules below live here
 
 ## Typical Spec Structure
 
-Each spec folder contains a requirements/design/tasks trio; supporting docs are added as needed.
+Each spec folder contains a requirements/design/tasks trio; supporting docs are added as needed. The
+task file is **`tasks.md`** (lowercase); a `README.md` is optional (most `multi-tenant/` step specs
+omit it — the roadmap is the index). The lifecycle + statuses are owned by the `#specs-reference` skill.
 
 1. **requirements.md** — user stories, acceptance criteria, success metrics, out of scope
 2. **design.md** — architecture, API contracts, data model, correctness properties, error handling, testing strategy
 3. **tasks.md** — phased task breakdown with checkboxes, dependencies
 
-Optional/supporting docs when useful: a `README.md` navigation guide, `analysis.md`,
-`OPEN_ISSUES.md`, companion design docs. Note the actual convention in this repo:
-
-- The task file is **`tasks.md`** (lowercase). A `README.md` is optional, not required —
-  most `multi-tenant/` step specs do not have one; the roadmap is the index instead.
-
-## Spec Workflow
-
-1. **Analysis** — Understand problem, document options, make decisions
-2. **Requirements** — User stories, acceptance criteria, constraints
-3. **Design** — Technical approach, APIs, data model, security
-4. **Implementation** — Break into phases/tasks, track with checkboxes
-5. **Completion** — Mark done, update status, document lessons learned
-
 ## When to Use Specs
 
-**Create**: new features, major architecture changes, complex multi-phase work
-**Update**: modifying existing features, completing tasks
-**Skip**: bug fixes, minor tweaks, config changes, doc updates
+**Create**: new features, major architecture changes, complex multi-phase work. **Update**: modifying existing features, completing tasks. **Skip**: bug fixes, minor tweaks, config changes, doc updates.
 
 ## AI Assistant Guidelines
 
@@ -81,35 +67,27 @@ Optional/supporting docs when useful: a `README.md` navigation guide, `analysis.
 
 ### Writing Design
 
-- Start with architecture overview and data flow
-- Specify API contracts (request/response schemas)
-- Document security, performance, and key technical decisions
-- **Reference relevant reusable patterns and frameworks NOTE when applicable**:
-  - Generic filter framework (`.kiro/specs/Common/Frameworks/table-filter-framework-v2/`)
-  - Authentication patterns (`backend/src/auth/`, `22-authentication.md`)
-  - Multi-tenant patterns (`tenant_context.py`; module plane: `35-sam-module-architecture-sam.md`)
-  - Action buttons: BankingProcessor pattern — row-click opens modal, no inline buttons.
-    See `32-frontend-ui.md`.
-  - Table & modal layout, translation (i18n): `32-frontend-ui.md`
-  - End-user documentation: every feature needs a manual section per
-    `.kiro/specs/Common/end-user-documentation/`
+- Start with an architecture overview + data flow; specify API contracts (request/response schemas);
+  document security, performance, and key technical decisions.
+- **Reach for the registered building blocks first** (`37-shared-building-blocks.md`): the filter
+  framework, the API response/error standard, LazySelect. UI/table/modal/i18n (action buttons =
+  BankingProcessor row-click→modal): `32-frontend-ui.md`. Auth: `backend/src/auth/` +
+  `22-authentication.md`. Multi-tenancy: `tenant_context.py` + `35-sam-module-architecture-sam.md`.
+  End-user documentation: every feature needs a manual section per
+  `.kiro/specs/Common/end-user-documentation/`.
 
 ### Writing Tasks
 
-- Chunks < 1 day, grouped in phases, with dependencies
-- Include testing requirements per phase
-- Include use of shell commands see steering [text](41-shell-environment.md)
-- **Include the CI/CD tasks per `43-cicd-deploys.md`.** Every spec's `tasks.md` MUST make the
-  CI/CD surface explicit — it is part of the work, not an afterthought:
-  - the **quality gates** the change must pass (the per-PR CodeQL + GitGuardian today; the
-    nightly Full Test Suite; Backend/Frontend CI when re-enabled);
-  - the **branch→env deploy** path it rides (`test`→TEST, `main`→PRODUCTION) and WHICH deploy
-    workflow(s) its paths trigger (`deploy-sam-*`, `deploy-frontend`), deployed via the codified
-    `samconfig.toml` / OIDC pipeline — never a hand-typed deploy;
-  - any **new or changed workflow / `samconfig.toml` / IAM-OIDC wiring** the feature needs (a new
-    stack, a new deploy path, a new usage plan) as its own task;
-  - the **promote `test`→`main`** step as the production-release gate.
-  A spec that ships code but names no CI/CD task is incomplete.
+- Chunks < 1 day, grouped in phases with dependencies; include testing requirements per phase; use
+  shell commands per `41-shell-environment.md`.
+- **Include the CI/CD tasks per `43-cicd-deploys.md`.** Every spec's `tasks.md` MUST make the CI/CD
+  surface explicit — it is part of the work, not an afterthought: the **quality gates** (per-PR
+  CodeQL + GitGuardian; the nightly Full Test Suite; Backend/Frontend CI when re-enabled); the
+  **branch→env deploy** path (`test`→TEST, `main`→PRODUCTION) and WHICH deploy workflow(s) its paths
+  trigger (`deploy-sam-*`, `deploy-frontend`), deployed via the codified `samconfig.toml` / OIDC
+  pipeline — never a hand-typed deploy; any **new or changed workflow / `samconfig.toml` /
+  IAM-OIDC wiring** as its own task; and the **promote `test`→`main`** step as the
+  production-release gate. A spec that ships code but names no CI/CD task is incomplete.
 
 ### All-planes delivery (no half-shipped features)
 

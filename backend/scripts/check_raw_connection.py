@@ -63,10 +63,16 @@ from pathlib import Path
 #     `return self.connection_pool.get_connection(pool_type)`), NOT the DatabaseManager
 #     raw accessor. With any-receiver + return detection these pool calls would otherwise
 #     be flagged; they are legitimate internal pool plumbing, so the file is excluded.
+#   - services/database_connection.py: the connection/pool/cursor half of DatabaseManager,
+#     extracted from database.py (code-quality-fixes-2026-12-03 task 22). It defines
+#     get_cursor()'s `conn = self._get_connection()` fallback and owns the
+#     `_legacy_pool.get_connection()` pool call — exactly the legitimate-internal use
+#     database.py is exempt for, moved verbatim. A split of an exempt file stays exempt.
 ALLOWED_FILES = {
-    'backend/src/database.py',
-    'backend/src/str_database.py',
-    'backend/src/scalability_manager.py',
+    "backend/src/database.py",
+    "backend/src/services/database_connection.py",
+    "backend/src/str_database.py",
+    "backend/src/scalability_manager.py",
 }
 
 # Post-migration allow-list — PERMANENTLY EMPTY (Req 2.5, 6.3). The migration is complete
@@ -84,22 +90,25 @@ assert PENDING_SITES == set(), (
 
 # Directories to skip during scanning (mirrors check_db_imports.EXCLUDED_DIRS).
 EXCLUDED_DIRS = {
-    '.venv', 'venv', 'env', '.env',
-    'node_modules',
-    '.git',
-    '__pycache__',
-    '.hypothesis',
-    '.tox',
-    '.mypy_cache',
-    '.pytest_cache',
-    'mysql_data',
-    '.kiro',
+    ".venv",
+    "venv",
+    "env",
+    ".env",
+    "node_modules",
+    ".git",
+    "__pycache__",
+    ".hypothesis",
+    ".tox",
+    ".mypy_cache",
+    ".pytest_cache",
+    "mysql_data",
+    ".kiro",
 }
 
 # Project directories to scan. The Raw_Connection_Pattern migration is scoped to
 # backend/src production call sites only (backend/scripts and backend/tests are out of
 # scope per the design), so the scan root is backend/src.
-SCAN_DIRS = ['backend/src']
+SCAN_DIRS = ["backend/src"]
 
 # The replacement guidance appended to every violation message.
 _HINT = (
@@ -111,7 +120,7 @@ _HINT = (
 
 # Both the public accessor and its privatized form are banned for external callers
 # (Req 6.3): external code must use NEITHER — only the context-managed API.
-_BANNED_NAMES = frozenset({'get_connection', '_get_connection'})
+_BANNED_NAMES = frozenset({"get_connection", "_get_connection"})
 
 
 def _is_get_connection_call(value: ast.expr) -> bool:
@@ -145,8 +154,11 @@ def _is_get_connection_call(value: ast.expr) -> bool:
     return False
 
 
-def check_file(filepath: Path, allowed_files: set[str] | None = None,
-               pending_sites: set[str] | None = None) -> list[str]:
+def check_file(
+    filepath: Path,
+    allowed_files: set[str] | None = None,
+    pending_sites: set[str] | None = None,
+) -> list[str]:
     """Return list of violation messages for a single file.
 
     Args:
@@ -165,13 +177,13 @@ def check_file(filepath: Path, allowed_files: set[str] | None = None,
     if pending_sites is None:
         pending_sites = PENDING_SITES
 
-    rel = filepath.as_posix().replace('\\', '/').lstrip('./')
+    rel = filepath.as_posix().replace("\\", "/").lstrip("./")
     if rel in allowed_files or rel in pending_sites:
         return []
 
     violations = []
     try:
-        tree = ast.parse(filepath.read_text(encoding='utf-8'))
+        tree = ast.parse(filepath.read_text(encoding="utf-8"))
     except (SyntaxError, PermissionError, UnicodeDecodeError):
         return violations
 
@@ -205,13 +217,16 @@ def _iter_py_files(root: Path, excluded_dirs: set[str] | None = None):
             if entry.name in excluded_dirs:
                 continue
             yield from _iter_py_files(entry, excluded_dirs)
-        elif entry.is_file() and entry.suffix == '.py':
+        elif entry.is_file() and entry.suffix == ".py":
             yield entry
 
 
-def scan(root: Path, allowed_files: set[str] | None = None,
-         pending_sites: set[str] | None = None,
-         excluded_dirs: set[str] | None = None) -> list[str]:
+def scan(
+    root: Path,
+    allowed_files: set[str] | None = None,
+    pending_sites: set[str] | None = None,
+    excluded_dirs: set[str] | None = None,
+) -> list[str]:
     """Scan all .py files under root for Raw_Connection_Pattern violations.
 
     Args:
@@ -255,12 +270,12 @@ def main(argv=None):
         # Single-file (or explicit-file-list) mode.
         for arg in paths:
             py_file = Path(arg)
-            if not py_file.is_file() or py_file.suffix != '.py':
+            if not py_file.is_file() or py_file.suffix != ".py":
                 continue
             all_violations.extend(check_file(py_file))
     else:
         # Full-scan mode (CI): walk SCAN_DIRS from repo root.
-        root = Path('.')
+        root = Path(".")
         for scan_dir in SCAN_DIRS:
             dir_path = root / scan_dir
             if not dir_path.is_dir():
@@ -268,7 +283,9 @@ def main(argv=None):
             all_violations.extend(scan(dir_path))
 
     if all_violations:
-        print(f"Found {len(all_violations)} raw get_connection()/_get_connection() escape(s):\n")
+        print(
+            f"Found {len(all_violations)} raw get_connection()/_get_connection() escape(s):\n"
+        )
         for v in all_violations:
             print(f"  [FAIL] {v}")
         print(
@@ -280,9 +297,11 @@ def main(argv=None):
         )
         sys.exit(1)
     else:
-        print("[OK] No raw get_connection()/_get_connection() escape patterns found outside allowed files.")
+        print(
+            "[OK] No raw get_connection()/_get_connection() escape patterns found outside allowed files."
+        )
         sys.exit(0)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

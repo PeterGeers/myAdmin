@@ -2,11 +2,13 @@
 
 Code Quality Fixes — 2026-12-03 (local, source-level scan).
 
-**Status: In Progress (2026-12-03)** — the findings below are the ORIGINAL scan snapshot, not a
-post-fix re-measure. The High phase has since been executed: tasks 1–7 and 9 are DONE and verified,
-task 8 is PARTIAL (2 of 10 files). Evidence and remaining work live in `tasks.md` (execution log +
-per-task status). The scan itself changed no product code; everything the execution changed is listed
-there.
+**Status: Complete (2026-12-04)** — the findings below are the ORIGINAL scan snapshot, not a
+post-fix re-measure; that is deliberate, so a re-measured count is recorded against the TASK
+(`tasks.md`) rather than written back over the historical finding — e.g. the hex-colour finding still
+reads 149 while its task note carries the 202-literals / 34-file production re-measure and the
+styling-vs-data split. All 13 High, 8 Medium (14–21) and 5 Low (22–26) tasks are closed; evidence and
+per-task status live in `tasks.md` (execution log + task notes). The scan itself changed no product
+code; everything the execution changed is listed there.
 
 ## Introduction
 

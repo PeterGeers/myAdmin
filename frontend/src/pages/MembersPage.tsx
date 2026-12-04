@@ -1,3 +1,4 @@
+// mobile-exempt: thin page wrapper; the members table renders in MembersTable (Box overflowX="auto").
 /**
  * Members Overview page (Leden Overzicht) — Chakra Table with shared filters,
  * sort, a compact/full view switch driven by the resolved field config, a

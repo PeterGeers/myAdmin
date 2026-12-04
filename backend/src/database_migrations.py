@@ -2,6 +2,7 @@ import json
 import logging
 import os
 from datetime import datetime
+from typing import Any
 
 from database import DatabaseManager
 from dialect_helpers import dialect
@@ -16,7 +17,7 @@ _GENERIC_ERROR = "An internal error occurred. Please try again later."
 class DatabaseMigration:
     """Database migration system for schema changes and data updates"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.db = DatabaseManager()
         self.migrations_dir = os.path.join(os.path.dirname(__file__), "migrations")
         self.migrations_table = "database_migrations"
@@ -25,7 +26,7 @@ class DatabaseMigration:
         # Create migrations table if it doesn't exist
         self._create_migrations_table()
 
-    def _create_migrations_table(self):
+    def _create_migrations_table(self) -> None:
         """Create table to track applied migrations"""
         self.db.execute_query(
             f"""
@@ -41,14 +42,16 @@ class DatabaseMigration:
             commit=True,
         )
 
-    def _get_applied_migrations(self):
+    def _get_applied_migrations(self) -> list[str]:
         """Get list of already applied migrations"""
         results = self.db.execute_query(
             f"SELECT migration_name FROM {self.migrations_table}"
         )
         return [row["migration_name"] for row in results]
 
-    def _record_migration(self, migration_name, status="success", notes=None):
+    def _record_migration(
+        self, migration_name: str, status: str = "success", notes: str | None = None
+    ) -> None:
         """Record a migration in the database"""
         self.db.execute_query(
             f"""
@@ -60,7 +63,7 @@ class DatabaseMigration:
             commit=True,
         )
 
-    def create_migration(self, migration_name, description):
+    def create_migration(self, migration_name: str, description: str) -> str:
         """Create a new migration file"""
         if not migration_name:
             raise ValueError("Migration name is required")
@@ -83,7 +86,7 @@ class DatabaseMigration:
 
         return filepath
 
-    def apply_migration(self, migration_file):
+    def apply_migration(self, migration_file: str) -> bool:
         """Apply a specific migration"""
         try:
             with open(migration_file, "r") as f:
@@ -114,7 +117,7 @@ class DatabaseMigration:
             self._record_migration(migration["name"], status="failed", notes=error_msg)
             raise
 
-    def rollback_migration(self, migration_name):
+    def rollback_migration(self, migration_name: str) -> bool:
         """Rollback a specific migration"""
         try:
             # Find the migration file
@@ -155,7 +158,7 @@ class DatabaseMigration:
             print(error_msg)
             raise
 
-    def run_all_migrations(self):
+    def run_all_migrations(self) -> int:
         """Run all pending migrations"""
         applied_migrations = self._get_applied_migrations()
 
@@ -184,7 +187,7 @@ class DatabaseMigration:
         print(f"Applied {applied_count} migrations")
         return applied_count
 
-    def get_migration_status(self):
+    def get_migration_status(self) -> dict[str, Any]:
         """Get status of all migrations"""
         applied_migrations = self._get_applied_migrations()
 
@@ -217,7 +220,7 @@ class DatabaseMigration:
 
         return status
 
-    def optimize_database(self):
+    def optimize_database(self) -> list[dict[str, Any]]:
         """Run database optimization queries"""
         optimizations = [
             "OPTIMIZE TABLE mutaties",
@@ -241,7 +244,7 @@ class DatabaseMigration:
 
         return results
 
-    def check_indexes(self):
+    def check_indexes(self) -> list[dict[str, Any]]:
         """Check and report on database indexes"""
         tables = ["mutaties", "bnb", "bnbplanned"]
 
@@ -274,7 +277,7 @@ class DatabaseMigration:
 
         return index_report
 
-    def create_recommended_indexes(self):
+    def create_recommended_indexes(self) -> list[dict[str, Any]]:
         """Create recommended indexes for performance"""
         recommended_indexes = [
             # For mutaties table
@@ -335,7 +338,7 @@ class DatabaseMigration:
 
         return results
 
-    def cleanup_database(self):
+    def cleanup_database(self) -> list[dict[str, Any]]:
         """Run database cleanup operations"""
         cleanup_queries = [
             # Remove duplicate transactions
@@ -382,12 +385,18 @@ class DatabaseMigration:
 class QueryOptimizer:
     """Query optimization and caching utilities"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.db = DatabaseManager()
         self.query_cache = {}
         self.cache_ttl = 300  # 5 minutes
 
-    def cached_query(self, query, params=None, cache_key=None, ttl=None):
+    def cached_query(
+        self,
+        query: str,
+        params: Any = None,
+        cache_key: str | None = None,
+        ttl: int | None = None,
+    ) -> Any:
         """Execute query with caching"""
         if not cache_key:
             cache_key = f"{query}_{params!s}"
@@ -414,11 +423,11 @@ class QueryOptimizer:
 
         return result
 
-    def clear_cache(self):
+    def clear_cache(self) -> None:
         """Clear all cached queries"""
         self.query_cache.clear()
 
-    def get_cache_stats(self):
+    def get_cache_stats(self) -> dict[str, Any]:
         """Get cache statistics"""
         return {
             "cache_size": len(self.query_cache),
@@ -426,7 +435,7 @@ class QueryOptimizer:
             "cached_queries": list(self.query_cache.keys()),
         }
 
-    def analyze_query(self, query):
+    def analyze_query(self, query: str) -> dict[str, Any]:
         """Analyze query performance"""
         try:
             # Add EXPLAIN to the query
@@ -463,7 +472,7 @@ class QueryOptimizer:
             logger.exception("Query analysis failed")
             return {"query": query, "error": _GENERIC_ERROR}
 
-    def optimize_query(self, query):
+    def optimize_query(self, query: str) -> dict[str, Any]:
         """Suggest optimizations for a query"""
         analysis = self.analyze_query(query)
 

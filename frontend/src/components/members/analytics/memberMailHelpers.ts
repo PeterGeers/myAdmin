@@ -23,6 +23,9 @@ import type { MemberTemplateDto } from '../../../services/memberTemplateService'
  */
 export { isValidEmail } from '../../../utils/validationHelpers';
 
+/** `members`-namespace i18n key prefix for the mail-compose surface. */
+export const T = 'analytics.mail';
+
 /**
  * Split a free-text external-recipients field into individual tokens on comma,
  * semicolon, newline, or any whitespace, dropping blanks. Order is preserved and

@@ -57,11 +57,11 @@ fake repo and no AWS.
 
 from __future__ import annotations
 
+import json
+import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
-import json
-import logging
 
 logger = logging.getLogger(__name__)
 

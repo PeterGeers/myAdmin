@@ -13,8 +13,6 @@ import logging
 import os
 import sys
 
-import pytest
-
 _REPO_ROOT = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 )

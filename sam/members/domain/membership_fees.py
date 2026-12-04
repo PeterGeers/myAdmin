@@ -147,7 +147,7 @@ def start_rate(
     fee = _to_decimal(fee_per_period)
     if fee is None:
         return None
-    reg = _to_decimal(registration_fee) or Decimal("0")
+    reg = _to_decimal(registration_fee) or Decimal(0)
     if split_type == "none":
         return _quantize(fee + reg, rounding)
     if not months_in_period_count or months_in_period_count <= 0:
@@ -192,7 +192,7 @@ def compute_member_fee(
         return None  # future join — nothing due in the current period
     if joined >= cur_start:
         # New member joining in the current period → start-date-based rate + registration.
-        reg = _to_decimal(fee_entry.get("registration_fee")) or Decimal("0")
+        reg = _to_decimal(fee_entry.get("registration_fee")) or Decimal(0)
         return start_rate(
             fee,
             months_active(cur_start, cur_end, joined),

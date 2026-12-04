@@ -68,7 +68,7 @@
  * @see .kiro/specs/Members/member-analytics (design C6; requirements R4.12, R8.4)
  */
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertDialog,
   AlertDialogBody,
@@ -98,37 +98,29 @@ import {
 } from '@chakra-ui/react';
 import { useTypedTranslation } from '../../../hooks/useTypedTranslation';
 import type { FieldConfig, MemberRow } from '../../../types/members';
-import { resolveEmailField } from './analyticsConfig';
-import {
-  sendAdHocMail,
-  type AdHocMailBody,
-} from '../../../services/membersApiService';
+import { sendAdHocMail } from '../../../services/membersApiService';
 import { applyApiError } from '../../../shared/api/applyApiError';
 import {
   listMemberTemplates,
   getMemberTemplate,
-  type MemberTemplateDto,
 } from '../../../services/memberTemplateService';
 import LazySelect from '../../common/LazySelect';
-import type { LazyOption } from '../../common/lazySelect.types';
-import MemberTemplateManager from './MemberTemplateManager';
-
-/** `members`-namespace i18n key prefix for every label this modal renders. */
-const T = 'analytics.mail';
-
 // The PURE, framework-free helpers (email validation, recipient parsing, template-seed
 // resolution, merge flatten/preview) now live in `./memberMailHelpers` along a clean cohesion
 // seam. They are re-exported here VERBATIM so the public import surface is unchanged —
 // `MemberDeliveryEditor` (`isValidEmail` / `parseExternalRecipients`) and the `analytics`
 // barrel (`resolveTemplateSeed` / `TemplateSeed`) keep importing them from `./MemberMailCompose`.
 import {
+  T,
   isValidEmail,
   parseExternalRecipients,
-  resolveTemplateSeed,
   flattenRowMergeValues,
   renderMergePreview,
   sanitizeMailHtml,
 } from './memberMailHelpers';
+import { resolveEmailField } from './analyticsConfig';
+import MemberTemplateManager from './MemberTemplateManager';
+import { useMemberMailCompose } from './useMemberMailCompose';
 
 export {
   isValidEmail,
@@ -291,86 +283,42 @@ export const MemberMailCompose: React.FC<MemberMailComposeProps> = ({
   // (showing the recipient count); the second actually sends.
   const [confirming, setConfirming] = useState(false);
 
-  // The stored-template picker (R2): the currently picked template id, whether a seed fetch is
-  // in flight, and whether the management surface is open. A pick seeds subject/body but never
-  // locks them — the picker is additive to the R1 external-recipients + attachment flow.
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
-  const [seeding, setSeeding] = useState(false);
-  const [managerOpen, setManagerOpen] = useState(false);
-  // Bumped to force the LazySelect to re-resolve its (async) option list after the manager
-  // creates/edits/deletes a template, so the picker reflects the latest library.
-  const [templatesVersion, setTemplatesVersion] = useState(0);
-
-  // Seed the subject/body from the bilingual template each time the modal opens,
-  // and reset the attach toggles + confirm step. Keyed on open only so re-renders
-  // never clobber the user's edits mid-compose.
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    setSubject(t(`${T}.subjectTemplate`));
-    setBody(t(`${T}.bodyTemplate`));
-    setAttachCsv(false);
-    setAttachPdf(false);
-    setExternalRaw('');
-    setConfirming(false);
-    setSending(false);
-    setSelectedTemplateId('');
-    setSeeding(false);
-    setManagerOpen(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
-
-  // The (async) option source for the template picker: list the tenant's templates and map each
-  // to a LazyOption keyed by template_id, labelled by name. A non-ok list (or a thrown error)
-  // yields an empty picker rather than a crash — the user can still compose/send without one.
-  const loadTemplateOptions = useMemo(
-    () => async (): Promise<LazyOption[]> => {
-      const result = await listTemplates();
-      if (!result.ok) {
-        return [];
-      }
-      // Mail compose only offers MAIL templates. Label templates (kind:"label") live in
-      // the SAME `template#` store but belong to the "Generate address labels" modal — a
-      // label template carries `lines`, no subject/body, so picking it here would do nothing.
-      return result.data
-        .filter((tpl) => tpl.kind !== 'label')
-        .map((tpl) => ({ value: tpl.template_id, label: tpl.name }));
-    },
-    [listTemplates],
-  );
-
-  // Picking a template fetches it by id, resolves the seed for the active language, and SEEDS
-  // the (still-editable) subject + body (R2). A failed fetch surfaces a toast and leaves the
-  // composed text untouched. Any pick clears a pending confirmation.
-  const handlePickTemplate = async (templateId: string) => {
-    setSelectedTemplateId(templateId);
-    resetConfirm();
-    if (!templateId) {
-      return;
-    }
-    setSeeding(true);
-    try {
-      const result = await getTemplate(templateId);
-      if (!result.ok) {
-        toast({ title: t(`${T}.templates.loadError`), status: 'error' });
-        return;
-      }
-      const seed = resolveTemplateSeed(result.data, language);
-      if (seed) {
-        setSubject(seed.subject);
-        setBody(seed.body);
-      }
-    } catch {
-      toast({ title: t(`${T}.templates.loadError`), status: 'error' });
-    } finally {
-      setSeeding(false);
-    }
-  };
-
-  // After the manager mutates the library, re-resolve the picker options and (if the selected
-  // template was deleted) the caller can re-pick. We just bump the dep key.
-  const handleTemplatesChanged = () => setTemplatesVersion((v) => v + 1);
+  // The TEMPLATE cluster (picker state + option loading + seeding + the management surface) and
+  // the ad-hoc send-body builder live in `useMemberMailCompose` (code-quality-fixes-2026-12-03
+  // task 23); this modal keeps the compose state, the send/confirm flow and the render tree.
+  const {
+    selectedTemplateId,
+    seeding,
+    managerOpen,
+    setManagerOpen,
+    templatesVersion,
+    loadTemplateOptions,
+    handlePickTemplate,
+    handleTemplatesChanged,
+    buildAdHocBody,
+  } = useMemberMailCompose({
+    isOpen,
+    language,
+    listTemplates,
+    getTemplate,
+    subject,
+    setSubject,
+    body,
+    setBody,
+    recipients,
+    attachCsv,
+    setAttachCsv,
+    attachPdf,
+    setAttachPdf,
+    canAttachCsv,
+    canAttachPdf,
+    externalEmails,
+    emailField,
+    setExternalRaw,
+    setConfirming,
+    setSending,
+    setKey,
+  });
 
   // Any change to the composed mail cancels a pending confirmation, so the user
   // always confirms the exact mail they are about to send.
@@ -411,68 +359,6 @@ export const MemberMailCompose: React.FC<MemberMailComposeProps> = ({
     trimmedSubject !== '' &&
     body.trim() !== '' &&
     !sending;
-
-  /**
-   * Resolve the ad-hoc attachment KIND the compose carries (R3): the Avery-labels
-   * toggle maps to the SAM `pdf_labels` kind, the CSV toggle to `csv`. `null` when
-   * neither is toggled (or its builder/mapping is unavailable). The SAM worker
-   * builds the actual attachment bytes from the result rows on-plane — the
-   * frontend ships only the kind, never a base64 payload (steering 35).
-   */
-  const resolveAttachmentKind = (): AdHocMailBody['attachment'] => {
-    if (attachPdf && canAttachPdf) {
-      return 'pdf_labels';
-    }
-    if (attachCsv && canAttachCsv) {
-      return 'csv';
-    }
-    return null;
-  };
-
-  /**
-   * Build the ad-hoc compose body for `POST /members/mail/send` (mail-spec task 2.3).
-   *
-   * Mode selection: a send carrying typed FIXED recipients and/or an attachment is a
-   * `to_fixed` send (one message to the fixed list, the worker builds the attachment
-   * from the rows); otherwise it is a `per_recipient` fan-out mailing each result row
-   * individually. `tenant_id` + Reply-To are NEVER sent — the route derives them from
-   * the verified JWT (verify-before-trust, R4.3).
-   */
-  const buildAdHocBody = (): AdHocMailBody => {
-    const attachment = resolveAttachmentKind();
-    const toFixed = externalEmails.length > 0 || attachment !== null;
-    const rows = (recipients ?? []) as Array<Record<string, unknown>>;
-    // SANITIZE THE BODY BEFORE SEND — not just before preview (CodeQL
-    // `js/xss-through-dom`). The composed body is untrusted (tenant-authored)
-    // input; it must never leave the browser carrying active content that could
-    // be delivered to a recipient. We run it through the SAME DOMPurify seam the
-    // preview uses, so a `<script>` / `onerror=` payload is stripped from the send
-    // path identically to the preview. The subject ships as plain text.
-    const safeBodyHtml = sanitizeMailHtml(body);
-    if (toFixed) {
-      return {
-        mode: 'to_fixed',
-        result_rows: rows,
-        recipients: externalEmails,
-        template_id: selectedTemplateId || null,
-        attachment,
-        subject,
-        body_html: safeBodyHtml,
-        ...(setKey ? { set_id: setKey } : {}),
-      };
-    }
-    return {
-      mode: 'per_recipient',
-      result_rows: rows,
-      template_id: selectedTemplateId || null,
-      // Carry the resolved email column as the per-recipient address path override
-      // only when it resolved; otherwise the route falls back to its default.
-      recipient_field: emailField ?? null,
-      subject,
-      body_html: safeBodyHtml,
-      ...(setKey ? { set_id: setKey } : {}),
-    };
-  };
 
   // First action: OPEN the confirmation dialog (never sends directly). The dialog names the
   // recipient count + sender and shows the merged first-row preview, so the user explicitly

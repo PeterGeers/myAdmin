@@ -6,10 +6,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
+from urllib.parse import unquote
 
 from sam.members.domain.execute_and_deliver import AdHocMailBody
 from sam.members.handler._http import ParsedRequest
-from urllib.parse import unquote
 from sam.members.handler.routes import CAP_MEMBERS_ADMIN
 from sam.shared.auth_utils import has_capability
 

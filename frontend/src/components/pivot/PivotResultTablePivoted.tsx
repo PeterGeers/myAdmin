@@ -29,6 +29,7 @@ import type {
   PivotColumnMeta,
   PivotConfig,
 } from '../../types/pivot';
+import type { PivotValue } from './types';
 
 // ---------------------------------------------------------------------------
 // Props
@@ -36,7 +37,7 @@ import type {
 
 export interface PivotResultTablePivotedProps {
   /** Result rows from the pivot query */
-  data: Record<string, any>[];
+  data: Record<string, PivotValue>[];
   /** Column metadata describing each column in the result */
   columns: PivotColumnMeta[];
   /** The pivot configuration that produced these results */
@@ -135,7 +136,7 @@ function getMeasureLabels(config: PivotConfig): string[] {
  * Format a cell value for display using the active number format.
  */
 function formatCell(
-  value: any,
+  value: PivotValue,
   col: PivotColumnMeta,
   format: NumberFormat,
   locale: string,
@@ -171,7 +172,7 @@ function buildHeaderRows(
   pivotValues: (string | number)[],
   nestCombos: { label: string; values: Record<string, string | number> }[],
   measureLabels: string[],
-  t: (key: string, opts?: any) => string,
+  t: (key: string, opts?: Record<string, unknown>) => string,
 ): HeaderCell[][] {
   const numMeasures = measureLabels.length;
   const hasNests = nestCombos.length > 0;

@@ -34,6 +34,8 @@ from sam.members.handler._dispatch_services_shared import (
 from sam.members.repository.projection_config_reader import MembersProjectionReader
 from sam.members.repository.projection_config_write_repository import (
     _WRITABLE_CONFIG_IDS as REPO_WRITABLE_CONFIG_IDS,
+)
+from sam.members.repository.projection_config_write_repository import (
     MembersConfigWriteRepository,
 )
 

@@ -12,6 +12,7 @@ import functools
 import inspect
 import json
 import logging
+from collections.abc import Callable
 from typing import Any
 
 # Module logger. Uses the stdlib ``logging`` only (no Flask coupling), so it is safe
@@ -133,7 +134,7 @@ def get_user_tenants(jwt_token: str) -> list[str]:
         return []
 
 
-def get_current_tenant(request_obj) -> str | None:
+def get_current_tenant(request_obj: Any) -> str | None:
     """
     Get tenant from request header or JWT token
 
@@ -290,7 +291,7 @@ def _log_sysadmin_bypass(
         )
 
 
-def tenant_required(allow_sysadmin: bool = False):
+def tenant_required(allow_sysadmin: bool = False) -> Callable[..., Any]:
     """
     Decorator to enforce tenant context on routes
 
@@ -313,9 +314,9 @@ def tenant_required(allow_sysadmin: bool = False):
             return jsonify(results)
     """
 
-    def decorator(f):
+    def decorator(f: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(f)
-        def decorated_function(*args, **kwargs):
+        def decorated_function(*args: Any, **kwargs: Any) -> Any:
             # Flask is imported lazily (request-time only) so that importing this
             # module — and therefore the whole `auth` package — does not require
             # Flask on the SAM/Lambda plane. See the module-level note (task C1).
@@ -404,7 +405,7 @@ def _extract_request_tenant_context(
     return tenant, get_user_tenants(jwt_token), None
 
 
-def _legacy_tenant_guard(*, require_tenant_admin: bool):
+def _legacy_tenant_guard(*, require_tenant_admin: bool) -> Callable[..., Any]:
     """Build the guard decorator shared by the tenant-admin route modules.
 
     The ONE implementation behind :func:`tenant_admin_required` and
@@ -426,9 +427,9 @@ def _legacy_tenant_guard(*, require_tenant_admin: bool):
             ``Tenant_Admin`` role for the resolved tenant.
     """
 
-    def decorator(f):
+    def decorator(f: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(f)
-        def decorated_function(*args, **kwargs):
+        def decorated_function(*args: Any, **kwargs: Any) -> Any:
             # Flask is imported lazily for the same Flask-free SAM-plane reason
             # documented on `tenant_required` above.
             from flask import jsonify, request
@@ -474,7 +475,7 @@ def _legacy_tenant_guard(*, require_tenant_admin: bool):
     return decorator
 
 
-def tenant_admin_required():
+def tenant_admin_required() -> Callable[..., Any]:
     """Require ``Tenant_Admin`` for the request's verified tenant.
 
     Decorator counterpart of the legacy inline guard. Expects
@@ -491,7 +492,7 @@ def tenant_admin_required():
     return _legacy_tenant_guard(require_tenant_admin=True)
 
 
-def tenant_membership_required():
+def tenant_membership_required() -> Callable[..., Any]:
     """Require the caller to have access to the request's verified tenant.
 
     Membership-only counterpart of the legacy inline guard, used where
@@ -540,7 +541,7 @@ def add_tenant_filter(
     return query, params
 
 
-def _map_config_key_to_param(config_key: str) -> tuple:
+def _map_config_key_to_param(config_key: str) -> tuple[str, str]:
     """Map a tenant_config key to (namespace, key) in parameters table."""
     if config_key.startswith("google_drive_"):
         return ("storage", config_key)
@@ -552,7 +553,7 @@ def _map_config_key_to_param(config_key: str) -> tuple:
 
 
 def get_tenant_config(
-    db, tenant: str, config_key: str, is_secret: bool = False
+    db: Any, tenant: str, config_key: str, is_secret: bool = False
 ) -> str | None:
     """
     Get tenant configuration value.
@@ -585,7 +586,7 @@ def get_tenant_config(
 
 
 def set_tenant_config(
-    db,
+    db: Any,
     tenant: str,
     config_key: str,
     config_value: str,
