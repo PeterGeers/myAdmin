@@ -19,7 +19,7 @@ on:
         options:
           - all # backend + sam + frontend (everything)
           - backend # backend Flask plane only (lint + tests) — NOT sam
-          - sam # SAM module plane only (tests + report-only lint)
+          - sam # SAM module plane only (tests + blocking ruff lint)
           - frontend # frontend only (tests + report-only lint/typecheck)
 
 # Least-privilege default (resolves actions/missing-workflow-permissions ×4).
