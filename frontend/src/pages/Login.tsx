@@ -1,3 +1,4 @@
+// mobile-exempt: form-only page, responsive by construction (Container maxW="md" + px={4}; full-width buttons) — no wide element to wrap.
 /**
  * Login Page Component
  *

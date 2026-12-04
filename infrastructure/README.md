@@ -353,3 +353,43 @@ If you decide to move from Railway to EC2:
 - ✅ Total AWS cost: ~$0/month
 
 **Clean and Simple!** 🎉
+
+## Terraform apply runbook (owner-run) — moved from steering 43 on 2026-12-03
+
+There is **no Terraform workflow** in `.github/workflows/` (SAM + frontend deploys only); the
+`.tf` here is applied **manually from a workstation**. Codified deploy is TRUE for SAM/frontend and
+ASPIRATIONAL for Terraform.
+
+**State + provider:** remote **S3 backend** `myadmin-terraform-state-eu-west-1`, key
+`infrastructure/terraform.tfstate`, region `eu-west-1`; AWS provider `~> 5.0`; a committed
+`.terraform.lock.hcl`. The S3 backend — not any local file — is the source of truth. **Never commit
+`terraform.tfstate*`** (local state files are stale scratch); read state from the backend
+(`terraform state list`).
+
+**Target account:** Terraform manages the DATA account `506221081911` (CloudFront, KVS, IAM) plus
+identity-account Cognito — see `.kiro/steering/23-aws-accounts.md`. Sanity-check
+`aws sts get-caller-identity` before an apply; the credential override-ranking trap (steering 41)
+can silently point you at the wrong account.
+
+**Workflow:**
+
+1. `terraform init` (first run / after a provider or backend change; `-upgrade` to move within the
+   pinned range).
+2. `terraform plan -out=tf.plan` — ALWAYS plan to a saved file and READ it. `-target` shrinks blast
+   radius but is a patch: follow it with a full untargeted `plan` to confirm no drift.
+3. **Inspect for danger BEFORE applying** — a destroy or `# forces replacement` on a STATEFUL /
+   shared resource (the `public_pages` CloudFront distribution, a KVS, a Cognito pool, an S3 bucket)
+   is a STOP: replacing a live distribution or pool is a user-visible outage.
+4. `terraform apply tf.plan` — apply the exact reviewed plan (never a bare `terraform apply` that
+   re-plans against unseen changes).
+5. **Record** the applied plan summary alongside the PR that merged the `.tf`.
+
+**Change-with-review + ordering:** commit the `.tf` edit in the SAME reviewed PR as the code that
+needs it (the builder's embed feature needs the `frame-ancestors` KVS/function). When an IaC change
+is a PREREQUISITE for a code deploy, apply Terraform FIRST (or in the same window), then let the
+codified SAM/frontend deploy follow. Never hand-edit live infrastructure in the console. Terraform
+state and CloudFormation stacks are separate lifecycles — never reference each other's resources by
+hard-coded id.
+
+**Owner-run only:** `terraform destroy`, `-replace=`, `state rm`/`import`, and any backend migration
+— never agent-run, never without a reviewed plan.

@@ -33,15 +33,11 @@ import {
 } from '@chakra-ui/react';
 import { useStrChannelRevenue } from '@/hooks/useStrChannelRevenue';
 import type { StrChannelPreviewRow, StrChannelTransaction, StrChannelSummary } from '@/hooks/useStrChannelRevenue';
+import { formatAmount } from '@/utils/financialReportUtils';
 
 // ---------------------------------------------------------------------------
 // Utility
 // ---------------------------------------------------------------------------
-
-const formatAmount = (amount: number): string => {
-  const num = Number(amount) || 0;
-  return `€${num.toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`;
-};
 
 // ---------------------------------------------------------------------------
 // Component

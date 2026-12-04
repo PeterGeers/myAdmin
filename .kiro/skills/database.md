@@ -6,32 +6,26 @@ inclusion: auto
 
 On-demand context for Railway DB connections, migrations, and common database tasks.
 
-> **DynamoDB (SAM plane) note:** this skill covers the Flask/MySQL (Railway) plane. For
-> the module plane's DynamoDB tables (`sam-members`, `governance_projection` in the
-> `nonprofit-deploy` account), beware: the repo-root `.env` static AWS keys override
-> `AWS_PROFILE` and point you at the WRONG account (a silent `ResourceNotFoundException`).
-> The strip-and-verify invocation is documented in `41-shell-environment.md`
-> (§"`.env` credentials override `AWS_PROFILE`").
+> **DynamoDB (SAM plane) note:** this skill covers the Flask/MySQL (Railway) plane. For the module
+> plane's DynamoDB tables (`sam-members`, `governance_projection` in `nonprofit-deploy`), beware the
+> repo-root `.env` static AWS keys overriding `AWS_PROFILE` (a silent `ResourceNotFoundException`);
+> the strip-and-verify invocation is in `41-shell-environment.md`.
 
-## Railway MySQL Connection
+## Railway MySQL connection
 
 ```
-Host:     <RAILWAY_DB_HOST>   (public TCP proxy, e.g. *.proxy.rlwy.net)
-Port:     <RAILWAY_DB_PORT>
-User:     <RAILWAY_DB_USER>
-Password: <RAILWAY_DB_PASSWORD>
-Database: finance  (data lives in the `finance` schema; Railway's default
-                    `railway` DB is empty)
+Host: <RAILWAY_DB_HOST>  (public TCP proxy, e.g. *.proxy.rlwy.net)
+Port/User/Password: <RAILWAY_DB_PORT> / <RAILWAY_DB_USER> / <RAILWAY_DB_PASSWORD>
+Database: finance  (data lives in `finance`; Railway's default `railway` DB is empty)
 ```
 
-> Real values live in the repo-root `.env` (gitignored) under `RAILWAY_DB_*`
-> keys, or in Railway service variables — never commit them here.
+Real values live in the repo-root `.env` (gitignored) under `RAILWAY_DB_*`, or in Railway service
+variables — never commit them here.
 
-### Wrapper: run a command against Railway (recommended)
+### Wrapper (recommended)
 
-`backend/scripts/railway-db.sh` reads the `RAILWAY_DB_*` keys from `.env` and
-maps them onto `DB_*` for a **single** command, so your local Docker `DB_*`
-config is never disturbed:
+`backend/scripts/railway-db.sh` maps `RAILWAY_DB_*` onto `DB_*` for a SINGLE command, so the local
+Docker config is untouched:
 
 ```bash
 # from repo root, venv active
@@ -39,109 +33,68 @@ PYTHONPATH=backend/src backend/scripts/railway-db.sh python backend/scripts/veri
 PYTHONPATH=backend/src backend/scripts/railway-db.sh python -c "from database import DatabaseManager; print(DatabaseManager().execute_query('SELECT COUNT(*) c FROM mutaties', None, fetch=True))"
 ```
 
-Targets the `finance` schema (the only schema the app uses — see
-"Environments" below). The wrapper still accepts a legacy `TEST_MODE=true` /
-`RAILWAY_DB_NAME=testfinance` escape hatch for ad-hoc access to an old
-`testfinance` schema if one still exists on Railway, but that is NOT the
-environment model: the app selects TEST vs PRODUCTION by resolved DB *target*
-(local Docker vs Railway), both on schema `finance`, never by a schema switch.
+It targets the `finance` schema (the only schema the app uses). The legacy `TEST_MODE=true` /
+`RAILWAY_DB_NAME=testfinance` escape hatch exists for ad-hoc access to an old `testfinance` schema, but
+it is NOT the environment model (see "Environments").
 
 ### Connect via bash (WSL)
 
 ```bash
-# Interactive session
-mysql -h <RAILWAY_DB_HOST> -P <RAILWAY_DB_PORT> -u <RAILWAY_DB_USER> -p
-
-# One-liner query
-mysql -h <RAILWAY_DB_HOST> -P <RAILWAY_DB_PORT> -u <RAILWAY_DB_USER> -p railway -e "USE finance; SELECT COUNT(*) FROM mutaties"
-
-# Run a SQL file
-mysql -h <RAILWAY_DB_HOST> -P <RAILWAY_DB_PORT> -u <RAILWAY_DB_USER> -p railway < sql/migration.sql
+mysql -h <RAILWAY_DB_HOST> -P <RAILWAY_DB_PORT> -u <RAILWAY_DB_USER> -p            # interactive
+mysql ... -p railway -e "USE finance; SELECT COUNT(*) FROM mutaties"               # one-liner
+mysql ... -p railway < sql/migration.sql                                          # SQL file
 ```
 
 ### Python script against Railway
-
-Prefer the wrapper (above) — it pulls the `RAILWAY_DB_*` values from `.env` and
-isolates them to one command:
 
 ```bash
 cd /home/peter/projects/myAdmin && source backend/.venv/bin/activate
 PYTHONPATH=backend/src backend/scripts/railway-db.sh python your_script.py
 ```
 
-## Migration System
+## Migration system
 
-Migrations are JSON files in `backend/src/migrations/`, applied by `DatabaseMigration.run_all_migrations()`.
-
-### Run migrations
+JSON files in `backend/src/migrations/`, applied by `DatabaseMigration.run_all_migrations()`:
 
 ```bash
 cd backend && source .venv/bin/activate
-# The target DB is selected by APP_ENV / the DB_* env vars — there is NO
-# test_mode argument (removed in the test-environment Phase 3 refactor).
 PYTHONPATH=src python -c "from database_migrations import DatabaseMigration; DatabaseMigration().run_all_migrations()"
 ```
 
-### Key facts
+- NOT auto-applied on startup — run manually; the target is selected by `APP_ENV` / `DB_*` (there is
+  no `test_mode` argument).
+- `database_migrations` tracks applied migrations (won't re-run) — idempotent via tracking, not SQL.
+- **MySQL 9.4: no `IF NOT EXISTS` on `CREATE INDEX`, no `IF EXISTS` on `DROP INDEX`** — use plain
+  `CREATE INDEX idx_name ON t (cols)` / `DROP INDEX idx_name ON t`.
 
-- Migrations are NOT auto-applied on app startup — run manually
-- The `database_migrations` table tracks which migrations have been applied (won't re-run)
-- Migrations are idempotent via the tracking system, not via SQL syntax
-
-### MySQL 9.4 Limitations
-
-- **No `IF NOT EXISTS` on `CREATE INDEX`** — never use it
-- **No `IF EXISTS` on `DROP INDEX`** — never use it
-- Use plain `CREATE INDEX idx_name ON table (columns)` and `DROP INDEX idx_name ON table`
-- Idempotency is handled by the migration system skipping already-applied migrations
-
-## Common Queries
+## Common queries
 
 ```sql
--- Check migration status
-SELECT * FROM database_migrations ORDER BY applied_at DESC LIMIT 10;
-
--- List all tables
-SHOW TABLES;
-
--- Check table structure
-DESCRIBE mutaties;
-
--- Count transactions per tenant
-SELECT administration, COUNT(*) FROM mutaties GROUP BY administration;
-
--- View definition
-SHOW CREATE VIEW vw_mutaties;
+SELECT * FROM database_migrations ORDER BY applied_at DESC LIMIT 10;   -- migration status
+SHOW TABLES;  DESCRIBE mutaties;                                        -- schema
+SELECT administration, COUNT(*) FROM mutaties GROUP BY administration;  -- per-tenant
+SHOW CREATE VIEW vw_mutaties;                                           -- view definition
 ```
 
 ## Local Docker MySQL
 
 ```bash
-# Connect to local Docker MySQL
 mysql -h 127.0.0.1 -P 3306 -u <LOCAL_DB_USER> -p
-
-# Or via docker-compose
 docker-compose exec mysql mysql -u <LOCAL_DB_USER> -p
 ```
 
 ## Environments (APP_ENV + resolved target)
 
-The app has ONE environment selector, `APP_ENV` (`test` | `production`), from
-which the Environment_Resolver derives a single resolved DB **target**. There is
-no `test_mode` flag and no `finance`/`testfinance` schema split — the schema is
-`finance` for BOTH environments. TEST and PRODUCTION are distinguished by their
-resolved target and credentials, not by physical hosting location or schema name.
+ONE selector, `APP_ENV` (`test` | `production`), from which the Environment_Resolver derives a single
+resolved DB **target**. No `test_mode` flag and no `finance`/`testfinance` split — the schema is
+`finance` in BOTH; TEST and PRODUCTION differ by resolved target + credentials.
 
-Current operational mapping (non-normative — the targets can be relocated without
-changing the model, by changing the resolver mapping/config):
-
-| Variable | TEST target (APP_ENV=test) | PRODUCTION target (APP_ENV=production) |
-|----------|----------------------------|----------------------------------------|
+| | TEST (`APP_ENV=test`) | PRODUCTION (`APP_ENV=production`) |
+| --- | --- | --- |
 | resolved via | `DB_HOST_TEST` / `DB_PORT_TEST` / `DB_USER_TEST` / `DB_PASSWORD_TEST` | `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` |
-| current host | local Docker MySQL (127.0.0.1:3306) | Railway proxy (`<RAILWAY_DB_HOST>:<RAILWAY_DB_PORT>`) |
+| current host | local Docker (127.0.0.1:3306) | Railway proxy (`<RAILWAY_DB_HOST>:<RAILWAY_DB_PORT>`) |
 | schema | `finance` | `finance` |
 
-(Railway provisions a default empty `railway` database — the app's data lives in
-`finance`, so the schema is `finance` in both environments.) The legacy
-`TEST_MODE` / `testfinance` escape hatch on `railway-db.sh` is NOT this model; see
-the wrapper note above.
+Railway provisions a default empty `railway` database — the app's data lives in `finance`. The
+operational mapping is non-normative (targets can be relocated by changing the resolver config). The
+legacy `TEST_MODE` / `testfinance` hatch is NOT this model.

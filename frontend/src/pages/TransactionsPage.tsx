@@ -1,3 +1,4 @@
+// mobile-exempt: thin page wrapper; the Mutaties table renders in BankingMutatiesTab (TableContainer overflowX="auto").
 /**
  * TransactionsPage — Standalone page for the Mutaties (Transactions) table.
  *

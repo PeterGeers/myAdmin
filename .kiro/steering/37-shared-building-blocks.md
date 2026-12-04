@@ -5,13 +5,11 @@ inclusion: auto
 # Shared building blocks — the registry + how to build one
 
 The platform's **reusable building blocks** (frameworks / shared components / cross-cutting
-contracts) live here as a single registry, plus the convention for creating a new one. Reach for a
-registered block before inventing a local variant — that is the whole point of this file.
-
-This file is `auto`-included (not `fileMatch`) because some blocks are **full-stack** (backend +
-frontend), so the registry must be discoverable whether you are editing a Lambda handler or a React
-modal. It is a thin **index**: it POINTS to each block's full guide and reference implementation —
-it never copies them (facts live in one place; `00-index.md`).
+contracts) live here as one registry, plus the convention for creating a new one. Reach for a
+registered block before inventing a local variant. This file is `auto` (not `fileMatch`) because
+some blocks are **full-stack**, so the registry must be discoverable whether you edit a Lambda
+handler or a React modal; it is a thin **index** that POINTS to each block's guide + reference
+implementation and never copies them (facts live in one place; `00-index.md`).
 
 ## The registry
 

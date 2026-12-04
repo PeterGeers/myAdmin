@@ -139,7 +139,7 @@ export function GenericFilter<T>({
       return String(option);
     }
     if (option && typeof option === 'object' && 'label' in option) {
-      return String((option as any).label);
+      return String((option as { label: unknown }).label);
     }
     return String(option);
   }, []);
@@ -149,10 +149,10 @@ export function GenericFilter<T>({
       return String(option);
     }
     if (option && typeof option === 'object' && 'value' in option) {
-      return String((option as any).value);
+      return String((option as { value: unknown }).value);
     }
     if (option && typeof option === 'object' && 'id' in option) {
-      return String((option as any).id);
+      return String((option as { id: unknown }).id);
     }
     return String(option);
   }, []);

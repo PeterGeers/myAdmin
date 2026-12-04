@@ -22,7 +22,7 @@ from auth.cognito_utils import cognito_required
 from database import DatabaseManager
 from environment.app_env import AppEnv, EnvironmentConfigError
 from environment.bootstrap import resolve_active_config
-from routes.error_responses import error_payload, error_response
+from routes.error_responses import error_payload, error_response, handle_route_errors
 
 system_health_bp = Blueprint("system_health", __name__)
 
@@ -94,6 +94,7 @@ def get_status() -> ResponseReturnValue:
 
 @system_health_bp.route("/api/db-config", methods=["GET"])
 @cognito_required(required_roles=["SysAdmin"])
+@handle_route_errors("System health request failed", include_success=False)
 def get_db_config(user_email, user_roles) -> ResponseReturnValue:
     """Get database configuration (for diagnostics).
 
@@ -137,10 +138,6 @@ def get_db_config(user_email, user_roles) -> ResponseReturnValue:
     except EnvironmentConfigError as e:
         return error_response(
             e, "Environment unresolved", status=503, include_success=False
-        )
-    except Exception as e:
-        return error_response(
-            e, "System health request failed", status=500, include_success=False
         )
 
 

@@ -29,6 +29,7 @@ import {
 } from '@chakra-ui/react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatAmount } from '../utils/financialReportUtils';
 
 interface Transaction {
   id: string;
@@ -70,10 +71,6 @@ const DuplicateWarningDialog: React.FC<DuplicateWarningProps> = ({
   const textColor = useColorModeValue('black', 'white');
   const borderColor = useColorModeValue('gray.200', 'gray.600');
   
-  const formatAmount = (amount: number): string => {
-    return `€${Number(amount).toLocaleString('nl-NL', { minimumFractionDigits: 2 })}`;
-  };
-
   const formatDate = (dateString: string): string => {
     try {
       return new Date(dateString).toLocaleDateString('nl-NL');

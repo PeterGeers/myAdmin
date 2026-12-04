@@ -20,16 +20,17 @@ import { Box, Text } from '@chakra-ui/react';
 import { FilterPanel } from '../filters/FilterPanel';
 import type { SearchFilterConfig } from '../filters/types';
 import type { ColumnDef } from '../../types/pivot';
+import type { PivotFilters, PivotValue } from './types';
 
 export interface PivotBuilderFiltersProps {
   /** Groupable columns for the selected data source (from getAvailableColumns) */
   groupableColumns: ColumnDef[];
   /** Current filter values keyed by column name */
-  filters: Record<string, any>;
+  filters: PivotFilters;
   /** Callback when a filter value changes — key is the column name */
-  onFilterChange: (columnName: string, value: any) => void;
+  onFilterChange: (columnName: string, value: PivotValue) => void;
   /** Translation function */
-  t: (key: string, options?: Record<string, any>) => string;
+  t: (key: string, options?: Record<string, unknown>) => string;
   /** Whether filters are disabled (e.g. while columns are loading) */
   disabled?: boolean;
 }
@@ -43,9 +44,9 @@ export interface PivotBuilderFiltersProps {
  */
 function buildFilterConfigs(
   groupableColumns: ColumnDef[],
-  filters: Record<string, any>,
-  onFilterChange: (key: string, value: any) => void,
-  t: (key: string, options?: Record<string, any>) => string,
+  filters: PivotFilters,
+  onFilterChange: (key: string, value: PivotValue) => void,
+  t: (key: string, options?: Record<string, unknown>) => string,
 ): SearchFilterConfig[] {
   return groupableColumns.map((col) => {
     const translated = t(`pivot.columnLabels.${col.name}`, { defaultValue: '' });

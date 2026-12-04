@@ -24,6 +24,7 @@ import {
   filterSourcesByModule,
   getAvailableColumns,
 } from '../../services/pivotService';
+import type { PivotFilters, PivotValue } from './types';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -124,8 +125,8 @@ export interface UsePivotConfigReturn {
   setColumnNestLevels: (cols: string[]) => void;
   setDisplayMode: (mode: DisplayMode) => void;
   setIncludeRollup: (include: boolean) => void;
-  setFilters: (filters: Record<string, any>) => void;
-  updateFilter: (key: string, value: any) => void;
+  setFilters: (filters: PivotFilters) => void;
+  updateFilter: (key: string, value: PivotValue) => void;
 
   // Derived state
   validation: ValidationErrors;
@@ -295,11 +296,11 @@ export function usePivotConfig(options: UsePivotConfigOptions = {}): UsePivotCon
     setConfigState((prev) => ({ ...prev, includeRollup: include }));
   }, []);
 
-  const setFilters = useCallback((filters: Record<string, any>) => {
+  const setFilters = useCallback((filters: PivotFilters) => {
     setConfigState((prev) => ({ ...prev, filters }));
   }, []);
 
-  const updateFilter = useCallback((key: string, value: any) => {
+  const updateFilter = useCallback((key: string, value: PivotValue) => {
     setConfigState((prev) => ({
       ...prev,
       filters: { ...prev.filters, [key]: value },

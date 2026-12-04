@@ -19,7 +19,7 @@ _REPO_ROOT = os.path.dirname(
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from sam.members.domain.membership_fees import (  # noqa: E402
+from sam.members.domain.membership_fees import (
     compute_member_fee,
     months_active,
     months_in_period,

@@ -305,9 +305,9 @@ def dispatch_analytics(
 
     if name == "ai_improve_template":
         from sam.members.domain.ai_improve import (
-            OpenRouterAdapter,
             ImproveRequest,
             ImproveResult,
+            OpenRouterAdapter,
         )
 
         body = request.body if isinstance(request.body, dict) else {}

@@ -34,6 +34,7 @@ import {
   Tr,
   VStack,
 } from '@chakra-ui/react';
+import type { Data, Layout } from 'plotly.js';
 import { useTypedTranslation } from '../../hooks/useTypedTranslation';
 import { violinStats, type ViolinStats } from './violinStats';
 
@@ -79,7 +80,7 @@ const ViolinChart: React.FC<ViolinChartProps> = ({
 
   const { plotData, statsData } = useMemo(() => {
     if (!data.length) {
-      return { plotData: [] as any[], statsData: [] as GroupStats[] };
+      return { plotData: [] as Data[], statsData: [] as GroupStats[] };
     }
 
     // Group values by `group` (verbatim behavior from the BNB original).
@@ -121,7 +122,7 @@ const ViolinChart: React.FC<ViolinChartProps> = ({
       hoveron: 'violins+points',
       hovertemplate:
         '<b>%{fullData.name}</b><br>' + 'Value: %{y}<br>' + '<extra></extra>',
-    } as any));
+    } as Data));
 
     // Per-group quartile summary via the shared helper. `violinStats` sorts its
     // input in place, so pass a copy to leave each trace's `y` in insertion order.
@@ -158,10 +159,10 @@ const ViolinChart: React.FC<ViolinChartProps> = ({
           }
         >
           <Plot
-            data={plotData as any}
+            data={plotData}
             layout={
               {
-                title: metricLabel + ' ' + t('charts.distribution'),
+                title: { text: metricLabel + ' ' + t('charts.distribution') },
                 yaxis: {
                   title: { text: metricLabel },
                   zeroline: false,
@@ -177,7 +178,7 @@ const ViolinChart: React.FC<ViolinChartProps> = ({
                 hovermode: 'closest',
                 margin: { l: 60, r: 30, t: 50, b: 100 },
                 height: 500,
-              } as any
+              } satisfies Partial<Layout>
             }
             config={{
               responsive: true,

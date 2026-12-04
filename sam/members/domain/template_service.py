@@ -115,7 +115,7 @@ class InMemoryTemplateBodyStore:
     lets the service's CRUD + render be exercised end to end without AWS.
     """
 
-    def __init__(self, initial: Mapping[str, str] | None = None):
+    def __init__(self, initial: Mapping[str, str] | None = None) -> None:
         self._bodies: dict[str, str] = dict(initial or {})
 
     def put_body(self, key: str, body_html: str) -> None:
@@ -136,7 +136,7 @@ class InMemoryTemplateBodyStore:
 class TemplateNotFound(Exception):
     """Raised when a template is not found for the tenant (→ 404 at the edge)."""
 
-    def __init__(self, tenant_id: str, template_id: str):
+    def __init__(self, tenant_id: str, template_id: str) -> None:
         self.tenant_id = tenant_id
         self.template_id = template_id
         super().__init__(f"template {template_id!r} not found for tenant {tenant_id!r}")
@@ -154,7 +154,7 @@ class RenderedMessage:
 
     __slots__ = ("body_html", "lang", "subject")
 
-    def __init__(self, *, subject: str, body_html: str, lang: str):
+    def __init__(self, *, subject: str, body_html: str, lang: str) -> None:
         self.subject = subject
         self.body_html = body_html
         self.lang = lang
@@ -200,8 +200,8 @@ class TemplateService:
         metadata_store: TemplateMetadataStore,
         body_store: TemplateBodyStore,
         *,
-        body_key_builder=None,
-    ):
+        body_key_builder: Any = None,
+    ) -> None:
         self._meta = metadata_store
         self._bodies = body_store
         if body_key_builder is None:
@@ -605,7 +605,7 @@ class TemplateService:
 # ── small FieldError factories (kept local to avoid widening the error-codes vocabulary) ──
 
 
-def _language_error(lang: str, available: list[str]):
+def _language_error(lang: str, available: list[str]) -> Any:
     from sam.members.domain.error_codes import TEMPLATE_LANGUAGES, FieldError
 
     return FieldError(
@@ -618,7 +618,7 @@ def _language_error(lang: str, available: list[str]):
     )
 
 
-def _missing_body_error(key: str):
+def _missing_body_error(key: str) -> Any:
     from sam.members.domain.error_codes import TEMPLATE_LANGUAGES, FieldError
 
     return FieldError(

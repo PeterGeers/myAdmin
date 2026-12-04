@@ -13,8 +13,6 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(_REPO_ROOT / "scripts"))
 
 import pytest
-from hypothesis import given, strategies as st
-
 from check_stack_deployable import (
     RUNBOOK,
     UPDATABLE_STATUSES,
@@ -22,6 +20,8 @@ from check_stack_deployable import (
     main,
     resolve_stack_name,
 )
+from hypothesis import given
+from hypothesis import strategies as st
 
 SAMCONFIG = _REPO_ROOT / "sam" / "members" / "samconfig.toml"
 

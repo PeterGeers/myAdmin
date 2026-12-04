@@ -19,7 +19,7 @@ on:
         options:
           - all # backend + sam + frontend (everything)
           - backend # backend Flask plane only (lint + tests) — NOT sam
-          - sam # SAM module plane only (tests + report-only lint)
+          - sam # SAM module plane only (tests + blocking ruff lint)
           - frontend # frontend only (tests + report-only lint/typecheck)
 
 # Least-privilege default (resolves actions/missing-workflow-permissions ×4).
@@ -80,6 +80,15 @@ jobs:
       - name: config#* authorship guard
         working-directory: .
         run: python backend/scripts/check_projection_config_authorship.py
+
+      # .kiro context-layer guard (2026-12-03 code-quality task 5): every steering/skills file
+      # must LOAD (bare '---' on line 1, fence closed within 6 lines, legal `inclusion:` mode,
+      # `fileMatchPattern` when fileMatch) and must name only artefacts that exist. A dead
+      # always-on file injects no context and misleads every change silently. Over-100-line
+      # files are reported only (the trim backlog is a reviewed change, not a guard decision).
+      - name: .kiro steering/skills guard
+        working-directory: .
+        run: python backend/scripts/check_steering_frontmatter.py
 
       - name: Ruff lint
         working-directory: backend
@@ -385,23 +394,29 @@ jobs:
           AWS_SECRET_ACCESS_KEY: local
           AWS_SESSION_TOKEN: local
 
-      # REPORT-ONLY (non-blocking): SAM has never been ruff-linted. Surface the
-      # backlog as an artifact without failing the job. Flip to blocking in a
-      # follow-up once the findings are cleaned up. Uses the shared backend ruff
-      # policy so SAM and the Flask plane stay consistent.
-      - name: Ruff lint (SAM, report-only)
+      # BLOCKING since 2026-12-04: the SAM ruff backlog was drained to ZERO (30 findings at
+      # ruff 0.16.5 — 18 of them stale `noqa` directives — down from the 493 recorded on
+      # 2026-09-27), so this step now FAILS the job on a new finding: the same enforcement
+      # the Flask plane already has. Uses the shared backend ruff policy so SAM and the
+      # Flask plane stay consistent. Ruff is pinned in the install step above; a different
+      # version will not reproduce the counts.
+      # `ruff format --check` further down stays REPORT-ONLY: it carries its own separate
+      # 12-file backlog (measured 2026-12-04) and is NOT part of this lint gate.
+      - name: Ruff lint (SAM)
         if: always()
         working-directory: sam
         run: |
           mkdir -p reports/lint
-          echo "## SAM Ruff Lint Report (REPORT-ONLY — non-blocking)" > reports/lint/ruff-lint.md
+          echo "## SAM Ruff Lint Report (BLOCKING gate)" > reports/lint/ruff-lint.md
           echo "" >> reports/lint/ruff-lint.md
           echo "Run date: $(date -u '+%Y-%m-%d %H:%M UTC')" >> reports/lint/ruff-lint.md
           echo "Ruff version: $(ruff --version)" >> reports/lint/ruff-lint.md
           echo "Config: backend/ruff.toml (shared policy)" >> reports/lint/ruff-lint.md
           echo "" >> reports/lint/ruff-lint.md
-          ruff check . --config ../backend/ruff.toml --output-format=concise > reports/lint/ruff-errors.txt 2>&1 || true
-          if [ -s reports/lint/ruff-errors.txt ] && ! grep -q "^All checks passed" reports/lint/ruff-errors.txt; then
+          rc=0
+          ruff check . --config ../backend/ruff.toml --output-format=concise > reports/lint/ruff-errors.txt 2>&1 || rc=$?
+          cat reports/lint/ruff-errors.txt
+          if [ "$rc" -ne 0 ]; then
             echo "### Summary by Rule" >> reports/lint/ruff-lint.md
             echo '```' >> reports/lint/ruff-lint.md
             grep -oP ':\s+\K[A-Z]+[0-9]+' reports/lint/ruff-errors.txt | sort | uniq -c | sort -rn >> reports/lint/ruff-lint.md
@@ -411,8 +426,11 @@ jobs:
           else
             echo "✅ No ruff findings." >> reports/lint/ruff-lint.md
           fi
-          # Report-only: never fail the step.
+          # `ruff format --check` is REPORT-ONLY (separate 12-file backlog — see the step comment
+          # above), so it runs but never masks the lint result captured in `rc`.
           ruff format --check . --config ../backend/ruff.toml > reports/lint/ruff-format-output.txt 2>&1 || true
+          # BLOCKING: propagate the lint result so a new finding fails the job.
+          exit "$rc"
 
       - name: Generate summary
         if: always()

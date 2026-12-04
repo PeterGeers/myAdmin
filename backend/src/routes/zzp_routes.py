@@ -9,6 +9,7 @@ Reference: .kiro/specs/zzp-module/design.md §2 (Field Config API)
 """
 
 import logging
+from typing import Any
 
 from flask import Blueprint, jsonify, make_response, request, send_file
 from flask.typing import ResponseReturnValue
@@ -50,7 +51,7 @@ def _get_param_service() -> ParameterService:
     return ParameterService(db)
 
 
-def _get_time_service():
+def _get_time_service() -> Any:
     """Import and instantiate time tracking service (defined in zzp_time_routes)."""
     from routes.zzp_time_routes import _get_time_service as _time_svc
 

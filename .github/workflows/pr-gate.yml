@@ -14,8 +14,9 @@ name: PR Gate
 # check "Expected" — blocking the PR forever. So this workflow is intentionally NOT
 # path-filtered.
 #
-# DELIBERATELY LEAN (~45s): the four stdlib guards + the sub-second offline ruleset-drift
-# check (below) + `tests/api`. The full
+# DELIBERATELY LEAN (~45s): the five stdlib guards + SAM ruff lint (seconds — ruff is already
+# installed by the step above via backend/requirements-test.txt) + the sub-second offline
+# ruleset-drift check (below) + `tests/api` + `tests/integration`. The full
 # `tests/unit` suite is NOT duplicated here — that suite is what the nightly
 # `full-test-suite.yml` exists for, and running it per-PR made this gate ~10 min,
 # i.e. as slow as the FTS it is meant to complement rather than replace. A required
@@ -62,6 +63,28 @@ jobs:
           python backend/scripts/check_raw_connection.py
           python backend/scripts/check_projection_config_authorship.py
           python scripts/check_sam_config_crud.py
+          python backend/scripts/check_steering_frontmatter.py
+
+      # SAM ruff lint — BLOCKING (2026-12-04). Mirrors the nightly's now-blocking SAM lint step
+      # (full-test-suite.yml) so a new finding is caught on the PR instead of hours later in the
+      # 01:37 UTC nightly. Invoked from `sam/` exactly as the nightly does, against the SHARED
+      # backend policy.
+      #
+      # ruff is deliberately NOT pinned here: it arrives via `backend/requirements-test.txt`,
+      # which is the CANONICAL pin (`ruff==0.16.5`). A second pin in this file would be a third
+      # place to keep in sync and could silently diverge. If that pin is ever dropped, this step
+      # fails loudly ("ruff: command not found") rather than silently skipping the gate.
+      #
+      # Added as a STEP, not a new job: the job name "Backend Gate" is a required check on `test`
+      # (`.github/rulesets/release-test.json`), while `main`'s required set is pinned to EXACTLY
+      # the security contexts by `test_branch_ruleset_drift.py` — so a new job would mean editing
+      # both the ruleset JSON and that test. Same reasoning as the 2026-12-02 note further down.
+      #
+      # `ruff format --check` is NOT run here: it is report-only in the nightly (its own separate
+      # 12-file backlog) and is deliberately not part of the lint gate.
+      - name: SAM ruff lint (blocking)
+        working-directory: sam
+        run: ruff check . --config ../backend/ruff.toml --output-format=concise
 
       # Branch protection is COMMITTED CONFIG (steering 43): `.github/rulesets/*.json` is the
       # source of truth and `test_branch_ruleset_drift.py` pins the policy those files encode.

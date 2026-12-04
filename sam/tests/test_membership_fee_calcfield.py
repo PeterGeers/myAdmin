@@ -11,15 +11,13 @@ import os
 import sys
 from decimal import Decimal
 
-import pytest
-
 _REPO_ROOT = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 )
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from sam.members.domain.calculated_fields import (  # noqa: E402
+from sam.members.domain.calculated_fields import (
     calculated_field_by_key,
     compute_calculated_fields,
 )

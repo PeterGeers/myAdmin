@@ -45,8 +45,10 @@ import type {
   PivotResult,
   ColumnDef,
 } from '../../types/pivot';
+import { getErrorMessage } from '../../utils/errorUtils';
 import { PivotBuilderFilters } from './PivotBuilderFilters';
 import { PivotResultTable } from './PivotResultTable';
+import type { PivotFilters, PivotValue } from './types';
 
 // ---------------------------------------------------------------------------
 // Props
@@ -75,7 +77,7 @@ export function PivotViewsTab({ moduleFilter }: PivotViewsTabProps): React.React
   const [modelLoading, setModelLoading] = useState(false);
 
   // Filter state — user can adjust filters on the loaded model's columns
-  const [filters, setFilters] = useState<Record<string, any>>({});
+  const [filters, setFilters] = useState<PivotFilters>({});
   const [groupableColumns, setGroupableColumns] = useState<ColumnDef[]>([]);
 
   // Execution state
@@ -107,9 +109,9 @@ export function PivotViewsTab({ moduleFilter }: PivotViewsTabProps): React.React
           const matching = allModels.filter((m) => sourceNames.includes(m.data_source));
           setFilteredModels(matching);
         }
-      } catch (err: any) {
+      } catch (err) {
         if (!cancelled) {
-          setModelsError(err.message || t('pivot.errors.loadFailed'));
+          setModelsError(getErrorMessage(err, t('pivot.errors.loadFailed')));
         }
       } finally {
         if (!cancelled) {
@@ -155,9 +157,9 @@ export function PivotViewsTab({ moduleFilter }: PivotViewsTabProps): React.React
         if (cancelled) return;
 
         setGroupableColumns(cols.groupable);
-      } catch (err: any) {
+      } catch (err) {
         if (!cancelled) {
-          setModelsError(err.message || t('pivot.errors.loadFailed'));
+          setModelsError(getErrorMessage(err, t('pivot.errors.loadFailed')));
         }
       } finally {
         if (!cancelled) {
@@ -174,7 +176,7 @@ export function PivotViewsTab({ moduleFilter }: PivotViewsTabProps): React.React
   // Filter change handler
   // -----------------------------------------------------------------------
 
-  const handleFilterChange = useCallback((columnName: string, value: any) => {
+  const handleFilterChange = useCallback((columnName: string, value: PivotValue) => {
     setFilters((prev) => {
       const next = { ...prev };
       if (value == null || value === '') {
@@ -202,8 +204,8 @@ export function PivotViewsTab({ moduleFilter }: PivotViewsTabProps): React.React
       };
       const res = await executePivot(config);
       setResult(res);
-    } catch (err: any) {
-      setExecuteError(err.message || t('pivot.errors.executeFailed'));
+    } catch (err) {
+      setExecuteError(getErrorMessage(err, t('pivot.errors.executeFailed')));
     } finally {
       setExecuting(false);
     }

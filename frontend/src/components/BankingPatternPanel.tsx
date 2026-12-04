@@ -1,3 +1,4 @@
+// mobile-exempt: modals only (Chakra Modal is responsive) — no wide element.
 /**
  * BankingPatternPanel Component
  *

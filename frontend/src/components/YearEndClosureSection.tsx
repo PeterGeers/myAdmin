@@ -41,6 +41,7 @@ import {
   YearStatus,
   YearValidation
 } from '../services/yearEndClosureService';
+import { getErrorMessage } from '../utils/errorUtils';
 
 interface YearEndClosureSectionProps {
   year: number;
@@ -139,10 +140,10 @@ const YearEndClosureSection: React.FC<YearEndClosureSectionProps> = ({
       const result = await validateYear(year);
       setValidation(result);
       setShowCloseDialog(true);
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: t('yearEnd.wizard.validationFailed'),
-        description: error.message || 'Failed to validate year',
+        description: getErrorMessage(error, 'Failed to validate year'),
         status: 'error',
         duration: 5000,
         isClosable: true
@@ -175,10 +176,10 @@ const YearEndClosureSection: React.FC<YearEndClosureSectionProps> = ({
       if (onYearClosed) {
         onYearClosed();
       }
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: t('yearEnd.wizard.closeFailed'),
-        description: error.message || 'Failed to close year',
+        description: getErrorMessage(error, 'Failed to close year'),
         status: 'error',
         duration: 5000,
         isClosable: true
@@ -210,10 +211,10 @@ const YearEndClosureSection: React.FC<YearEndClosureSectionProps> = ({
       if (onYearReopened) {
         onYearReopened();
       }
-    } catch (error: any) {
+    } catch (error) {
       toast({
         title: t('yearEnd.reopen.failed'),
-        description: error.message || 'Failed to reopen year',
+        description: getErrorMessage(error, 'Failed to reopen year'),
         status: 'error',
         duration: 5000,
         isClosable: true

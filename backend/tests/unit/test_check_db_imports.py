@@ -18,9 +18,17 @@ import pytest
 
 # Add backend/scripts to path so we can import the lint module
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / 'scripts'))
 
-from check_db_imports import check_file, scan_directory, ALLOWED_FILES, EXCLUDED_DIRS, SCAN_DIRS, _iter_py_files
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "scripts"))
+
+from check_db_imports import (
+    check_file,
+    scan_directory,
+    ALLOWED_FILES,
+    EXCLUDED_DIRS,
+    SCAN_DIRS,
+    _iter_py_files,
+)
 
 
 class TestCheckFile:
@@ -65,23 +73,29 @@ class TestCheckFile:
     def test_catches_multiple_violations(self, tmp_path):
         """check_file detects multiple violations in a single file."""
         f = tmp_path / "bad.py"
-        f.write_text(textwrap.dedent("""\
+        f.write_text(
+            textwrap.dedent("""\
             import mysql.connector
             from mysql.connector import Error
             from mysql.connector.pooling import MySQLConnectionPool
-        """), encoding="utf-8")
+        """),
+            encoding="utf-8",
+        )
         violations = check_file(f)
         assert len(violations) == 3
 
     def test_clean_file_no_violations(self, tmp_path):
         """check_file returns empty list for a file with no mysql.connector imports."""
         f = tmp_path / "clean.py"
-        f.write_text(textwrap.dedent("""\
+        f.write_text(
+            textwrap.dedent("""\
             from database import DatabaseManager
             from db_exceptions import DatabaseError
             import os
             import json
-        """), encoding="utf-8")
+        """),
+            encoding="utf-8",
+        )
         violations = check_file(f)
         assert violations == []
 
@@ -102,11 +116,14 @@ class TestCheckFile:
     def test_reports_line_number(self, tmp_path):
         """check_file includes the correct line number in violation messages."""
         f = tmp_path / "bad.py"
-        f.write_text(textwrap.dedent("""\
+        f.write_text(
+            textwrap.dedent("""\
             import os
             import json
             import mysql.connector
-        """), encoding="utf-8")
+        """),
+            encoding="utf-8",
+        )
         violations = check_file(f)
         assert len(violations) == 1
         assert ":3:" in violations[0]
@@ -148,7 +165,9 @@ class TestScanDirectory:
     def test_finds_violations_across_files(self, tmp_path):
         """scan_directory finds violations in multiple files."""
         (tmp_path / "a.py").write_text("import mysql.connector\n", encoding="utf-8")
-        (tmp_path / "b.py").write_text("from mysql.connector import Error\n", encoding="utf-8")
+        (tmp_path / "b.py").write_text(
+            "from mysql.connector import Error\n", encoding="utf-8"
+        )
         (tmp_path / "c.py").write_text("import os\n", encoding="utf-8")
         violations = scan_directory(tmp_path, allowed_files=set())
         assert len(violations) == 2
@@ -240,7 +259,9 @@ class TestScanDirectory:
         (mydir / "bad.py").write_text("import mysql.connector\n", encoding="utf-8")
 
         # With custom exclusion
-        violations = scan_directory(tmp_path, allowed_files=set(), excluded_dirs={"skipme"})
+        violations = scan_directory(
+            tmp_path, allowed_files=set(), excluded_dirs={"skipme"}
+        )
         assert violations == []
 
         # Without exclusion
@@ -253,16 +274,25 @@ class TestDefaultAllowedFiles:
 
     def test_default_allowed_files_contains_database(self):
         """ALLOWED_FILES includes database.py."""
-        assert 'backend/src/database.py' in ALLOWED_FILES
+        assert "backend/src/database.py" in ALLOWED_FILES
 
     def test_default_allowed_files_contains_scalability_manager(self):
         """ALLOWED_FILES includes scalability_manager.py."""
-        assert 'backend/src/scalability_manager.py' in ALLOWED_FILES
+        assert "backend/src/scalability_manager.py" in ALLOWED_FILES
+
+    def test_default_allowed_files_contains_database_connection(self):
+        """ALLOWED_FILES includes the extracted connection half (task 22).
+
+        ``services/database_connection.py`` was split out of ``database.py``, which is
+        already exempt — so the connection half it now holds (the driver import and the
+        direct-connect fallback) must be exempt too, or the split itself breaks the gate.
+        """
+        assert "backend/src/services/database_connection.py" in ALLOWED_FILES
 
     def test_allowed_files_uses_posix_paths(self):
         """ALLOWED_FILES uses forward-slash paths for cross-platform compatibility."""
         for path in ALLOWED_FILES:
-            assert '\\' not in path, f"Path {path} uses backslashes"
+            assert "\\" not in path, f"Path {path} uses backslashes"
 
 
 class TestExcludedDirsConfig:
@@ -270,27 +300,27 @@ class TestExcludedDirsConfig:
 
     def test_excluded_dirs_contains_venv(self):
         """EXCLUDED_DIRS includes .venv."""
-        assert '.venv' in EXCLUDED_DIRS
+        assert ".venv" in EXCLUDED_DIRS
 
     def test_excluded_dirs_contains_node_modules(self):
         """EXCLUDED_DIRS includes node_modules."""
-        assert 'node_modules' in EXCLUDED_DIRS
+        assert "node_modules" in EXCLUDED_DIRS
 
     def test_excluded_dirs_contains_pycache(self):
         """EXCLUDED_DIRS includes __pycache__."""
-        assert '__pycache__' in EXCLUDED_DIRS
+        assert "__pycache__" in EXCLUDED_DIRS
 
     def test_excluded_dirs_contains_git(self):
         """EXCLUDED_DIRS includes .git."""
-        assert '.git' in EXCLUDED_DIRS
+        assert ".git" in EXCLUDED_DIRS
 
     def test_scan_dirs_contains_backend(self):
         """SCAN_DIRS includes backend."""
-        assert 'backend' in SCAN_DIRS
+        assert "backend" in SCAN_DIRS
 
     def test_scan_dirs_contains_scripts(self):
         """SCAN_DIRS includes scripts."""
-        assert 'scripts' in SCAN_DIRS
+        assert "scripts" in SCAN_DIRS
 
 
 class TestMainExitCodes:
@@ -307,6 +337,7 @@ class TestMainExitCodes:
         monkeypatch.chdir(tmp_path)
 
         from check_db_imports import main
+
         with pytest.raises(SystemExit) as exc_info:
             main([])  # explicit empty argv -> full-scan mode (don't leak pytest's argv)
         assert exc_info.value.code == 1
@@ -321,6 +352,7 @@ class TestMainExitCodes:
         monkeypatch.chdir(tmp_path)
 
         from check_db_imports import main
+
         with pytest.raises(SystemExit) as exc_info:
             main([])  # explicit empty argv -> full-scan mode (don't leak pytest's argv)
         assert exc_info.value.code == 0
@@ -330,6 +362,7 @@ class TestMainExitCodes:
         monkeypatch.chdir(tmp_path)
 
         from check_db_imports import main
+
         with pytest.raises(SystemExit) as exc_info:
             main([])  # explicit empty argv -> full-scan mode (don't leak pytest's argv)
         assert exc_info.value.code == 0

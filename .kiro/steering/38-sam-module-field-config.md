@@ -4,14 +4,13 @@ inclusion: auto
 
 # SAM module field config — the proven tenant-configurable field pattern
 
-Recommended practice for a SAM module that needs a **tenant-configurable field model**
-(which fields exist, how they group/order, their per-field attributes, their labels). Members
-proved this pattern; Events/Webshop should follow it instead of re-deriving. This file is THIN
-on purpose — it points at the reference impl and the spec for detail, it does not restate them.
+Recommended practice for a SAM module that needs a **tenant-configurable field model** (which
+fields exist, how they group/order, their per-field attributes, their labels). Members proved this;
+Events/Webshop follow it instead of re-deriving. This file is THIN — it points at the reference
+impl + spec, it does not restate them.
 
-> **Scope: the SAM plane** (`sam/<module>/domain/`). The Flask-plane config store/projection
-> rules are in `36-config-and-parameters.md` — this file is the field-model shape that rides on
-> top of them.
+> **Scope: the SAM plane** (`sam/<module>/domain/`); the Flask-plane config store/projection rules
+> are in `36-config-and-parameters.md` — this is the field-model shape riding on top of them.
 
 ## The rules
 
@@ -95,8 +94,6 @@ Members is the reference — read it, don't re-invent:
   "one authoring surface" (rule 5) save path follows. ADR 0009 is the decision record; the first and
   hardest application is `config#fields` (spec `03 - config-fields-foolproof-crud`). This file does
   not restate that contract — it points at it.
-- `36-config-and-parameters.md` — how tenant/module config is stored and projected across planes; the
-  versioned `config#...` rails rule 4 rides on. (Members config authoring is **SAM-owned** — the
-  `config#*` rows are written via `PUT /members/config/{configId}`; the earlier Flask
-  writes-config#* / SAM-reads projection path is retired for authoring and must not be revived.)
+- `36-config-and-parameters.md` — how tenant/module config is stored and projected across planes;
+  the versioned `config#...` rails rule 4 rides on.
 - `37-shared-building-blocks.md` — where a shared capability lands IF/when extraction triggers.

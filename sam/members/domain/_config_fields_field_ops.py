@@ -46,7 +46,7 @@ class ConfigFieldsFieldOpsMixin:
         self._require_attr_surface(def_attrs, FIELD_DEFINITION_ATTRS, op="set_field")
         self._reject_duplicate_option_values(def_attrs, op="set_field")
 
-        def derive(snapshot):
+        def derive(snapshot: Mapping[str, Any]) -> list[dict]:
             placement = self._resolve_placement(tenant_id, field_key, snapshot=snapshot)
             # Write-side source-integrity guards (design W1/W2/W3, Property 5). Run AFTER placement
             # (so the field's stored spec is observable from the snapshot for kind classification)
@@ -82,7 +82,7 @@ class ConfigFieldsFieldOpsMixin:
             app_attrs, FIELD_APPLICATION_ATTRS, op="set_field_application"
         )
 
-        def derive(snapshot):
+        def derive(snapshot: Mapping[str, Any]) -> list[dict]:
             placement = self._resolve_placement(tenant_id, field_key, snapshot=snapshot)
             return self._attr_ops(placement, app_attrs)
 
@@ -101,7 +101,7 @@ class ConfigFieldsFieldOpsMixin:
         :meth:`delete_field`.
         """
 
-        def derive(snapshot):
+        def derive(snapshot: Mapping[str, Any]) -> list[dict]:
             placement = self._resolve_placement(tenant_id, field_key, snapshot=snapshot)
             return [self._remove_entry_op(placement)]
 
@@ -121,7 +121,7 @@ class ConfigFieldsFieldOpsMixin:
         offering ``visible=false`` (hide) as the safe alternative.
         """
 
-        def derive(snapshot):
+        def derive(snapshot: Mapping[str, Any]) -> list[dict]:
             placement = self._resolve_placement(tenant_id, field_key, snapshot=snapshot)
             if placement["map"] != _FIELDS_MAP:
                 raise ConfigFieldsCrudError(
@@ -233,7 +233,7 @@ class ConfigFieldsFieldOpsMixin:
         """
         self._require_attr_surface(attrs, GROUP_ATTRS, op="set_group")
 
-        def derive(snapshot):
+        def derive(snapshot: Mapping[str, Any]) -> list[dict]:
             placement = self._group_placement(group_key, snapshot=snapshot)
             return self._attr_ops(placement, attrs)
 
@@ -249,7 +249,7 @@ class ConfigFieldsFieldOpsMixin:
         so a delete can never orphan a field into a group that no longer exists.
         """
 
-        def derive(snapshot):
+        def derive(snapshot: Mapping[str, Any]) -> list[dict]:
             placement = self._group_placement(group_key, snapshot=snapshot)
             self._guard_delete_group(tenant_id, group_key, placement, snapshot=snapshot)
             return [self._remove_entry_op(placement)]
