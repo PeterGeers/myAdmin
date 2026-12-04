@@ -409,143 +409,161 @@ class _StubMembersRepository:
 
     _PENDING = "MembersRepository is a task-1.0 stub; implemented in task 1.4 / Step 4"
 
-    def get_member(self, tenant_id: str, member_id: str):
+    def get_member(self, tenant_id: str, member_id: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def list_members(self, tenant_id: str, *, filters=None):
+    def list_members(self, tenant_id: str, *, filters: Any = None) -> Any:
         raise NotImplementedError(self._PENDING)
 
     def list_members_page(
-        self, tenant_id: str, *, limit=None, start_key=None, filters=None
-    ):
+        self,
+        tenant_id: str,
+        *,
+        limit: Any = None,
+        start_key: Any = None,
+        filters: Any = None,
+    ) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def save_member(self, tenant_id: str, member):
+    def save_member(self, tenant_id: str, member: Any) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def delete_member(self, tenant_id: str, member_id: str):
+    def delete_member(self, tenant_id: str, member_id: str) -> None:
         raise NotImplementedError(self._PENDING)
 
     def claim_application_session(
         self, tenant_id: str, session_key: str, member_id: str
-    ):
+    ) -> bool:
         raise NotImplementedError(self._PENDING)
 
-    def get_application_session_member(self, tenant_id: str, session_key: str):
+    def get_application_session_member(self, tenant_id: str, session_key: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def query_by_name_dob(self, tenant_id: str, name_dob_key: str):
+    def query_by_name_dob(self, tenant_id: str, name_dob_key: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def get_membership(self, tenant_id: str, member_id: str, membership_id: str):
+    def get_membership(self, tenant_id: str, member_id: str, membership_id: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def list_memberships(self, tenant_id: str, member_id: str):
+    def list_memberships(self, tenant_id: str, member_id: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def save_membership(self, tenant_id: str, member_id: str, membership):
+    def save_membership(self, tenant_id: str, member_id: str, membership: Any) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def delete_membership(self, tenant_id: str, member_id: str, membership_id: str):
+    def delete_membership(
+        self, tenant_id: str, member_id: str, membership_id: str
+    ) -> None:
         raise NotImplementedError(self._PENDING)
 
-    def save_delegates(self, tenant_id: str, member_id: str, delegates):
+    def save_delegates(self, tenant_id: str, member_id: str, delegates: Any) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def list_member_delegates(self, tenant_id: str, member_id: str):
+    def list_member_delegates(self, tenant_id: str, member_id: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def list_member_payments(self, tenant_id: str, member_id: str):
+    def list_member_payments(self, tenant_id: str, member_id: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def list_membership_types(self, tenant_id: str, *, active_only: bool = False):
+    def list_membership_types(
+        self, tenant_id: str, *, active_only: bool = False
+    ) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def get_membership_type(self, tenant_id: str, type_code: str):
+    def get_membership_type(self, tenant_id: str, type_code: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def get_analytics_set(self, tenant_id: str, set_id: str):
+    def get_analytics_set(self, tenant_id: str, set_id: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def list_analytics_sets(self, tenant_id: str):
+    def list_analytics_sets(self, tenant_id: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def save_analytics_set(self, tenant_id: str, entry):
+    def save_analytics_set(self, tenant_id: str, entry: Any) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def delete_analytics_set(self, tenant_id: str, set_id: str):
+    def delete_analytics_set(self, tenant_id: str, set_id: str) -> None:
         raise NotImplementedError(self._PENDING)
 
-    def get_template(self, tenant_id: str, template_id: str):
+    def get_template(self, tenant_id: str, template_id: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def list_templates(self, tenant_id: str):
+    def list_templates(self, tenant_id: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def save_template(self, tenant_id: str, entry):
+    def save_template(self, tenant_id: str, entry: Any) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def delete_template(self, tenant_id: str, template_id: str):
+    def delete_template(self, tenant_id: str, template_id: str) -> None:
         raise NotImplementedError(self._PENDING)
 
-    def get_schedule(self, tenant_id: str, schedule_id: str):
+    def get_schedule(self, tenant_id: str, schedule_id: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def list_schedules(self, tenant_id: str):
+    def list_schedules(self, tenant_id: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def save_schedule(self, tenant_id: str, entry):
+    def save_schedule(self, tenant_id: str, entry: Any) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def delete_schedule(self, tenant_id: str, schedule_id: str):
+    def delete_schedule(self, tenant_id: str, schedule_id: str) -> None:
         raise NotImplementedError(self._PENDING)
 
-    def get_preferred_list(self, tenant_id: str, sub: str):
+    def get_preferred_list(self, tenant_id: str, sub: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def save_preferred_list(self, tenant_id: str, entry):
+    def save_preferred_list(self, tenant_id: str, entry: Any) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def get_column_preferences(self, tenant_id: str, sub: str):
+    def get_column_preferences(self, tenant_id: str, sub: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def save_column_preferences(self, tenant_id: str, entry):
+    def save_column_preferences(self, tenant_id: str, entry: Any) -> Any:
         raise NotImplementedError(self._PENDING)
 
     def create_mail_run(
-        self, tenant_id, run_id, *, mode, triggered_by, recipient_count, requester_sub=None
-    ):
+        self,
+        tenant_id: str,
+        run_id: str,
+        *,
+        mode: str,
+        triggered_by: str | None,
+        recipient_count: int,
+        requester_sub: str | None = None,
+    ) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def update_mail_run_status(self, tenant_id, run_id, status):
+    def update_mail_run_status(self, tenant_id: str, run_id: str, status: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def increment_mail_run_counts(self, tenant_id, run_id, *, sent=0, failed=0):
+    def increment_mail_run_counts(
+        self, tenant_id: str, run_id: str, *, sent: int = 0, failed: int = 0
+    ) -> Any:
         raise NotImplementedError(self._PENDING)
 
     def record_mail_failure(
         self,
-        tenant_id,
-        run_id,
+        tenant_id: str,
+        run_id: str,
         *,
-        address,
-        status=MAIL_RECIPIENT_STATUS_FAILED,
-        reason=None,
-        message_id=None,
-        adjust_run_tally=False,
-    ):
+        address: str,
+        status: str = MAIL_RECIPIENT_STATUS_FAILED,
+        reason: str | None = None,
+        message_id: str | None = None,
+        adjust_run_tally: bool = False,
+    ) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def get_mail_run(self, tenant_id, run_id):
+    def get_mail_run(self, tenant_id: str, run_id: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def list_mail_run_failures(self, tenant_id, run_id):
+    def list_mail_run_failures(self, tenant_id: str, run_id: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def list_mail_runs(self, tenant_id):
+    def list_mail_runs(self, tenant_id: str) -> Any:
         raise NotImplementedError(self._PENDING)
 
-    def delete_mail_run(self, tenant_id, run_id):
+    def delete_mail_run(self, tenant_id: str, run_id: str) -> None:
         raise NotImplementedError(self._PENDING)
 
 
@@ -579,21 +597,21 @@ class DynamoDbMembersRepository(
             table's ``meta.client`` when needed.
     """
 
-    def __init__(self, table=None, *, client=None):
+    def __init__(self, table: Any = None, *, client: Any = None) -> None:
         self._table = table
         self._client = client
 
     # ── lazy, fail-fast resource resolution ──────────────────────────────────────────
 
     @property
-    def table(self):
+    def table(self) -> Any:
         """The Members table, resolved lazily + fail-fast on first use."""
         if self._table is None:
             self._table = td.get_members_table_resource()
         return self._table
 
     @property
-    def client(self):
+    def client(self) -> Any:
         """The DynamoDB client for transactional writes (resolved from the table if needed)."""
         if self._client is None:
             self._client = self.table.meta.client

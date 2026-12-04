@@ -18,10 +18,10 @@ _REPO_ROOT = os.path.dirname(
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from sam.members.domain.membership_service import MembershipService  # noqa: E402
-from sam.members.handler._dispatch_config import dispatch_config  # noqa: E402
-from sam.members.handler._routes_spec import CAP_MEMBERS_ADMIN  # noqa: E402
-from sam.members.handler.routes import ROUTES  # noqa: E402
+from sam.members.domain.membership_service import MembershipService
+from sam.members.handler._dispatch_config import dispatch_config
+from sam.members.handler._routes_spec import CAP_MEMBERS_ADMIN
+from sam.members.handler.routes import ROUTES
 
 TENANT = "h-dcn"
 

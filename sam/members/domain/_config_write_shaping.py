@@ -5,6 +5,7 @@ Part of ConfigWriteService (task 9).
 from __future__ import annotations
 
 import datetime as _dt
+import itertools
 from collections.abc import Mapping
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
@@ -230,8 +231,8 @@ class ConfigWriteShapingMixin:
         # Non-overlapping + gap-free (R2.7): sorted by start, each start MUST be the day AFTER the
         # previous end (contiguous). Overlap or a gap is a caller-safe validation error.
         spans_sorted = sorted(spans, key=lambda s: s[0])
-        for (_prev_start, prev_end), (cur_start, _cur_end) in zip(
-            spans_sorted, spans_sorted[1:]
+        for (_prev_start, prev_end), (cur_start, _cur_end) in itertools.pairwise(
+            spans_sorted
         ):
             if cur_start <= prev_end:
                 raise ConfigWriteValidationError(

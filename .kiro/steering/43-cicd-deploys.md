@@ -46,9 +46,9 @@ reviewed PR, then OWNER-RUN `scripts/apply_branch_rulesets.sh --dry-run` → the
 
 | Workflow | State | What it does |
 | --- | --- | --- |
-| `pr-gate.yml` (`Backend Gate`) | **ACTIVE** | Stdlib guards + offline ruleset drift + `tests/api` + `tests/integration` (self-skips without a DB). PR→`main`/`test`, not path-filtered; required on `test`, advisory on `main`. |
+| `pr-gate.yml` (`Backend Gate`) | **ACTIVE** | Stdlib guards + offline ruleset drift + **SAM ruff lint (BLOCKING, 2026-12-04)** + `tests/api` + `tests/integration` (self-skips without a DB). PR→`main`/`test`, not path-filtered; required on `test`, advisory on `main`. |
 | `backend-code-quality.yml` / `frontend-ci.yml` | **DISABLED** | ruff + vulture + py_compile + units / ESLint `--max-warnings=0` + vitest + build. |
-| `full-test-suite.yml` | **ACTIVE — authoritative** | Full backend+SAM+frontend suites + artifacts (lint report-only); nightly `37 1 * * *` + dispatch. |
+| `full-test-suite.yml` | **ACTIVE — authoritative** | Full backend+SAM+frontend suites + artifacts; **SAM `ruff check` is BLOCKING** since 2026-12-04 (backlog drained 30 → 0) — here *and* per-PR via `pr-gate.yml`; every other lint/format report-only; nightly `37 1 * * *` + dispatch. |
 | CodeQL + GitGuardian | ACTIVE | Code + secret scanning; green before merge. (`main-source-guard.yml` fails a PR into `main` whose head isn't `test`; advisory.) |
 
 CodeQL is ADVANCED-SETUP (`.github/workflows/codeql.yml`: push/PR, weekly, dispatch); default setup

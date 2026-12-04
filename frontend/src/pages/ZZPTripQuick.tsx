@@ -1,3 +1,4 @@
+// mobile-exempt: mobile-first quick-entry form (maxW=500px, minH 44px tap targets) — no wide element.
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Box,

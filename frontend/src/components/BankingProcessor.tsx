@@ -1,3 +1,4 @@
+// mobile-exempt: thin page wrapper; the import table renders in BankingProcessorTable (Box overflowX="auto").
 /**
  * BankingProcessor Component
  *

@@ -16,32 +16,40 @@ from pathlib import Path
 
 # Configurable allowed files (relative to project root, posix-style paths)
 ALLOWED_FILES = {
-    'backend/src/database.py',
-    'backend/src/scalability_manager.py',
+    "backend/src/database.py",
+    # The connection/pool/cursor half of DatabaseManager, extracted from database.py
+    # (code-quality-fixes-2026-12-03 task 22). Same legitimate-internal category as
+    # database.py: it IS the abstraction layer, so it owns the driver import and the
+    # direct-connect fallback. A split of an already-exempt file stays exempt.
+    "backend/src/services/database_connection.py",
+    "backend/src/scalability_manager.py",
     # Property test that creates real mysql.connector exceptions to verify error wrapping
-    'backend/tests/unit/test_database_abstraction.py',
+    "backend/tests/unit/test_database_abstraction.py",
     # Tests that exercise real mysql.connector pooling internals against the driver
-    'backend/tests/unit/test_database_pool_config.py',
-    'backend/tests/unit/test_maintenance/test_isolation_layer_props.py',
-    'backend/tests/unit/test_scalability_pool_config.py',
+    "backend/tests/unit/test_database_pool_config.py",
+    "backend/tests/unit/test_maintenance/test_isolation_layer_props.py",
+    "backend/tests/unit/test_scalability_pool_config.py",
 }
 
 # Directories to skip during scanning (virtual envs, dependencies, caches, etc.)
 EXCLUDED_DIRS = {
-    '.venv', 'venv', 'env', '.env',
-    'node_modules',
-    '.git',
-    '__pycache__',
-    '.hypothesis',
-    '.tox',
-    '.mypy_cache',
-    '.pytest_cache',
-    'mysql_data',
-    '.kiro',
+    ".venv",
+    "venv",
+    "env",
+    ".env",
+    "node_modules",
+    ".git",
+    "__pycache__",
+    ".hypothesis",
+    ".tox",
+    ".mypy_cache",
+    ".pytest_cache",
+    "mysql_data",
+    ".kiro",
 }
 
 # Project directories to scan
-SCAN_DIRS = ['backend', 'scripts']
+SCAN_DIRS = ["backend", "scripts"]
 
 
 def check_file(filepath: Path, allowed_files: set[str] | None = None) -> list[str]:
@@ -57,20 +65,22 @@ def check_file(filepath: Path, allowed_files: set[str] | None = None) -> list[st
         List of violation message strings. Empty if file is clean or allowed.
     """
     if allowed_files is not None:
-        rel = filepath.as_posix().replace('\\', '/')
+        rel = filepath.as_posix().replace("\\", "/")
         if rel in allowed_files:
             return []
 
     violations = []
     try:
-        tree = ast.parse(filepath.read_text(encoding='utf-8'))
+        tree = ast.parse(filepath.read_text(encoding="utf-8"))
     except (SyntaxError, PermissionError, UnicodeDecodeError):
         return violations
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name == 'mysql.connector' or alias.name.startswith('mysql.connector.'):
+                if alias.name == "mysql.connector" or alias.name.startswith(
+                    "mysql.connector."
+                ):
                     violations.append(
                         f"{filepath}:{node.lineno}: direct import '{alias.name}' — "
                         f"use 'from database import DatabaseManager' or "
@@ -78,8 +88,8 @@ def check_file(filepath: Path, allowed_files: set[str] | None = None) -> list[st
                     )
         elif isinstance(node, ast.ImportFrom):
             if node.module and (
-                node.module == 'mysql.connector'
-                or node.module.startswith('mysql.connector.')
+                node.module == "mysql.connector"
+                or node.module.startswith("mysql.connector.")
             ):
                 violations.append(
                     f"{filepath}:{node.lineno}: direct import from '{node.module}' — "
@@ -107,12 +117,15 @@ def _iter_py_files(root: Path, excluded_dirs: set[str] | None = None):
             if entry.name in excluded_dirs:
                 continue
             yield from _iter_py_files(entry, excluded_dirs)
-        elif entry.is_file() and entry.suffix == '.py':
+        elif entry.is_file() and entry.suffix == ".py":
             yield entry
 
 
-def scan_directory(root: Path, allowed_files: set[str] | None = None,
-                   excluded_dirs: set[str] | None = None) -> list[str]:
+def scan_directory(
+    root: Path,
+    allowed_files: set[str] | None = None,
+    excluded_dirs: set[str] | None = None,
+) -> list[str]:
     """Scan all .py files under root for mysql.connector import violations.
 
     Args:
@@ -130,7 +143,7 @@ def scan_directory(root: Path, allowed_files: set[str] | None = None,
     all_violations = []
     for py_file in _iter_py_files(root, excluded_dirs):
         # Normalize to forward slashes for consistent cross-platform comparison
-        rel = py_file.relative_to(root).as_posix().replace('\\', '/')
+        rel = py_file.relative_to(root).as_posix().replace("\\", "/")
         if rel in allowed_files:
             continue
         all_violations.extend(check_file(py_file))
@@ -156,17 +169,17 @@ def main(argv=None):
         # Single-file (or explicit-file-list) mode: check only the given paths.
         for arg in paths:
             py_file = Path(arg)
-            if not py_file.is_file() or py_file.suffix != '.py':
+            if not py_file.is_file() or py_file.suffix != ".py":
                 continue
             # Normalize (strip leading './') so allow-list matching behaves the
             # same as full-scan mode regardless of how the path was supplied.
-            rel = py_file.as_posix().replace('\\', '/').lstrip('./')
+            rel = py_file.as_posix().replace("\\", "/").lstrip("./")
             if rel in ALLOWED_FILES:
                 continue
             all_violations.extend(check_file(py_file))
     else:
         # Full-scan mode (CI): walk SCAN_DIRS.
-        root = Path('.')
+        root = Path(".")
         for scan_dir in SCAN_DIRS:
             dir_path = root / scan_dir
             if not dir_path.is_dir():
@@ -174,7 +187,7 @@ def main(argv=None):
             for py_file in _iter_py_files(dir_path):
                 # Normalize to POSIX path and strip leading './' for consistent
                 # comparison against ALLOWED_FILES on all platforms (including Windows CI)
-                rel = py_file.as_posix().replace('\\', '/').lstrip('./')
+                rel = py_file.as_posix().replace("\\", "/").lstrip("./")
                 if rel in ALLOWED_FILES:
                     continue
                 all_violations.extend(check_file(py_file))
@@ -190,5 +203,5 @@ def main(argv=None):
         sys.exit(0)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

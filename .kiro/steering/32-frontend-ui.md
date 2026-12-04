@@ -40,6 +40,17 @@ Follow the BankingProcessor pattern:
 - Hide non-essential columns on mobile with `display={{ base: 'none', md: 'table-cell' }}`
 - TenantSelector: keep `minW="120px"` on mobile, `minW="150px"` on desktop
 
+## Theme & Colour
+
+- **Styling → a token, never a literal.** Prefer a Chakra scale value (`gray.800`, `orange.500`),
+  `colorScheme`, or the CSS variables a module already exposes (`MembersConfig/pageStyles.ts`).
+  Need a colour that isn't there? Add it to `theme.js` as a **named token first**, then use that.
+- **Data is NOT styling — literals are correct there.** Tenant theme presets (`themePresets.ts`),
+  gradient/swatch palettes (`GradientPicker.tsx`), landing-block defaults (`blockTypeDefinitions.ts`)
+  and chart series colours are *values*: keep them literal and centralised, do not "convert" them.
+- Change a colour only in a file you are already editing (no drive-by recolouring), and prove
+  visual parity in that component's paired test — see the Change-With-Tests Contract below.
+
 ## Translation (i18n)
 
 - Use `useTypedTranslation(namespace)` from `hooks/useTypedTranslation.ts` — typed wrapper for `useTranslation` with namespace support

@@ -2,6 +2,7 @@ import logging
 import os
 import re
 from datetime import datetime
+from typing import Any
 
 from flask import current_app, jsonify, request
 
@@ -32,13 +33,13 @@ from security_validators import (
 class SecurityAudit:
     """Comprehensive security auditing and validation utilities"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.logger = logging.getLogger(__name__)
         self.db = DatabaseManager()
         self.security_issues = []
         self.input_validation_rules = INPUT_VALIDATION_RULES
 
-    def audit_authentication_mechanisms(self):
+    def audit_authentication_mechanisms(self) -> dict[str, Any]:
         """Review and audit authentication mechanisms"""
         audit_report = {
             "timestamp": datetime.now().isoformat(),
@@ -107,29 +108,36 @@ class SecurityAudit:
 
         return audit_report
 
-    def validate_input(self, input_data, field_type, max_length=None):
+    def validate_input(
+        self, input_data: Any, field_type: str, max_length: int | None = None
+    ) -> Any:
         """Validate input data against security rules"""
         return _validate_input(
             input_data, field_type, max_length, self.input_validation_rules
         )
 
-    def sanitize_input(self, input_data, field_type="text"):
+    def sanitize_input(self, input_data: Any, field_type: str = "text") -> Any:
         """Sanitize input data based on field type"""
         return _sanitize_input(input_data, field_type, self.input_validation_rules)
 
-    def check_sql_injection(self, query, params=None):
+    def check_sql_injection(self, query: str, params: Any = None) -> Any:
         """Check SQL query for potential injection vulnerabilities"""
         return _check_sql_injection(query, params)
 
-    def validate_file_upload(self, file, allowed_types=None, max_size=None):
+    def validate_file_upload(
+        self,
+        file: Any,
+        allowed_types: list[str] | None = None,
+        max_size: int | None = None,
+    ) -> Any:
         """Validate file upload security"""
         return _validate_file_upload(file, allowed_types, max_size)
 
-    def check_xss_vulnerabilities(self, template_content):
+    def check_xss_vulnerabilities(self, template_content: str) -> Any:
         """Check templates for XSS vulnerabilities"""
         return _check_xss_vulnerabilities(template_content)
 
-    def audit_security_headers(self, app):
+    def audit_security_headers(self, app: Any) -> dict[str, Any]:
         """Audit security-related HTTP headers"""
         headers_audit = {
             "timestamp": datetime.now().isoformat(),
@@ -172,11 +180,11 @@ class SecurityAudit:
 
         return headers_audit
 
-    def check_password_strength(self, password):
+    def check_password_strength(self, password: str) -> Any:
         """Check password strength and security"""
         return _check_password_strength(password)
 
-    def generate_security_report(self):
+    def generate_security_report(self) -> dict[str, Any]:
         """Generate comprehensive security audit report"""
         report = {
             "timestamp": datetime.now().isoformat(),
@@ -231,7 +239,7 @@ class SecurityAudit:
 
         return report
 
-    def calculate_security_score(self):
+    def calculate_security_score(self) -> dict[str, Any]:
         """Calculate overall security score"""
         score = 0
         max_score = 100
@@ -280,7 +288,7 @@ class SecurityAudit:
             "level": level,
         }
 
-    def get_critical_issues(self):
+    def get_critical_issues(self) -> list[str]:
         """Get list of critical security issues"""
         critical_issues = []
 
@@ -303,7 +311,7 @@ class SecurityAudit:
 
         return critical_issues
 
-    def create_security_middleware(self, app):
+    def create_security_middleware(self, app: Any) -> dict[str, Any]:
         """Create security middleware for Flask app.
 
         Security checks run on ALL requests regardless of FLASK_DEBUG,
@@ -322,7 +330,7 @@ class SecurityAudit:
             )
 
         @app.before_request
-        def security_checks():
+        def security_checks() -> Any:
             # Only whitelist health check endpoints (needed for Railway/Docker health checks)
             if request.path in ["/api/health", "/api/status"]:
                 return None
@@ -344,7 +352,7 @@ class SecurityAudit:
                 return jsonify({"error": "Invalid request headers"}), 400
 
         @app.after_request
-        def add_security_headers(response):
+        def add_security_headers(response: Any) -> Any:
             # Apply security response headers to ALL responses
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["X-Frame-Options"] = "SAMEORIGIN"
@@ -362,7 +370,7 @@ class SecurityAudit:
             ],
         }
 
-    def is_suspicious_request(self, request):
+    def is_suspicious_request(self, request: Any) -> bool:
         """Check if request shows suspicious patterns.
 
         Runs on ALL requests regardless of environment variables.
@@ -400,7 +408,7 @@ class SecurityAudit:
 
         return False
 
-    def validate_request_headers(self, request):
+    def validate_request_headers(self, request: Any) -> bool:
         """Validate request headers for security.
 
         Runs on ALL requests regardless of environment variables.
@@ -420,7 +428,7 @@ class SecurityAudit:
 
 
 # Security endpoint registration
-def register_security_endpoints(app):
+def register_security_endpoints(app: Any) -> dict[str, Any]:
     """Register security audit and validation endpoints.
 
     S2 T6 (R1.1): every security endpoint is SysAdmin-only and verified-JWT
@@ -434,14 +442,14 @@ def register_security_endpoints(app):
 
     @app.route("/api/security/audit", methods=["GET"])
     @cognito_required(required_roles=["SysAdmin"])
-    def security_audit_endpoint(user_email, user_roles):
+    def security_audit_endpoint(user_email: str, user_roles: list[str]) -> Any:
         """Get comprehensive security audit report"""
         report = security_audit.generate_security_report()
         return {"success": True, "security_report": report}
 
     @app.route("/api/security/validate-input", methods=["POST"])
     @cognito_required(required_roles=["SysAdmin"])
-    def validate_input_endpoint(user_email, user_roles):
+    def validate_input_endpoint(user_email: str, user_roles: list[str]) -> Any:
         """Validate user input for security"""
         data = request.get_json()
         input_data = data.get("input")
@@ -456,7 +464,7 @@ def register_security_endpoints(app):
 
     @app.route("/api/security/check-sql", methods=["POST"])
     @cognito_required(required_roles=["SysAdmin"])
-    def check_sql_injection_endpoint(user_email, user_roles):
+    def check_sql_injection_endpoint(user_email: str, user_roles: list[str]) -> Any:
         """Check SQL query for injection vulnerabilities"""
         data = request.get_json()
         query = data.get("query")
@@ -470,7 +478,7 @@ def register_security_endpoints(app):
 
     @app.route("/api/security/validate-file", methods=["POST"])
     @cognito_required(required_roles=["SysAdmin"])
-    def validate_file_upload_endpoint(user_email, user_roles):
+    def validate_file_upload_endpoint(user_email: str, user_roles: list[str]) -> Any:
         """Validate file upload security"""
         if "file" not in request.files:
             return jsonify({"success": False, "error": "No file provided"}), 400
@@ -489,7 +497,7 @@ def register_security_endpoints(app):
 
     @app.route("/api/security/check-password", methods=["POST"])
     @cognito_required(required_roles=["SysAdmin"])
-    def check_password_strength_endpoint(user_email, user_roles):
+    def check_password_strength_endpoint(user_email: str, user_roles: list[str]) -> Any:
         """Check password strength"""
         data = request.get_json()
         password = data.get("password")
@@ -505,7 +513,9 @@ def register_security_endpoints(app):
 
     @app.route("/api/security/check-xss", methods=["POST"])
     @cognito_required(required_roles=["SysAdmin"])
-    def check_xss_vulnerabilities_endpoint(user_email, user_roles):
+    def check_xss_vulnerabilities_endpoint(
+        user_email: str, user_roles: list[str]
+    ) -> Any:
         """Check templates for XSS vulnerabilities"""
         data = request.get_json()
         template_content = data.get("template")

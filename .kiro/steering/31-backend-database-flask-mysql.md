@@ -12,7 +12,7 @@ fileMatchPattern: "backend/**/*.py"
 ## Abstraction layer
 
 All DB access goes through `DatabaseManager`, `dialect_helpers`, `db_exceptions`. No file outside
-`database.py` / `scalability_manager.py` may import `mysql.connector`.
+`database.py`, its extracted `services/database_connection.py`, and `scalability_manager.py` may import `mysql.connector` (guard `ALLOWED_FILES`).
 
 ```python
 from database import DatabaseManager

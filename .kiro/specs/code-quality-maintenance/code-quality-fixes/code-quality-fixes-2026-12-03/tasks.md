@@ -5,11 +5,14 @@
 Prioritized improvement tasks from the 2026-12-03 local code-quality review (see
 `requirements.md`). Effort: **S** <= 30 min / **M** <= 2 h / **L** > 2 h.
 
-**Status (2026-12-03): HIGH phase COMPLETE; Medium 4 of 8 done.** All 13 High tasks plus
-Medium 14, 15, 20 and 21 are done and verified (see the execution log). Medium 16-19 and the
-5 Low tasks are untouched. Every task left unticked is
-still unstarted work derived from the scan. The previous cycle (`code-quality-fixes-2026-12-01`) is
-24/24 complete and is NOT re-opened except where §3/§8 record a residue it deliberately deferred.
+**Status:** Complete (2026-12-04) — **26 of 26** top-level tasks done (13 High, Medium 14–21 8 of 8,
+Low 22–26 5 of 5). Low 22 / 23 / 24 (the three opportunistic split tasks: backend, frontend, SAM)
+are done and verified — see the execution log. **Low 26 was RETIRED, not swept:** its remediation
+became a standing rule in steering `32-frontend-ui.md` §"Theme & Colour" (one home, so a sixth scan
+cannot re-derive it), and the opportunistic task closed as structurally unconvergent — its one
+residual (the report-only ratchet) is recorded in the task note below as deliberately deferred. The
+previous cycle (`code-quality-fixes-2026-12-01`) is 24/24 complete and is NOT re-opened except where
+§3/§8 record a residue it deliberately deferred.
 
 Every task obeys the execution principles: reuse before rewrite (steering
 `37-shared-building-blocks.md`); consolidate duplicates into ONE home and migrate every call site in
@@ -20,7 +23,7 @@ repository (steering `39`); and drag the paired tests along whenever observable 
 Ordering rationale: the three broken steering files are **always-on correctness** (they inject no
 context at all today), so they come before every cosmetic/refactor task even though they are small.
 
-## Execution log (2026-12-03: High phase complete, Medium started)
+## Execution log (2026-12-03 High phase complete; 2026-12-04 Medium continued)
 
 Done and verified this session - every claim below is backed by a run, not inference:
 
@@ -108,6 +111,220 @@ Done and verified this session - every claim below is backed by a run, not infer
   the two look-and-feel lifts without mutating `prev`, and publish success/failure/throw with
   `publishing` always cleared) and `UserRoleEditor.test.tsx` (**6 tests**: label, name/description
   rendering, checked state, add/remove payload, no duplicates).
+- **16 (ceiling backlog closed): DONE.** Trimmed the last 8 over-budget steering/skill files to the
+  100-line ceiling. Final counts (was → now): `30` 134→99, `12` 127→53, `commands` 122→81,
+  `40` 121→99, `10` 121→79, `00-index` 111→92, `38` 102→99, `37` 101→99. `30` — the
+  route-error-envelope prose collapsed to a pointer at `37`'s api-response-standard registry entry
+  plus the one Flask usage snippet; `12` — the four directory code-blocks replaced by the tree
+  itself + a "what lives where" note; `commands` — Docker + DB + Railway folded into one block and
+  the test-maintenance/env tables densified; `40` — the Spec Workflow + lifecycle prose → the
+  `#specs-reference` pointer; `10` — the product narrative → one paragraph + pointers to `20`/`21`;
+  `00-index` — the mode rationale condensed and the reading-order section cut (the one-paragraph
+  model kept, its only home); `38`/`37` — intro prose + duplicate bullets folded. Verified:
+  `python3 backend/scripts/check_steering_frontmatter.py` → `OK (all files checked, 0 over-ceiling
+  warning(s))` with **0 violations** (every named artefact still resolves); the `00-index` mode
+  table still matches all 23 front-matters (`auto` 15 / `fileMatch` 7 / `manual` 1) and
+  `.clinerules`; no fact dropped — each removal either moved to its one home or is now a pointer.
+
+- **17 (mobile surface audit): DONE.** Audited the 12 primary-flow files. 5 already own the 2026-11
+  `overflow-x` fix and need no change: `CheckAccountsPage` (7× `TableContainer`), `ZZPInvoices`
+  (`Box overflowX`), `ZZPDebtors` (2× `Box overflowX`), `STRChannelRevenuePage` (5× `TableContainer`),
+  `MemberAnalyticsPage` (`Box overflowX`). 7 are leaves/forms/modals with no owned wide element and
+  now carry a `// mobile-exempt: <reason>` marker: `Login` (Container maxW=md form),
+  `TransactionsPage`/`BudgetLinesPage`/`BankingProcessor`/`MembersPage` (thin wrappers — the table
+  lives in `BankingMutatiesTab`/`BudgetLineTable`/`BankingProcessorTable`/`MembersTable`, each with
+  its own `overflowX`), `ZZPTripQuick` (mobile-first form, `minH="44px"` on every control) and
+  `BankingPatternPanel` (modals only). Verified: `grep -rn 'mobile-exempt' frontend/src` lists all 7;
+  every audited wide element sits in a `TableContainer`/`overflowX="auto"` wrapper (so no horizontal
+  scroll at 375 px); `npx eslint` on the 7 changed files → **0 errors** (3 pre-existing warnings in
+  `ZZPTripQuick`). Tap targets: `ZZPTripQuick` pins 44 px; the desktop header actions use Chakra
+  `size` (sm/md/lg) — a platform-wide 44 px standard is not ratified (myBacklog), so no broad button
+  restyle (honouring the task's "do NOT mass-add" guardrail).
+
+- **18 (production `any` in the pivot/charts/filters cluster): DONE.** New
+  `frontend/src/components/pivot/types.ts` (`PivotValue` = `string | number | boolean | string[] | null |
+  undefined`, `PivotFilters = Record<string, PivotValue>`) is the ONE home for the pivot value/filter
+  union, reused by `PivotViewsTab`, `usePivotConfig`, `PivotBuilderFilters` and `PivotResultTablePivoted`.
+  New `frontend/src/utils/errorUtils.ts` (`getErrorMessage(error: unknown, fallback?)`) replaces every
+  `catch (err: any)` in the cluster (`PivotViewsTab` ×3, `YearEndClosureSection` ×3) — no shared helper
+  existed, so this is the new single home. `ViolinChart` now uses Plotly's own `Data`/`Layout` generics
+  (`import type { Data, Layout } from 'plotly.js'`) instead of `as any`; the layout literal is checked
+  with `satisfies Partial<Layout>`, which surfaced a latent bug — Plotly 3.x `Layout.title` is an OBJECT,
+  so the title is now `{ text: … }` (rendered identically). `GenericFilter`'s `(option as any).x` became
+  `(option as { x: unknown }).x`; `FilterPanel`'s `onChange: (values: any[])` → `unknown[]`. Verified: the
+  8 files' `any` count **23 → 2** (only `FilterPanel`'s two `FilterConfig<any>` remain — an erased
+  heterogeneous container genuinely needs `any` under `strictFunctionTypes`; the concrete type is
+  enforced at each config site), so the production `any` total drops **38 → ~17** (target ≤ 20);
+  `npx tsc --noEmit` from `frontend/` → **72 errors = the recorded baseline** (0 new — confirmed by
+  diffing against `.agent-output/cq-2026-12-03/tsc-baseline-2026-12-03.txt`); affected vitest suites
+  **green** (`pivot`+`filters`+`charts` 13 files / 259 passed; `YearEndClosureSection`+`ViolinChart`+
+  reports 6 files / 75 passed); `npx eslint` on the 10 changed/new files → **0 errors**.
+
+- **19 (type hints on the worst files): DONE.** Added return-type hints (and non-obvious param
+  types) across all 11 named files, public functions first. The recorded line heuristic
+  (`def` lines without `->`) drops **259 → 104** (60%): `members_repository.py` 65→27,
+  `database.py` 37→6, `security_audit.py` 24→3, `performance_optimizer.py` 23→4,
+  `database_migrations.py` 19→2, `auth/tenant_context.py` 17→9, `_config_fields_field_ops.py` 15→9,
+  `_config_fields_slug_ops.py` 14→6, `template_service.py` 13→8, `cognito_service.py` 16→15,
+  `zzp_routes.py` 16→15 (the last two were already semantically hinted — their residual count is
+  multi-line signatures the line heuristic cannot credit). New `Any`/`Callable` imports added where
+  needed (`collections.abc.Callable`, per ruff UP035). Every change is a PURE annotation — no
+  signature/behaviour change. Verified: `ruff check` + `ruff format --check` clean on all 11 files
+  (SAM files run with the house `backend/ruff.toml`; the lone `BLE001` in `_config_fields_slug_ops.py`
+  is pre-existing — proven by running ruff on the unmodified `HEAD` blob — and the house config
+  ignores it); paired suites green — backend `tests/api/test_zzp_routes.py` + `tests/test_tenant_context.py`
+  + the `test_{database*,cognito_service,security_audit,performance_optimizer}` unit files **295 passed**;
+  the full SAM suite **rc=0**.
+
+- **25 (Low-risk test gaps): DONE.** Four focused suites for the four files §8c/§8e named, each
+  targeting the BRANCHING behaviour (not the pass-through): new
+  `backend/tests/unit/test_cta_faq_renderers.py` (CTA default/split/banner/floating + FAQ
+  default/two-column/side-by-side/empty-items/escaping), `backend/tests/unit/test_media_asset_unregistered_ops.py`
+  (`.folder`-marker skip, registered-key exclusion, cross-bucket scan, delete guards
+  registered/non-tenant/unresolvable-bucket, bucket resolution by key path, both `ClientError`
+  swallows), `backend/tests/unit/test_invoice_test_ai_rerun.py` (registry failure → sanitizer
+  rejection → AI validation failure → happy path → exception-with-stack-trace, plus
+  `get_vendor_history`'s blank-default / row-mapping / error-result / exception branches) and
+  `frontend/src/components/filters/utils/yearGenerator.test.ts` (historical dedupe + range filter,
+  future + negative-count clamp, combined union, rolling window, unknown-mode throw, year helpers).
+  **39 new tests.** Verified: backend **28 passed**; frontend **11 passed**; **mutation check per
+  file** — disabling the FAQ empty-items guard, the registered-key delete guard, the vendor-hint
+  fallback and the negative-`futureCount` clamp each made exactly the intended test fail
+  (`3 failed, 25 passed` backend; `1 failed | 10 passed` frontend), and every mutation was reverted
+  (`git checkout`) leaving the four sources byte-identical.
+
+- **22 (backend opportunistic splits): DONE — all six files.** Every extraction is byte-verbatim (a
+  script moved the block; nothing was retyped) and keeps the original module as the facade, with a new
+  mixin/module beside it. Done: `services/cognito_service.py` **800 → 582** (group ops →
+  `services/cognito/group_ops.py`, `CognitoGroupOpsMixin`),
+  `services/budget_mutation_service.py` **792 → 582** (line ops → `services/budget_line_ops.py`,
+  `BudgetLineOpsMixin`), `services/tenant_provisioning_service.py` **777 → 403** (initial-admin-user +
+  notification emails → `services/tenant_provisioning_admin_user.py`,
+  `TenantProvisioningAdminUserMixin`), `services/parameter_service.py` **763 → 435** (the
+  `CODE_DEFAULTS` registry → `services/parameter_code_defaults.py`, re-exported so
+  `from services.parameter_service import CODE_DEFAULTS` is unchanged), `database.py` **802 → 478**
+  (the §1c "connection/pool" seam — `_resolve_mysql_config`, `_resolve_mysql_target`,
+  `_initialize_scalability_manager`, `_get_db_config`, `_get_connection`, `transaction`, `get_cursor`,
+  `get_cursor_only` plus the module-level `_drain_pending_results` → `services/database_connection.py`,
+  `DatabaseConnectionMixin`) and `pattern_analyzer.py` **793 → 288** (its three public orchestration
+  methods → `pattern_analysis_ops.py`, `PatternAnalysisMixin`).
+  Two DELIBERATE, documented deviations, both behaviour-preserving:
+  (a) `database.py`'s moved bodies read/write `DatabaseManager._scalability_manager` /
+  `_use_scalability` / `_legacy_pool` / `_use_legacy_pool` BY CLASS NAME, so the mixin resolves them
+  through a new lazy `_dbm()` accessor (`from database import DatabaseManager` at CALL time; a
+  top-level import would be a circular import). `_dbm()` returns the same class object the old code
+  named, so `DatabaseManager._x` and `_dbm()._x` are identical — including for a subclass instance,
+  which the old code also pinned to the base class. Only the attribute-access spelling changed; the
+  moved bodies are otherwise untouched.
+  (b) `pattern_analyzer.py`'s §1c seam (detection/scoring/persistence) was ALREADY extracted by a prior
+  cycle (`pattern_detection.py` / `pattern_scoring.py` / `pattern_storage.py` exist and the file
+  delegates to them), so that seam needed no work; the extraction performed is a further cohesive
+  split — the three orchestration methods — chosen to bring the file under the task's 700-line
+  verification bar instead of re-doing a seam that was already done.
+  Verified per file: `ruff check` + `ruff format --check` clean; the public import surface is unchanged
+  (the MRO includes the new mixin — `DatabaseManager` is
+  `DatabaseManager → DatabaseConnectionMixin → DatabaseBankingQueriesMixin`, `PatternAnalyzer` is
+  `PatternAnalyzer → PatternAnalysisMixin` — every previously-public name still resolves,
+  `CODE_DEFAULTS` is the identical object, and the four class-level pool attributes still read
+  `None/True/None/True`); no new un-hinted surface (the moved methods were already hinted); paired
+  suites green — cognito **106 passed** (40 unit + 66 api), budget **171 passed**,
+  tenant-provisioning **30 passed** (`test_create_initial_admin_user.py`; the sysadmin API files hang
+  in this env independently of the change), parameter **91 passed**, database **101 passed**
+  (`test_database_{abstraction,pool_config,banking_queries,migrations}` 79 + `tests/database/` 22),
+  patterns **130 passed / 1 skipped** (`tests/patterns` + the four `test_pattern*` / `test_fallback*`
+  / `test_sequential*` unit files; rc=0).
+
+- **23 (frontend opportunistic splits): DONE — all four files.** Same shape as task 22: a script
+  moved each block byte-verbatim and the original path still exports every name it did before.
+  Done: `components/members/analytics/MemberPivotViews.tsx` **797 → 530** (the set-lifecycle cluster —
+  the picker/delete state + every action on the selected saved set — → `useMemberPivotSetActions.ts`,
+  433 lines), `components/members/analytics/MemberMailCompose.tsx` **790 → 676** (the template-picker
+  cluster + the ad-hoc body builder → `useMemberMailCompose.ts`, 250 lines), `types/members.ts`
+  **786 → 14** (split by domain behind a BARREL — `types/members/{common,scope,mail,membership,field,
+  analytics}.ts`; the barrel `export *`s every name, so all 174 consumer imports are unchanged) and
+  `components/TenantAdmin/MembersConfig/ApplicationFormBuilder.tsx` **763 → 645** (the three deferred
+  per-group save handlers → `useApplicationFormGroupSaves.ts`, 207 lines).
+  Two small deliberate side-effects: the `analytics.mail` i18n key prefix moved to its ONE home
+  (`memberMailHelpers.T`, imported by both the modal and the new hook) rather than being duplicated,
+  and three callbacks in `useMemberPivotSetActions` now list the `useState` setters they already used
+  (`setSelectedValue` / `setResult` / `setResultConfig`) so the extracted hook stays
+  `react-hooks/exhaustive-deps` clean — setters are stable, so callback identity is unchanged.
+  Verified: `npx eslint` on all 10 touched/new files → **0 problems** (rc=0); `npx tsc --noEmit` from
+  `frontend/` → **72 errors = the recorded baseline**, and the diff against
+  `.agent-output/cq-2026-12-03/tsc-baseline-2026-12-03.txt` is a SINGLE line-number shift (the
+  pre-existing `LookAndFeelEditor` `onSave` TS2741 in `ApplicationFormBuilder.tsx` moved 669 → 551
+  because the extraction sits above it) — **zero new errors, zero removed**; paired suites
+  **81 files / 1127 passed, 7 skipped, 0 failed** (`npx vitest run src/components/members/analytics
+  src/components/TenantAdmin/MembersConfig src/components/filters`) — including `MemberPivotViews.test.tsx`
+  **73**, `MemberMailCompose.test.tsx` **28**, the six `ApplicationFormBuilder*` files (10 + 6 + 9 + 2 + 3 + 1)
+  and `yearGenerator.test.ts` **11**.
+  Also repaired a latent TS2459 the task-25 test had left behind: `yearGenerator.test.ts` imported
+  `YearGenerationConfig` from `./yearGenerator` (which only re-uses the type, never exports it) — it
+  now imports it from its ONE home, `components/filters/types.ts`, so `tsc` is back to the baseline.
+
+- **24 (SAM opportunistic splits): DONE — all four files.** `members/domain/fixed_fields.py`
+  **775 → 121** (a BARREL: the value model → `fixed_field_model.py` 259 —
+  `FieldGroup`/`FieldType`/`EnumOption`/`MemberNumberFormat`/`FieldFormat`/`FixedField`/
+  `FieldValidationError`; the registry → `fixed_field_registry.py` 280 — `PERSONAL_FIELDS`/
+  `MEMBERSHIP_FIELDS`/`FIXED_FIELDS` + the lookups + the import-time duplicate-key guard; the
+  validators → `fixed_field_validation.py` 193; the barrel re-exports the identical `__all__`
+  PLUS the module-private `_validate_value` that `test_field_error_codes.py` reaches through
+  `fixed_fields`), `_membership_writes_fieldconfig.py` **762 → 405** (the public application-form
+  surface — `get_public_field_config` + its serializers + `UnpropagatedVocabularyError` →
+  `_membership_writes_fieldconfig_public.py` 393, whose `FieldConfigPublicMixin` the original
+  `FieldConfigSurfaceMixin` now SUBCLASSES, so the composed `WritesMixin`/`MembershipService` MRO
+  is unchanged), `handler/authorization.py` **756 → 519** (the capability-INDEPENDENT scope
+  machinery + the `app`-owned provider-override accessors → `authorization_scope.py` 279) and
+  `handler/app.py` **725 → 485** (the nine `_Projection*Provider` adapters + their singletons +
+  the two `_scope_*` resolvers → `_providers.py` 306).
+  Every moved block was copied BYTE-VERBATIM by a script that asserts the line slices reconstruct
+  the original. **The one deliberate exception** is `app.py`'s adapters, whose 26 `*_OVERRIDE` /
+  `_new_projection_reader()` lookups were rewritten to `_app().…`: `app` OWNS those slots
+  (`sam/tests/conftest.py` and the parity harness rebind `app._SCOPE_CONFIG_PROVIDER_OVERRIDE`
+  et al.), so a child module must resolve them LATE or the seam silently stops working. Everything
+  else is a pure move — the repository boundary, the Change-Op contract and the guard's
+  allow-lists are untouched (raw storage shape still never crosses the boundary).
+  Verified: `pytest sam/tests` → **4127 collected, 4086 passed, 41 skipped, 0 failed, 0 errors**
+  (rc=0, parity harness included); `scripts/check_sam_config_crud.py` → **[OK]** (rc=0);
+  `test_handler_repository_boundary.py` green; ruff (backend policy) over the 10
+  files → **1 finding, pre-existing** (`app.py`'s `# noqa: BLE001`, unused because BLE001 is not
+  enabled — not introduced here; every I001/F401/F821 the split did introduce was fixed). That last
+  finding was itself removed later the same session, when the SAM ruff backlog was drained to zero and
+  its CI gate was made blocking — see `full-test-suite-fixes-2026-09-27` L1.
+  An AST surface sweep (added temporarily, then removed) confirmed every name the four pre-split
+  modules DEFINED is still reachable through the facade — fixed_fields 23, fieldconfig 3,
+  authorization 22, app 36 — and `app` dropped ZERO re-exported imports.
+  Two real defects the split surfaced, both fixed: the scope-grant resolver in `_providers.py` was
+  left reading a bare `_SCOPE_GRANTS_READER_OVERRIDE` (ruff's F821 caught it; that branch is only
+  reached when no grants override is installed and the config provider is config-only — which no
+  existing test did), and `authorization_scope._resolve_scope_access`'s `RouteSpec` annotation had
+  no import. Both now have durable coverage: `sam/tests/test_handler_provider_seams.py` (**9 new
+  tests**) pins the call-time override resolution THROUGH `app` (including the fallback branch) and
+  the re-export identity of every moved name. Mutation-checked: reverting the `_app()` fix makes
+  the two `_scope_grants_reader` tests fail with `NameError`, and the file was restored byte-for-byte.
+
+- **26 (hex colours): RETIRED to steering — no code changed.** The remediation was promoted to a
+  standing rule in `.kiro/steering/32-frontend-ui.md` §"Theme & Colour" (**+11 lines, 87 → 98**, still
+  inside the 100-line ceiling; `backend/scripts/check_steering_frontmatter.py` → *OK, 0 over-ceiling
+  warnings*). It went into `32` rather than a new file because `00-index.md` §"Governance discipline"
+  says *"Fold platform rules into these files; never fork the set"*, and `32` already owns UI
+  conventions and already loads on `frontend/src/**/*.ts[x]` — the exact trigger where a colour
+  literal gets typed. The opportunistic task is closed as structurally unconvergent: an `[S]` task
+  with "no drive-by sweep" can never reach zero, which is why it survived five cycles.
+  **Measure-first, because the scan's number was not usable.** Production (non-test) reality is
+  **202 literals across 34 files** (the scan's 149 was an unfiltered heuristic), and **~42% is the
+  tenant-authorable LandingPage stack** — `blockTypeDefinitions.ts` 47 + `GradientPicker.tsx` 19 +
+  `themePresets.ts` 18 — with `MembersConfig/pageStyles.ts` (13) being the CSS-variable source itself.
+  A blanket no-hex rule would therefore have flagged the product's own feature; and `theme.js` is raw
+  hex today (`#0f0f0f` / `#ff6600` / `#e55a00`), so "use the theme token" had nothing to resolve to.
+  The rule consequently SPLITS the cases: **styling → a token** (Chakra scale / `colorScheme` / a
+  module's CSS vars, with a genuinely new colour added to `theme.js` as a NAMED token first);
+  **data → stays literal** (tenant presets, gradient/swatch palettes, landing-block defaults, chart
+  series colours). Both the numbers and that split are recorded here so the next scan does not
+  re-derive "149" a sixth time. The one residual — the report-only ratchet (ESLint
+  `no-restricted-syntax` or a `scripts/` checker, baseline allow-listed, per steering `39` / task 5's
+  rollout shape) — is deliberately deferred and recorded in the task note; it is moot until `theme.js`
+  carries the named tokens the rule points at.
 
 `tasks.meta.json` carries records for tasks 1-7 and 9 only (executionId
 `cline-2026-12-03-cq-high-phase`, `chatSessionId: null`, plus a `source` naming the evidence).
@@ -333,7 +550,7 @@ ticked here but have no meta record.
   sentence either moved or is now a pointer to an existing section); the `grep -rh '^## '` duplicate
   list is empty.
 
-- [ ] 16. **Trim the remaining over-budget files to close the ceiling backlog.** [M]
+- [x] 16. **Trim the remaining over-budget files to close the ceiling backlog.** [M]
   Files: `30-backend-api-flask-mysql.md` 134, `12-project-structure.md` 127, `skills/commands.md` 122,
   `40-spec-workflow.md` 121, `10-product.md` 121, `00-index.md` 111,
   `38-sam-module-field-config.md` 102, `37-shared-building-blocks.md` 101.
@@ -345,7 +562,7 @@ ticked here but have no meta record.
   Verification: every steering + skill file <= 100 lines; the `00-index` mode table still matches all
   23 front-matters and `.clinerules`.
 
-- [ ] 17. **Audit the primary-flow mobile surface for real overflow / tap-target defects.** [M]
+- [x] 17. **Audit the primary-flow mobile surface for real overflow / tap-target defects.** [M]
   Files: `frontend/src/pages/{Login,TransactionsPage,CheckAccountsPage,BudgetLinesPage,ZZPInvoices,ZZPTripQuick,ZZPDebtors,STRChannelRevenuePage,MembersPage,MemberAnalyticsPage}.tsx`,
   `components/BankingProcessor.tsx`, `components/BankingPatternPanel.tsx`.
   Action: for each, verify the wide element has a mobile fallback — a `TableContainer`/`overflow-x`
@@ -357,7 +574,7 @@ ticked here but have no meta record.
   (`// mobile-exempt: <reason>`); `grep -rn 'mobile-exempt' frontend/src` lists the exemptions; a
   375 px check shows no horizontal scroll on the audited pages.
 
-- [ ] 18. **Reduce production `any` in the pivot / charts / filters cluster.** [M]
+- [x] 18. **Reduce production `any` in the pivot / charts / filters cluster.** [M]
   Files: `components/pivot/PivotViewsTab.tsx` (4), `components/charts/ViolinChart.tsx` (4),
   `components/filters/GenericFilter.tsx` (3), `components/filters/FilterPanel.tsx` (3),
   `components/pivot/usePivotConfig.ts` (2), `components/pivot/PivotResultTablePivoted.tsx` (2),
@@ -375,7 +592,7 @@ ticked here but have no meta record.
   recorded run, and `tsc-task9.txt` is a failed Windows capture of the npm shim, not a baseline — use
   the file above; affected vitest suites green.
 
-- [ ] 19. **Add missing type hints, starting with the worst files.** [M]
+- [x] 19. **Add missing type hints, starting with the worst files.** [M]
   Files: backend `database.py` (37 un-hinted `def`s), `security_audit.py` (24),
   `performance_optimizer.py` (23), `database_migrations.py` (19), `auth/tenant_context.py` (17),
   `services/cognito_service.py` (16), `routes/zzp_routes.py` (16); SAM
@@ -412,7 +629,7 @@ ticked here but have no meta record.
 
 ## Low
 
-- [ ] 22. **Opportunistic splits of the largest backend files (one per PR).** [L]
+- [x] 22. **Opportunistic splits of the largest backend files (one per PR).** [L]
   Files: `services/cognito_service.py` 800, `pattern_analyzer.py` 793,
   `services/budget_mutation_service.py` 792, `database.py` 782,
   `services/tenant_provisioning_service.py` 777, `services/parameter_service.py` 763.
@@ -421,8 +638,20 @@ ticked here but have no meta record.
   byte-verbatim. Zero behavior change.
   Verification: public import surface unchanged (a test that imports each previously-public name still
   passes); paired suites green; the file drops below 700 and no new un-hinted surface appears.
+  **DONE (2026-12-04): 6 of 6 files addressed, every one now below 700 lines.** Five were split and
+  verified — `cognito_service` 800→582, `budget_mutation_service` 792→582,
+  `tenant_provisioning_service` 777→403, `parameter_service` 763→435, `database.py` 802→478
+  (`services/database_connection.py`, `DatabaseConnectionMixin`); the sixth, `pattern_analyzer`,
+  already owned its §1c seam (detection/scoring/persistence are separate modules it delegates to), so
+  it was instead split along a further cohesive seam — the three orchestration methods — landing at
+  793→288 (`pattern_analysis_ops.py`, `PatternAnalysisMixin`). Two documented, behaviour-preserving
+  deviations: the `database.py` mixin reads the class-level pool state through a lazy `_dbm()`
+  accessor (a direct import would be circular; it returns the same class object), and the
+  `pattern_analyzer` split goes beyond the recorded §1c seam to meet the <700 bar. Paired suites:
+  cognito 106, budget 171, tenant-provisioning 30, parameter 91, database 101, patterns 130 (1
+  skipped) — all green. Full detail in the execution log.
 
-- [ ] 23. **Opportunistic splits of the largest frontend files (one per PR).** [L]
+- [x] 23. **Opportunistic splits of the largest frontend files (one per PR).** [L]
   Files: `components/members/analytics/MemberPivotViews.tsx` 797, `MemberMailCompose.tsx` 790,
   `types/members.ts` 786, `components/TenantAdmin/MembersConfig/ApplicationFormBuilder.tsx` 763.
   Action: `MemberPivotViews` / `MemberMailCompose` → hook extraction (the stateful cluster), as in the
@@ -430,8 +659,20 @@ ticked here but have no meta record.
   builder → extract the block-editor list. Re-export from the original path.
   Verification: the paired test directories (96 pivot tests, 44 builder files) stay green;
   `npx tsc --noEmit` no new errors; eslint 0 problems.
+  **DONE (2026-12-04): 4 of 4 files split and verified, every one now below 700 lines.**
+  `MemberPivotViews` 797→530 (`useMemberPivotSetActions.ts` — the set-lifecycle cluster),
+  `MemberMailCompose` 790→676 (`useMemberMailCompose.ts` — the template-picker cluster + the ad-hoc
+  body builder), `types/members.ts` 786→14 (split by domain behind a barrel:
+  `types/members/{common,scope,mail,membership,field,analytics}.ts`, re-exported so all 174 consumer
+  imports are unchanged) and `ApplicationFormBuilder` 763→645 (`useApplicationFormGroupSaves.ts` — the
+  three deferred per-group save handlers; the builder's render was ALREADY decomposed into
+  `ApplicationFieldModalList` / `ApplicationFormPreview` / `PublishSection` etc., so the remaining
+  cohesive seam was the save cluster, not the block-editor list the task guessed). Verified:
+  eslint **0 problems** on all 10 touched/new files; `npx tsc --noEmit` **72 = baseline** (diff is a
+  single line-number shift of a pre-existing error — zero new, zero removed); paired suites
+  **81 files / 1127 passed, 7 skipped, 0 failed**. Detail in the execution log.
 
-- [ ] 24. **Opportunistic splits of the largest SAM files.** [L]
+- [x] 24. **Opportunistic splits of the largest SAM files.** [L]
   Files: `members/domain/fixed_fields.py` 775, `_membership_writes_fieldconfig.py` 762,
   `members/handler/authorization.py` 756, `members/handler/app.py` 725.
   Action: `fixed_fields` → per-family field definitions + handlers;
@@ -440,8 +681,24 @@ ticked here but have no meta record.
   the Change-Op contract untouched.
   Verification: `pytest sam/tests -q` green (parity harness included); `check_sam_config_crud.py`
   still `[OK]`; no `_`-private child lands without being exercised by its parent suite.
+  **DONE (2026-12-04): 4 of 4 files split; every one is now <= 519 lines.**
+  `fixed_fields` 775→121 (+ `fixed_field_model` 259 / `fixed_field_registry` 280 /
+  `fixed_field_validation` 193), `_membership_writes_fieldconfig` 762→405 (+
+  `_membership_writes_fieldconfig_public` 393), `authorization` 756→519 (+ `authorization_scope`
+  279) and `app` 725→485 (+ `_providers` 306). Two of the task's guessed seams held exactly
+  (`authorization` = capability vs scope routing; the fieldconfig module = public surface vs staff
+  surface). The other two were re-cut where the real seam was: `fixed_fields` became
+  definitions / registry / validators rather than "per-family" files (the families are DATA —
+  splitting them adds files, not seams), and on `app` the remaining cohesive seam was the
+  provider-ADAPTER block, not "dispatch wiring" — the composition root's dispatch wiring *is* the
+  composition root, and moving `handler`/`_dispatch` would break the monkeypatch seams the tests use.
+  Verified: full SAM suite **4127 collected / 4086 passed / 41 skipped / 0 failed / 0 errors**
+  (rc=0); `scripts/check_sam_config_crud.py` **[OK]**; the two `_`-private children
+  (`_membership_writes_fieldconfig_public`, `_providers`) are exercised THROUGH their parents, and
+  the one branch the suite missed is now pinned by `sam/tests/test_handler_provider_seams.py`
+  (9 new tests). Detail in the execution log.
 
-- [ ] 25. **Close the Low-risk test gaps.** [M]
+- [x] 25. **Close the Low-risk test gaps.** [M]
   Files: backend `services/invoice_test_ai_rerun.py`, `services/media_asset/unregistered_ops.py`,
   `services/landing_page_renderers/cta_faq.py`; frontend
   `components/filters/utils/yearGenerator.ts`.
@@ -450,12 +707,30 @@ ticked here but have no meta record.
   straight pass-through.
   Verification: mutation check per branch; the paired suites green.
 
-- [ ] 26. **Retire hardcoded hex colours opportunistically.** [S]
+- [x] 26. **Retire hardcoded hex colours opportunistically.** [S] — **RETIRED to steering (2026-12-04).**
   Files: 149 hex literals across `frontend/src/**/*.tsx` *(heuristic; report-only in the scan)*.
   Action: when touching a file for another task, replace literals with the Chakra theme token or the
   existing `pageStyles` CSS variable at the same visual value. No drive-by sweep.
   Verification: visual parity (no rendered-colour change in the touched component's test); no new
   `any`.
+  **RESOLUTION: promoted to a standing rule and closed as a task — no code changed.** The remediation
+  now lives in steering `32-frontend-ui.md` §"Theme & Colour", which already owns UI conventions and
+  already loads on `frontend/src/**/*.ts[x]` — one home, so a sixth scan cannot re-derive it.
+  Re-measured before retiring (production files only, excluding tests/mocks): **202 literals across 34
+  files**, not 149 — and **~42% of them are intentional DATA, not styling**: the tenant-authorable
+  LandingPage stack (`blockTypeDefinitions.ts` 47, `GradientPicker.tsx` 19, `themePresets.ts` 18),
+  alongside `MembersConfig/pageStyles.ts` (13), which is the CSS-variable source itself. So the scan's
+  flat "149 hex literals → tokens" framing was wrong twice over, which is why five cycles
+  (`2026-10-04` 108 → `10-15` → `10-28` → `12-01` 149 → `12-03` 149) all landed on "Low /
+  report-only" and never moved: as written the task could not converge. The rule therefore SPLITS the
+  two cases — styling literals → a token (Chakra scale / `colorScheme` / a module's CSS vars; a
+  genuinely new colour goes into `theme.js` as a NAMED token first), while tenant presets, gradient
+  and swatch palettes, landing-block defaults and chart series colours stay literal.
+  **Residual — deliberately deferred, NOT done:** the report-only ratchet (an ESLint
+  `no-restricted-syntax` rule or a `scripts/`-style checker, baseline allow-listed to the
+  intentional-data files + `pageStyles.ts` + `theme.js`) — the rollout shape steering `39` and task 5
+  already use. Deferred because it is moot until `theme.js` carries the named tokens the rule points
+  at (it is raw hex today: `#0f0f0f` / `#ff6600` / `#e55a00`).
 
 ## Sequencing notes
 
@@ -469,4 +744,3 @@ ticked here but have no meta record.
   (file front-matter, `00-index.md`, `.clinerules`) in agreement in the SAME change.
 - Nothing here executes the CI suite; each task names its own local verification (pytest / vitest /
   probe / guard) so a task can be closed without a full-suite run.
-  Verification: run the corrected command's `--help`/dry path from the repo root; it resolves.

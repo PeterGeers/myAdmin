@@ -3,6 +3,7 @@ import os
 import time
 import tracemalloc
 from datetime import datetime
+from typing import Any
 
 import psutil
 from flask import request
@@ -13,12 +14,14 @@ from database_migrations import QueryOptimizer
 class PerformanceProfiler:
     """Performance profiling and optimization utilities"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.query_optimizer = QueryOptimizer()
         self.performance_logs = []
         self.memory_snapshots = []
 
-    def _calculate_memory_diff(self, snapshot_before, snapshot_after):
+    def _calculate_memory_diff(
+        self, snapshot_before: Any, snapshot_after: Any
+    ) -> dict[str, Any]:
         """Calculate memory difference between snapshots"""
         top_stats = snapshot_after.compare_to(snapshot_before, "lineno")
 
@@ -44,8 +47,14 @@ class PerformanceProfiler:
         }
 
     def _log_performance(
-        self, function_name, execution_time, memory_diff, args, kwargs, error=None
-    ):
+        self,
+        function_name: str,
+        execution_time: float,
+        memory_diff: dict[str, Any] | None,
+        args: tuple,
+        kwargs: dict,
+        error: str | None = None,
+    ) -> None:
         """Log performance metrics"""
         log_entry = {
             "timestamp": datetime.now().isoformat(),
@@ -64,7 +73,7 @@ class PerformanceProfiler:
         if memory_diff:
             print(f"Memory: {memory_diff['total_diff_mb']:.2f} MB change")
 
-    def get_performance_report(self):
+    def get_performance_report(self) -> dict[str, Any]:
         """Generate performance report"""
         if not self.performance_logs:
             return {"message": "No performance data available"}
@@ -98,7 +107,9 @@ class PerformanceProfiler:
             "logs": self.performance_logs[-50:],  # Last 50 logs
         }
 
-    def detect_n_plus_1_queries(self, db_manager, query_patterns):
+    def detect_n_plus_1_queries(
+        self, db_manager: Any, query_patterns: list[dict]
+    ) -> dict[str, Any]:
         """Detect potential N+1 query patterns"""
         n_plus_1_report = {
             "potential_issues": [],
@@ -124,7 +135,7 @@ class PerformanceProfiler:
 
         return n_plus_1_report
 
-    def _is_potential_n_plus_1(self, analysis):
+    def _is_potential_n_plus_1(self, analysis: dict[str, Any]) -> bool:
         """Check if query analysis suggests N+1 pattern"""
         if not analysis.get("explain_result"):
             return False
@@ -140,7 +151,7 @@ class PerformanceProfiler:
 
         return False
 
-    def _get_n_plus_1_fix_recommendation(self, query_pattern):
+    def _get_n_plus_1_fix_recommendation(self, query_pattern: dict) -> list[str]:
         """Get recommendation for fixing N+1 query"""
         recommendations = []
 
@@ -164,7 +175,9 @@ class PerformanceProfiler:
 
         return recommendations
 
-    def optimize_batch_processing(self, items, batch_size=100, process_func=None):
+    def optimize_batch_processing(
+        self, items: list, batch_size: int = 100, process_func: Any = None
+    ) -> dict[str, Any]:
         """Optimize batch processing with proper batching"""
         if not process_func:
             raise ValueError("process_func must be provided")
@@ -199,7 +212,7 @@ class PerformanceProfiler:
             else 0,
         }
 
-    def check_memory_leaks(self):
+    def check_memory_leaks(self) -> dict[str, Any]:
         """Check for memory leaks by taking snapshots"""
         # Take initial snapshot
         tracemalloc.start()
@@ -237,7 +250,7 @@ class PerformanceProfiler:
 
         return memory_leak_report
 
-    def _get_memory_summary(self):
+    def _get_memory_summary(self) -> dict[str, Any]:
         """Get current memory usage summary"""
         process = psutil.Process(os.getpid())
         return {
@@ -246,13 +259,13 @@ class PerformanceProfiler:
             "percent": process.memory_percent(),
         }
 
-    def _format_traceback(self, traceback):
+    def _format_traceback(self, traceback: Any) -> str:
         """Format traceback for reporting"""
         return "\n".join(
             [f"  File: {frame.filename}:{frame.lineno}" for frame in traceback]
         )
 
-    def implement_caching_strategies(self, cache_config):
+    def implement_caching_strategies(self, cache_config: dict) -> dict[str, Any]:
         """Implement various caching strategies"""
         caching_strategies = {
             "query_caching": cache_config.get("query_caching", True),
@@ -270,7 +283,7 @@ class PerformanceProfiler:
             "query_cache_ttl": self.query_optimizer.cache_ttl,
         }
 
-    def analyze_performance_bottlenecks(self, performance_data):
+    def analyze_performance_bottlenecks(self, performance_data: dict) -> dict[str, Any]:
         """Analyze performance data for bottlenecks"""
         if not performance_data or not performance_data.get("logs"):
             return {"message": "No performance data to analyze"}
@@ -319,12 +332,12 @@ class PerformanceProfiler:
 
 
 # Performance monitoring middleware
-def performance_middleware(app):
+def performance_middleware(app: Any) -> PerformanceProfiler:
     """Add performance monitoring to Flask app"""
     profiler = PerformanceProfiler()
 
     @app.before_request
-    def start_performance_monitoring():
+    def start_performance_monitoring() -> None:
         # Start timing
         request.start_time = time.time()
 
@@ -333,7 +346,7 @@ def performance_middleware(app):
             tracemalloc.start()
 
     @app.after_request
-    def log_performance(response):
+    def log_performance(response: Any) -> Any:
         # Calculate execution time
         if hasattr(request, "start_time"):
             execution_time = time.time() - request.start_time
@@ -360,7 +373,7 @@ def performance_middleware(app):
 class MemoryManager:
     """Memory management and reporting"""
 
-    def get_memory_usage_report(self):
+    def get_memory_usage_report(self) -> dict[str, Any]:
         """Get current memory usage report"""
         try:
             import psutil
@@ -391,7 +404,7 @@ class MemoryManager:
 
 
 # Performance optimization API endpoints
-def register_performance_endpoints(app):
+def register_performance_endpoints(app: Any) -> None:
     """Register performance monitoring and optimization endpoints.
 
     S2 T6 (R1.1): every performance/diagnostic endpoint is SysAdmin-only and
@@ -405,7 +418,7 @@ def register_performance_endpoints(app):
 
     @app.route("/api/performance/status", methods=["GET"])
     @cognito_required(required_roles=["SysAdmin"])
-    def performance_status(user_email, user_roles):
+    def performance_status(user_email: str, user_roles: list[str]) -> dict[str, Any]:
         """Get current performance status"""
         report = profiler.get_performance_report()
         memory_report = memory_manager.get_memory_usage_report()
@@ -419,7 +432,7 @@ def register_performance_endpoints(app):
 
     @app.route("/api/performance/analyze", methods=["POST"])
     @cognito_required(required_roles=["SysAdmin"])
-    def analyze_performance(user_email, user_roles):
+    def analyze_performance(user_email: str, user_roles: list[str]) -> dict[str, Any]:
         """Analyze performance data"""
         data = request.get_json()
         analysis = profiler.analyze_performance_bottlenecks(data)
@@ -428,7 +441,7 @@ def register_performance_endpoints(app):
 
     @app.route("/api/performance/memory-check", methods=["GET"])
     @cognito_required(required_roles=["SysAdmin"])
-    def memory_check(user_email, user_roles):
+    def memory_check(user_email: str, user_roles: list[str]) -> dict[str, Any]:
         """Check for memory leaks"""
         leak_report = profiler.check_memory_leaks()
 
@@ -436,7 +449,7 @@ def register_performance_endpoints(app):
 
     @app.route("/api/performance/optimize", methods=["POST"])
     @cognito_required(required_roles=["SysAdmin"])
-    def optimize_performance(user_email, user_roles):
+    def optimize_performance(user_email: str, user_roles: list[str]) -> dict[str, Any]:
         """Run performance optimization"""
         data = request.get_json()
         cache_config = data.get("caching", {})
@@ -455,7 +468,7 @@ def register_performance_endpoints(app):
             "recommendations": _get_performance_recommendations(),
         }
 
-    def _get_performance_recommendations():
+    def _get_performance_recommendations() -> list[str]:
         """Get general performance recommendations"""
         return [
             "Implement query caching for frequent database queries",

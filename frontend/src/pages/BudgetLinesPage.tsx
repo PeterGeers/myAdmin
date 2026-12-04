@@ -1,3 +1,4 @@
+// mobile-exempt: thin page wrapper; the lines table renders in BudgetLineTable (Box overflowX="auto").
 /**
  * BudgetLinesPage — Budget line entry per version with monthly/annual amounts.
  *

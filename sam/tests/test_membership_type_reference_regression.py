@@ -23,26 +23,26 @@ _REPO_ROOT = os.path.dirname(
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
-from sam.members.domain._membership_errors import (  # noqa: E402
+from sam.members.domain._membership_errors import (
     MEMBERSHIP_TYPE_FIELD_KEY,
     MemberValidationError,
 )
-from sam.members.domain.error_codes import (  # noqa: E402
+from sam.members.domain.error_codes import (
     MEMBERSHIP_TYPE_RETIRED,
     MEMBERSHIP_TYPE_UNKNOWN_REFERENCE,
 )
-from sam.members.domain.field_resolver import (  # noqa: E402
+from sam.members.domain.field_resolver import (
     FixedFieldOverride,
     StaticOverlayProvider,
     TenantOverlay,
 )
-from sam.members.domain.fixed_fields import EnumOption  # noqa: E402
-from sam.members.domain.membership_service import MembershipService  # noqa: E402
-from sam.members.repository._table_schema import (  # noqa: E402
+from sam.members.domain.fixed_fields import EnumOption
+from sam.members.domain.membership_service import MembershipService
+from sam.members.repository._table_schema import (
     NAME_DOB_KEY_ATTR,
     normalize_name_dob_key,
 )
-from sam.members.repository.projection_config_write_repository import (  # noqa: E402
+from sam.members.repository.projection_config_write_repository import (
     MembersConfigWriteRepository,
 )
 

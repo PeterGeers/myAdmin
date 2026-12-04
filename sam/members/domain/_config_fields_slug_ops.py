@@ -96,7 +96,7 @@ class ConfigFieldsSlugOpsMixin:
         # every other slice stay untouched (the REMOVE names ONLY the `slug` path).
         if slug is None or (isinstance(slug, str) and not slug.strip()):
 
-            def derive_clear(snapshot):
+            def derive_clear(snapshot: Mapping[str, Any]) -> list[dict]:
                 return [{"action": REMOVE, "path": ["slug"]}]
 
             return self._run(tenant_id, derive_clear, client_op_id=client_op_id)
@@ -159,7 +159,7 @@ class ConfigFieldsSlugOpsMixin:
         # 4. Persist the slug as a SINGLE identity Change-Op (top-level `slug` path). The op names
         #    only `slug`, so published_* and every catalog slice survive by construction (R3.4 /
         #    steering 39 — never a whole-record replace).
-        def derive_set(snapshot):
+        def derive_set(snapshot: Mapping[str, Any]) -> list[dict]:
             return [{"action": SET, "path": ["slug"], "value": candidate}]
 
         return self._run(tenant_id, derive_set, client_op_id=client_op_id)
@@ -201,7 +201,7 @@ class ConfigFieldsSlugOpsMixin:
         if not isinstance(published_at, str) or not published_at.strip():
             raise ConfigFieldsCrudError("published_at must be a non-blank string")
 
-        def derive(snapshot):
+        def derive(snapshot: Mapping[str, Any]) -> list[dict]:
             return [
                 {
                     "action": SET,
@@ -273,7 +273,7 @@ class ConfigFieldsSlugOpsMixin:
         # CLEAR — explicit null / blank drops the stored attribute with a scoped REMOVE.
         if prefix is None or (isinstance(prefix, str) and not prefix.strip()):
 
-            def derive_clear(snapshot):
+            def derive_clear(snapshot: Mapping[str, Any]) -> list[dict]:
                 return [{"action": REMOVE, "path": ["public_prefix"]}]
 
             return self._run(tenant_id, derive_clear, client_op_id=client_op_id)
@@ -290,7 +290,7 @@ class ConfigFieldsSlugOpsMixin:
 
         # Persist as a SINGLE identity Change-Op (top-level `public_prefix` path). Names only that
         # attribute, so slug / published_* / every catalog slice survive by construction.
-        def derive_set(snapshot):
+        def derive_set(snapshot: Mapping[str, Any]) -> list[dict]:
             return [{"action": SET, "path": ["public_prefix"], "value": candidate}]
 
         return self._run(tenant_id, derive_set, client_op_id=client_op_id)
@@ -339,7 +339,7 @@ class ConfigFieldsSlugOpsMixin:
         """
         attr = self._require_look_and_feel_attribute(attribute)
 
-        def derive(snapshot):
+        def derive(snapshot: Mapping[str, Any]) -> list[dict]:
             # CREATE-vs-UPDATE by parent-map existence (same discipline as the field CREATE
             # path, Must-fix #1): a nested ``SET look_and_feel.<attr>`` is INVALID when the
             # ``look_and_feel`` parent map does not yet exist on the row — DynamoDB rejects it
@@ -391,7 +391,7 @@ class ConfigFieldsSlugOpsMixin:
         """
         attr = self._require_look_and_feel_attribute(attribute)
 
-        def derive(snapshot):
+        def derive(snapshot: Mapping[str, Any]) -> list[dict]:
             return [{"action": REMOVE, "path": [_LOOK_AND_FEEL_MAP, attr]}]
 
         return self._run(tenant_id, derive, client_op_id=client_op_id)
@@ -424,7 +424,7 @@ class ConfigFieldsSlugOpsMixin:
             )
         snapshot_copy = dict(snapshot_values)
 
-        def derive(snapshot):
+        def derive(snapshot: Mapping[str, Any]) -> list[dict]:
             return [
                 {
                     "action": SET,
