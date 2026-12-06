@@ -71,6 +71,30 @@ The AI **never sees member data**. Only the template text (and the branding) go 
 !!! info
 Only **free** AI models are used. If the AI cannot help, you simply keep your original text — nothing bad happens.
 
+### The scope slug in a template: `{{scope_slug}}`
+
+Some mail does not go to one fixed mailbox but to the mailbox of the member's region — a regional secretary, for example. For that there is one merge field: **`{{scope_slug}}`**.
+
+1. Add the field **Scope slug** (section **Membership**) as a column in your set. A template can only use fields that are in the set.
+2. Write the full address form in the template, with the fixed prefix and domain around it:
+
+    ```text
+    secretaris.{{scope_slug}}@h-dcn.nl
+    ```
+
+3. When sending, `{{scope_slug}}` is replaced per recipient with *that* member's scope, turned into a piece of an email address: lowercase, spaces and punctuation become `-`, accents are dropped. So `Noord Holland` → `noord-holland` and `Groningen/Drenthe` → `groningen-drenthe`.
+
+The result per recipient is for example `secretaris.noord-holland@h-dcn.nl`. One template therefore covers **every** region — you do not write out an address per region.
+
+!!! info
+The prefix (`secretaris.`) and the domain (`@h-dcn.nl`) are **static in your template**. The app knows no mailboxes and does not check them: what you type is what is used.
+
+!!! warning
+If a member has **no** scope value, that mail is **not sent** — you see it as a failed recipient in the [mail status](mail-status.md). A half address (such as `secretaris.@h-dcn.nl`) is never sent. Complete that member's scope and send again.
+
+!!! warning
+Changing a **scope value** can change the address with it. `Noord-Holland` and `Noord Holland` produce the same piece (`noord-holland`), but a genuinely different value produces a different address. Update the mailbox on the other side, or the mail lands at an address that does not exist — the app does not check mailboxes.
+
 ## Storing a delivery on a saved set
 
 On a [saved set](analytics.md) you can configure a **delivery**: the set then remembers what to do with its result. That way you repeat the send (manually or on a schedule) without re-entering everything.

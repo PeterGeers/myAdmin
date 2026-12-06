@@ -71,6 +71,30 @@ De AI ziet **nooit ledengegevens**. Alleen de sjabloontekst (en de huisstijl) ga
 !!! info
 Er worden uitsluitend **gratis** AI-modellen gebruikt. Lukt het de AI niet, dan houd je gewoon je oorspronkelijke tekst — er gebeurt niets vervelends.
 
+### De scope-slug in een sjabloon: `{{scope_slug}}`
+
+Sommige mails gaan niet naar één vaste mailbox, maar naar de mailbox van de regio van het lid — bijvoorbeeld de regiosecretaris. Daarvoor is er één samenvoegveld: **`{{scope_slug}}`**.
+
+1. Zet het veld **Scope-slug** (sectie **Lidmaatschap**) als kolom in je set. Een sjabloon kan alleen velden gebruiken die in de set staan.
+2. Schrijf in het sjabloon de volledige adresvorm, met het vaste voorvoegsel en domein eromheen:
+
+    ```text
+    secretaris.{{scope_slug}}@h-dcn.nl
+    ```
+
+3. Bij het verzenden wordt `{{scope_slug}}` per ontvanger vervangen door de scope van dát lid, omgezet naar een stukje e-mailadres: kleine letters, spaties en leestekens worden `-`, accenten verdwijnen. Zo wordt `Noord Holland` → `noord-holland` en `Groningen/Drenthe` → `groningen-drenthe`.
+
+Het resultaat is per ontvanger bijvoorbeeld `secretaris.noord-holland@h-dcn.nl`. Eén sjabloon volstaat dus voor álle regio's — je schrijft het adres niet per regio uit.
+
+!!! info
+Het voorvoegsel (`secretaris.`) en het domein (`@h-dcn.nl`) staan **statisch in je sjabloon**. De app kent geen mailboxen en controleert ze niet: wat je typt, wordt gebruikt.
+
+!!! warning
+Heeft een lid **geen** scope-waarde, dan wordt die mail **niet verstuurd** — je ziet hem als mislukte ontvanger in de [mailstatus](mail-status.md). Er gaat nooit een half adres de deur uit (zoals `secretaris.@h-dcn.nl`). Vul de scope van dat lid aan en verstuur opnieuw.
+
+!!! warning
+Pas je een **scope-waarde** aan, dan kan het adres mee veranderen. `Noord-Holland` en `Noord Holland` leveren hetzelfde stukje op (`noord-holland`), maar een echt andere waarde levert een ander adres. Werk de mailbox aan de andere kant bij, anders komt de mail aan bij een adres dat niet bestaat — de app controleert mailboxen niet.
+
 ## Een bezorging op een opgeslagen set bewaren
 
 Op een [opgeslagen set](analytics.md) kun je een **bezorging** instellen: de set onthoudt dan wat er met zijn resultaat moet gebeuren. Zo herhaal je het verzenden (handmatig of op schema) zonder alles opnieuw in te vullen.
