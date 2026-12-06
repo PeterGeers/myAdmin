@@ -43,10 +43,12 @@ from datetime import datetime, timezone
 from typing import Any, Protocol, runtime_checkable
 
 from sam.members.domain.template import (
+    ScopeSlugUnresolved,
     TemplateEntry,
     TemplateLanguage,
     TemplateValidationError,
     render_with_merge,
+    unresolved_scope_placeholders,
 )
 
 __all__ = [
@@ -596,6 +598,18 @@ class TemplateService:
                     "s3_body_key": _missing_body_error(variant.s3_body_key),
                 }
             )
+
+        # Spec 21 R4.1 — FAIL CLOSED before any merge. A template that addresses `{{scope_slug}}`
+        # cannot be rendered from a job that carries no (or a blank) scope value: merging would
+        # yield `secretaris.@<domain>`, a mail to the wrong lockbox entirely. Raise the typed
+        # refusal here so the worker records a PERMANENT failure instead of retrying a job that can
+        # never succeed. Only RESERVED scope keys are judged — an absent `first_name` still renders
+        # the caller's `default` (R4.2 keeps ordinary merges lenient).
+        unresolved = unresolved_scope_placeholders(
+            (variant.subject, body_html), merge_values
+        )
+        if unresolved:
+            raise ScopeSlugUnresolved(unresolved)
 
         subject = render_with_merge(variant.subject, merge_values, default=default)
         rendered_body = render_with_merge(body_html, merge_values, default=default)

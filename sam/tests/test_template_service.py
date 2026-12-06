@@ -24,9 +24,11 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 from sam.members.domain.template import (
+    ScopeSlugUnresolved,
     TemplateEntry,
     TemplateLanguage,
     TemplateValidationError,
+    unresolved_scope_placeholders,
 )
 from sam.members.domain.template_service import (
     InMemoryTemplateBodyStore,
@@ -353,3 +355,85 @@ class TestTemplateServiceRenderWithMerge:
         with pytest.raises(TemplateValidationError) as exc:
             service.render_for_recipient("h-dcn", "orphan", "nl", {"first_name": "Ava"})
         assert "s3_body_key" in exc.value.errors
+
+# ── Spec 21 R4.1/R4.2: the scope-slug guard — fail CLOSED, but only for the reserved key ──────
+#
+# A template that addresses `secretaris.{{scope_slug}}@<domain>` must never be merged with an
+# absent/blank scope value: that would render `secretaris.@<domain>`. The refusal is typed
+# (`ScopeSlugUnresolved`) so the worker can dead-letter it as PERMANENT — retrying cannot help.
+# Ordinary merge keys stay lenient (R4.2): a missing `first_name` still renders the default.
+
+_SCOPE_BODY = {
+    "name": "Regionale mail",
+    "languages": {
+        "nl": {
+            "subject": "Secretaris {{scope_slug}}",
+            "body_html": "<p>Beste {{first_name}}, mail secretaris.{{scope_slug}}@h-dcn.nl</p>",
+        }
+    },
+}
+
+
+def _scope_template(service) -> str:
+    return service.create_template("h-dcn", _SCOPE_BODY)["template_id"]
+
+
+class TestScopeSlugGuard:
+    def test_render_resolves_the_reserved_scope_slug(self, service):
+        tid = _scope_template(service)
+        rendered = service.render_for_recipient(
+            "h-dcn", tid, "nl", {"scope_slug": "noord-holland", "first_name": "Ava"}
+        )
+        assert rendered.subject == "Secretaris noord-holland"
+        assert "secretaris.noord-holland@h-dcn.nl" in rendered.body_html
+
+    def test_render_refuses_when_the_scope_slug_has_no_value(self, service):
+        tid = _scope_template(service)
+        with pytest.raises(ScopeSlugUnresolved) as exc:
+            service.render_for_recipient("h-dcn", tid, "nl", {"first_name": "Ava"})
+        assert exc.value.keys == ("scope_slug",)
+        assert "scope_slug" in str(exc.value)
+
+    def test_render_refuses_a_blank_scope_slug(self, service):
+        # A covering/absent value that is present-but-blank is the SAME hazard.
+        tid = _scope_template(service)
+        with pytest.raises(ScopeSlugUnresolved):
+            service.render_for_recipient("h-dcn", tid, "nl", {"scope_slug": "   "})
+
+    def test_an_ordinary_missing_key_still_renders_the_default(self, service):
+        # R4.2: only the RESERVED scope namespace fails closed; everything else stays lenient.
+        tid = service.create_template("h-dcn", _create_body())["template_id"]
+        rendered = service.render_for_recipient("h-dcn", tid, "nl", {}, default="-")
+        assert rendered.subject == "Dag -"
+
+    def test_the_read_path_returns_the_placeholder_unrendered(self, service):
+        # R4.2: the GET/preview path is NOT a send — it must show the token, not raise.
+        tid = _scope_template(service)
+        got = service.get_template("h-dcn", tid)
+        assert "{{scope_slug}}" in got["languages"]["nl"]["subject"]
+
+
+class TestUnresolvedScopePlaceholders:
+    """The pure detector behind the guard (no service needed)."""
+
+    def test_no_scope_key_is_never_unresolved(self):
+        assert unresolved_scope_placeholders(("<p>{{first_name}}</p>",), {}) == ()
+
+    def test_a_resolved_scope_key_is_fine(self):
+        assert unresolved_scope_placeholders(("{{scope_slug}}",), {"scope_slug": "oost"}) == ()
+
+    def test_a_missing_or_blank_scope_key_is_reported_once(self):
+        assert unresolved_scope_placeholders(
+            ("{{scope_slug}}", "{{ scope_slug }}"), {}
+        ) == ("scope_slug",)
+        assert unresolved_scope_placeholders(("{{scope_slug}}",), {"scope_slug": " "}) == (
+            "scope_slug",
+        )
+
+    def test_the_dotted_dimension_form_is_reserved_too(self):
+        assert unresolved_scope_placeholders(("{{scope_slug.region}}",), {}) == (
+            "scope_slug.region",
+        )
+
+    def test_a_non_mapping_value_map_is_treated_as_empty(self):
+        assert unresolved_scope_placeholders(("{{scope_slug}}",), None) == ("scope_slug",)

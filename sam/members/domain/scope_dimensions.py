@@ -48,6 +48,14 @@ from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from typing import Protocol, runtime_checkable
 
+from sam.members.domain.scope_canon import scope_canon
+from sam.members.domain.scope_slug import (
+    scope_slug,
+    scope_slug_collision_message,
+    scope_slug_message,
+    scope_slug_problem,
+)
+
 __all__ = [
     "WILDCARD",
     "ScopeConfig",
@@ -56,6 +64,7 @@ __all__ = [
     "ScopeDimension",
     "StaticScopeConfigProvider",
     "enabled_dimensions",
+    "scope_vocabulary_problem",
 ]
 
 #: The "all values" sentinel a fully-scoped (admin/national) user resolves to, and the
@@ -187,6 +196,52 @@ def enabled_dimensions(
 # ── Config validation (fail fast on a misconfiguration) ──────────────────────────────
 
 
+def scope_vocabulary_problem(values: Sequence[object]) -> str | None:
+    """The spec-21 (mail-address) problem of ONE enabled dimension's declared values, or ``None``.
+
+    Three checks, in the order design §6.1 fixes, so the wording an operator sees is stable:
+
+    1. **one scope under two spellings** — two declared values share a ``scope_canon`` form
+       (``Noord Holland`` / ``Noord-Holland``): the vocabulary is ambiguous (R2.3a);
+    2. **addressability** — every value must derive a valid email address part (R2.1/R2.2);
+    3. **slug collision** — two DISTINCT values must not derive the same address part (R2.3b).
+       This can never be a property of the rule: the derivation is deliberately non-injective
+       (``Nord & Zuid`` and ``Nord Zuid`` both become ``nord-zuid``, DD-9), so the guarantee lives
+       here, at the vocabulary.
+
+    Returns the FIRST problem only: :class:`ScopeConfigError` is keyed by dimension, so one reason
+    per dimension is the contract — every *dimension* still surfaces at once (R2.6).
+
+    A caller must pass only an ENABLED dimension's values (a disabled dimension is a no-op and is
+    exempt, R2.5). Blank/non-string values are the caller's own check: this function reports them
+    as "is blank" through :func:`~sam.members.domain.scope_slug.scope_slug_problem`.
+    """
+    canon_owner: dict[str, object] = {}
+    for value in values:
+        canonical = scope_canon(value)
+        if not canonical:
+            continue  # reported by the addressability pass below, worded as "is blank"
+        if canonical in canon_owner:
+            return (
+                "scope values must not repeat one value under two spellings "
+                f"(e.g. {canon_owner[canonical]!r} / {value!r})"
+            )
+        canon_owner[canonical] = value
+
+    slugs: list[str] = []
+    for value in values:
+        if scope_slug_problem(value) is not None:
+            return scope_slug_message(value)
+        slugs.append(scope_slug(value))
+
+    slug_owner: dict[str, object] = {}
+    for value, slug in zip(values, slugs):
+        if slug in slug_owner:
+            return scope_slug_collision_message(slug_owner[slug], value, slug)
+        slug_owner[slug] = value
+    return None
+
+
 def _reject_invalid_config(
     tenant_id: str,
     dimensions: Sequence[ScopeDimension],
@@ -200,7 +255,12 @@ def _reject_invalid_config(
     - dimension ``key`` is a non-empty string and unique within the tenant;
     - an **enabled** dimension declares at least one value (a scope with no values can never
       grant anything — a misconfiguration);
-    - an enabled dimension's declared ``values`` are non-blank and contain no duplicates.
+    - an enabled dimension's declared ``values`` are non-blank and contain no duplicates;
+    - spec 21 (the ``{{scope_slug}}`` mail variable) — an enabled dimension's vocabulary must be
+      **addressable and unambiguous**, i.e. no two declared values share a canonical form, every
+      value derives a valid email address part, and no two values derive the SAME part. A stored
+      vocabulary that fails this turns the tenant's scope READ into an error, which is why the
+      pre-deploy audit (spec 21 task 1) runs before this ships.
 
     (s5d clean break, R2.2/R8.1: the ``Regio_*`` ``all_wildcard`` role-name encoding is
     removed, so there is no longer an all-wildcard-vs-value collision check.)
@@ -236,6 +296,13 @@ def _reject_invalid_config(
 
         if len(set(values)) != len(values):
             reasons[key] = "scope values must be unique"
+            continue
+
+        # Spec 21 — the vocabulary must also be ADDRESSABLE and unambiguous as mail-address parts
+        # (the {{scope_slug}} merge variable). One reason per dimension, all dimensions at once.
+        problem = scope_vocabulary_problem(values)
+        if problem is not None:
+            reasons[key] = problem
             continue
 
     if reasons:

@@ -35,10 +35,15 @@ from sam.members.domain.calculated_fields import (
     _derive_birth_year,
     _derive_birthday,
     _derive_display_name,
+    _derive_scope_slug,
     _derive_years_member,
+    build_calc_context,
     calculated_field_by_key,
     compute_calculated_fields,
+    enrich_record,
 )
+from sam.members.domain.fixed_fields import FieldGroup, FieldType
+from sam.members.domain.scope_dimensions import ScopeConfig, ScopeDimension
 
 # A fixed reference "today" so age/years_member are deterministic regardless of the run date.
 _TODAY = _dt.date(2025, 6, 15)
@@ -70,6 +75,7 @@ def test_calculated_registry_covers_the_derived_fields():
         "years_member",
         "application_year",
         "membership_fee",
+        "scope_slug",  # spec 21: derived from the scope dimension's bound field
     }
 
 
@@ -434,3 +440,116 @@ def test_compute_calculated_fields_tolerates_non_mapping_record():
     # Defensive: a non-mapping record never raises; every field is None.
     result = compute_calculated_fields(None)  # type: ignore[arg-type]
     assert all(v is None for v in result.values())
+
+# ── Spec 21 R3: scope_slug — the derived mail-address part (context-driven, MEMBERSHIP data) ──
+#
+# The field is derived from the tenant's scope dimension, so it needs a CONTEXT (the tenant's
+# ScopeConfig) rather than only the record — the same shape ``membership_fee`` uses for its fee
+# catalog. Owner decision 2026-12-06: it belongs to the MEMBERSHIP bucket.
+
+
+def _scope_config(**overrides) -> ScopeConfig:
+    """A tenant scope config with ONE enabled ``region`` dimension bound to the region field."""
+    kwargs = {
+        "key": "region",
+        "field": "region",
+        "enabled": True,
+        "values": ("Noord Holland", "Zuid Holland"),
+    }
+    kwargs.update(overrides)
+    return ScopeConfig(tenant_id="h-dcn", dimensions=(ScopeDimension(**kwargs),))
+
+
+def _scope_ctx(config: ScopeConfig) -> dict:
+    return {"scope_config": config}
+
+
+def test_scope_slug_is_registered_as_membership_data():
+    calc = calculated_field_by_key("membership.scope_slug")
+    assert calc is not None
+    assert calc.key == "scope_slug"
+    assert calc.group is FieldGroup.MEMBERSHIP
+    assert calc.default_functional_group() == "membership"
+    assert calc.type is FieldType.STRING
+    assert calc.label == {"nl": "Scope-slug", "en": "Scope slug"}
+    # Its input is the dimension's BOUND FIELD — tenant config, declared as a placeholder so the
+    # traceability contract stays total for a context-driven field.
+    assert calc.inputs == ("<scope_dimension.field>",)
+    assert calc.compute is None and calc.context_compute is not None
+
+
+def test_scope_slug_derives_the_first_enabled_dimensions_value():
+    record = {"overlay": {"region": "Noord Holland"}}
+    assert _derive_scope_slug(record, _scope_ctx(_scope_config())) == "noord-holland"
+
+
+def test_scope_slug_follows_the_bound_field_not_the_dimension_key():
+    config = _scope_config(key="region", field="personal.region_label")
+    record = {"personal": {"region_label": "Groningen/Drenthe"}}
+    assert _derive_scope_slug(record, _scope_ctx(config)) == "groningen-drenthe"
+
+
+def test_scope_slug_uses_the_first_enabled_dimension_only():
+    config = ScopeConfig(
+        tenant_id="soccer",
+        dimensions=(
+            ScopeDimension(key="season", enabled=False, values=("2024-2025",)),
+            ScopeDimension(key="team", field="team", values=("A1",)),
+        ),
+    )
+    record = {"overlay": {"team": "A1", "season": "2024-2025"}}
+    assert _derive_scope_slug(record, _scope_ctx(config)) == "a1"
+
+
+def test_scope_slug_is_absent_without_a_config_or_an_enabled_dimension():
+    record = {"overlay": {"region": "Noord Holland"}}
+    assert _derive_scope_slug(record, None) is None
+    assert _derive_scope_slug(record, {}) is None
+    assert _derive_scope_slug(record, _scope_ctx(_scope_config(enabled=False))) is None
+
+
+def test_scope_slug_is_absent_when_the_member_has_no_value():
+    record = {"personal": {"email": "lid@example.com"}}
+    assert _derive_scope_slug(record, _scope_ctx(_scope_config())) is None
+
+
+def test_scope_slug_is_absent_for_an_unaddressable_stored_value_never_a_raise():
+    # The vocabulary is rejected at authoring/load; one bad STORED record must not break a list
+    # read — the field is simply absent and the send-time guard refuses the mail (R4.1).
+    record = {"overlay": {"region": "\u00d8st"}}
+    assert _derive_scope_slug(record, _scope_ctx(_scope_config())) is None
+
+
+def test_enrich_record_merges_scope_slug_into_the_membership_bucket():
+    record = {"member_id": "m1", "overlay": {"region": "Zuid Holland"}}
+    enriched = enrich_record(record, _scope_ctx(_scope_config()))
+    assert enriched["membership"]["scope_slug"] == "zuid-holland"
+    # The input record is never mutated (a read must not scribble on the stored shape).
+    assert record == {"member_id": "m1", "overlay": {"region": "Zuid Holland"}}
+
+
+def test_enrich_record_omits_the_field_when_it_cannot_be_derived():
+    enriched = enrich_record({"member_id": "m1"}, None)
+    assert "scope_slug" not in (enriched.get("membership") or {})
+
+
+def test_build_calc_context_collects_both_tenant_config_reads():
+    class Provider:
+        def __init__(self):
+            self.calls = []
+
+        def get_membership_fees(self, tenant_id):
+            self.calls.append(("fees", tenant_id))
+            return {"currency": "EUR"}
+
+        def get_scope_config(self, tenant_id):
+            self.calls.append(("scope", tenant_id))
+            return _scope_config()
+
+    provider = Provider()
+    context = build_calc_context(provider, "h-dcn")
+    assert context["fee_catalog"] == {"currency": "EUR"}
+    assert isinstance(context["scope_config"], ScopeConfig)
+    assert provider.calls == [("fees", "h-dcn"), ("scope", "h-dcn")]
+    # A provider with neither read (a provider-less service) yields no context at all.
+    assert build_calc_context(object(), "h-dcn") is None

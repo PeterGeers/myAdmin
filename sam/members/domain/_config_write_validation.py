@@ -12,6 +12,7 @@ from sam.members.domain import field_formats
 from sam.members.domain.fixed_fields import field_by_key
 
 from ._config_write_shared import OVERLAY_GROUP, ConfigWriteValidationError
+from .scope_slug import is_reserved_scope_slug_key
 
 
 class ConfigWriteValidationMixin:
@@ -108,6 +109,13 @@ class ConfigWriteValidationMixin:
             tenant_id, fields_in, overrides_in, functional_groups_in, body
         )
 
+        # RESERVED-KEY hardening (spec 21 R5.1, design §8): `scope_slug` -- and any dotted
+        # `scope_slug.*` -- is the merge key of the LIVE mail-address contract, so it cannot be
+        # authored as a member field or as a fixed-field override. Otherwise a tenant field would
+        # silently shadow a public address component. Checked over the MERGED result (like the
+        # guards below) so a preserved entry is re-checked too.
+        self._validate_no_reserved_scope_key(fields, overrides)
+
         # Per-field APPLICATION-attribute hardening (R8): the write path is the authoritative
         # author now that the Flask `_validate_application_attrs` guard is off the authoring path
         # (R8.4). Reject a subset ⊄ choices, an unknown `format.checker`, a malformed `format`,
@@ -139,6 +147,37 @@ class ConfigWriteValidationMixin:
         }
         self._author_form_slug(attributes, body, tenant_id)
         return attributes
+
+    @staticmethod
+    def _validate_no_reserved_scope_key(fields: Mapping, overrides: Mapping) -> None:
+        """Reject a field/override key in the reserved ``scope_slug`` namespace (spec 21 R5.1).
+
+        ``scope_slug`` is the merge key of the ``{{scope_slug}}`` scope-mail variable (the tenant's
+        region → mailbox local-part), and its value is DERIVED from the scope dimension. A tenant
+        field or fixed-field override with that key (or a ``scope_slug.<dimension>`` dotted form)
+        would let authored data shadow a public address component, so it is refused here -- at the
+        ONE authoring door for ``config#fields``, before the row is written, with a caller-safe
+        reason. Near-misses (``scope_slugged``, ``my_scope_slug``) are ordinary keys and stay
+        allowed: the rule is namespace equality, not a substring match.
+
+        A fixed-field override is keyed ``<group>.<field>``, so every segment is checked -- that
+        catches both ``personal.scope_slug`` and a dotted ``...scope_slug.<dimension>``.
+        """
+        for name in fields:
+            if isinstance(name, str) and is_reserved_scope_slug_key(name):
+                raise ConfigWriteValidationError(
+                    f"config#fields field {name!r} is reserved: 'scope_slug' is the merge key of "
+                    "the {{scope_slug}} scope-mail variable (derived from the scope dimension) and "
+                    "cannot be authored as a member field"
+                )
+        for dotted in overrides:
+            if not isinstance(dotted, str):
+                continue
+            if any(is_reserved_scope_slug_key(part) for part in dotted.split(".")):
+                raise ConfigWriteValidationError(
+                    f"config#fields override {dotted!r} is reserved: it carries the "
+                    "'scope_slug' merge key of the {{scope_slug}} scope-mail variable"
+                )
 
     def _validate_application_attributes(
         self, fields: Mapping, overrides: Mapping

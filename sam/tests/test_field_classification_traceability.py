@@ -127,6 +127,10 @@ CLASSIFICATION_TABLE: tuple[tuple[str | None, str, str], ...] = (
     ("application_year", "membership", "calculated"),
     # membership_fee (Calculated) — spec 50; derived from the type's fee catalog (R12).
     ("membership_fee", "membership", "calculated"),
+    # Spec 21 R3.1 (cross-spec row): the derived email-safe scope slug, exposed as the merge
+    # variable {{scope_slug}}. Membership, per the OWNER decision of 2026-12-06 -- a member's scope
+    # is a property of their membership.
+    ("scope_slug", "membership", "calculated"),
     # welcome_pack_* — OUT (R11.2)
     (None, "administrative", "out"),
 )

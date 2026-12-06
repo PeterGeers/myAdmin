@@ -51,16 +51,24 @@ from sam.members.domain.error_codes import (
     TEMPLATE_TENANT,
     FieldError,
 )
+from sam.members.domain.scope_slug import (
+    RESERVED_SCOPE_SLUG,
+    is_reserved_scope_slug_key,
+)
 
 __all__ = [
     "MERGE_PLACEHOLDER_PATTERN",
+    "RESERVED_SCOPE_SLUG",
     "SORT_KEY_SEPARATOR",
     "TEMPLATE_KINDS",
     "TEMPLATE_ORIGINS",
+    "ScopeSlugUnresolved",
     "TemplateEntry",
     "TemplateLanguage",
     "TemplateValidationError",
+    "is_reserved_scope_slug_key",
     "render_with_merge",
+    "unresolved_scope_placeholders",
 ]
 
 #: Mirrors ``table_design.SORT_KEY_SEPARATOR`` — a ``template_id`` may not contain it (the id
@@ -425,6 +433,57 @@ def merge_placeholders(text: str) -> list[str]:
         if key not in seen:
             seen.append(key)
     return seen
+
+
+class ScopeSlugUnresolved(Exception):
+    """A send-time template addresses the scope slug but the job cannot resolve it (spec 21 R4.1).
+
+    Raised by :meth:`~sam.members.domain.template_service.TemplateService.render_for_recipient`
+    BEFORE any merge, so the recipient can never receive ``secretaris.@<domain>`` (a blank
+    local-part). The worker maps it to a PERMANENT failure: retrying cannot help — the row simply
+    has no scope value (or the send is a covering ``to_fixed`` mail that carries none), and only a
+    corrected recipient/set/template can.
+
+    ``keys`` carries the offending placeholder keys (e.g. ``("scope_slug",)``) so the run tally
+    names what was missing instead of a generic render error.
+    """
+
+    def __init__(self, keys: Sequence[str]):
+        self.keys = tuple(keys)
+        super().__init__(
+            "cannot render the mail: no value for the reserved scope merge key(s) "
+            f"{', '.join(self.keys)} — refusing to send a message with a blank scope address part"
+        )
+
+
+def unresolved_scope_placeholders(
+    texts: Sequence[str], values: Mapping[str, Any] | None
+) -> tuple[str, ...]:
+    """The reserved scope keys a send CANNOT resolve from ``values`` (spec 21 R4.1).
+
+    Scans every text for ``{{ … }}`` placeholders and keeps the ones in the reserved scope
+    namespace (``scope_slug`` / ``scope_slug.<dimension>``, design §8) whose value is missing, or
+    present but blank/whitespace. Ordinary merge keys are NOT judged here: an absent ``first_name``
+    legitimately renders the caller's ``default`` (R4.2 keeps presentational merges lenient).
+
+    Returns the offending keys in first-appearance order, de-duplicated; an empty tuple means the
+    merge is safe to render. Pure, so the guard is testable without a template service.
+    """
+    mapping = values if isinstance(values, Mapping) else {}
+    unresolved: list[str] = []
+    for text in texts:
+        for key in merge_placeholders(text):
+            if key in unresolved:
+                continue
+            if not is_reserved_scope_slug_key(key):
+                continue
+            value = mapping.get(key)
+            if isinstance(value, str) and value.strip():
+                continue
+            if value is not None and not isinstance(value, str) and str(value).strip():
+                continue
+            unresolved.append(key)
+    return tuple(unresolved)
 
 
 def render_with_merge(

@@ -89,6 +89,13 @@ _TOKEN = st.text(
 )
 
 
+#: Spec 21: a declared scope VALUE must also be a valid mail-address part, and two values must not
+#: share a canon or a slug. A lowercase token is addressable, and distinct lowercase tokens are
+#: distinct by canon AND by slug -- so values are drawn from their own alphabet, while keys, labels
+#: and ``required_for`` keep drawing from ``_TOKEN``.
+_SCOPE_VALUE = st.text(alphabet="abcdefghijklmnopqrstuvwxyz", min_size=1, max_size=12)
+
+
 def _i18n_label():
     return st.dictionaries(
         keys=st.sampled_from(["nl", "en", "de", "fr"]),
@@ -110,7 +117,7 @@ def _dimension(draw, key: str):
         "key": key,
         "field": key,
         "enabled": draw(st.booleans()),
-        "values": draw(st.lists(_TOKEN, min_size=1, max_size=5, unique=True)),
+        "values": draw(st.lists(_SCOPE_VALUE, min_size=1, max_size=5, unique=True)),
         "label": draw(_i18n_label()),
         "required_for": draw(st.lists(_TOKEN, max_size=3, unique=True)),
     }

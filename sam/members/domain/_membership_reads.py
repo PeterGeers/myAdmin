@@ -8,7 +8,7 @@ from typing import Any
 from sam.members.domain._membership_errors import (
     MemberNotFound,
 )
-from sam.members.domain.calculated_fields import CALCULATED_FIELDS
+from sam.members.domain.calculated_fields import build_calc_context, enrich_record
 from sam.members.domain.field_resolver import (
     _member_value,
 )
@@ -189,7 +189,7 @@ class ReadsMixin:
         if member is None:
             raise MemberNotFound(tenant_id, member_id)
 
-        context = self._fee_context(tenant_id)
+        context = self._calc_context(tenant_id)
         if self._in_scope(member, allowed_scopes):
             return self._enrich_calculated(member, context)
         if self_service and self._owns_record(member, requester_sub):
@@ -210,39 +210,39 @@ class ReadsMixin:
         A derivation whose inputs are absent yields ``None`` and is simply omitted (never a
         raise). Non-mapping records pass through untouched (defensive).
         """
-        if not isinstance(record, Mapping):
-            return record
-        enriched: dict[str, Any] = {k: v for k, v in record.items()}
-        for calc in CALCULATED_FIELDS:
-            value = calc.evaluate(enriched, context)
-            if value is None:
-                continue
-            bucket_key = calc.group.value  # storage bucket: "personal" / "membership"
-            bucket = enriched.get(bucket_key)
-            bucket = dict(bucket) if isinstance(bucket, Mapping) else {}
-            bucket[calc.key] = value
-            enriched[bucket_key] = bucket
-        return enriched
+        # ONE implementation for every read path AND the deliver path (spec 21 DD-4): the merge
+        # itself lives in ``calculated_fields.enrich_record`` so the interactive view and the
+        # scheduled mail can never derive a different value for the same record.
+        return enrich_record(record, context)
 
-    def _fee_context(self, tenant_id: str) -> Mapping[str, Any] | None:
-        """The calculated-field context carrying the tenant fee catalog (spec 50, R12.11).
+    def _calc_context(self, tenant_id: str) -> Mapping[str, Any] | None:
+        """The calculated-field context: the tenant config a context-aware field needs.
 
-        The derived ``membership_fee`` field needs the tenant's ``config#membership_fees``
-        catalog, which is NOT part of the member record. This builds the ``{"fee_catalog": {...}}``
-        context ``_enrich_calculated`` passes to every calculated field. The injected provider
-        reads a FRESH projection (cached within its reader for the whole member loop), so a batch
-        of N members triggers ONE catalog read — no per-member DB read (R12.11). A service built
-        without a provider (unit tests) returns ``None`` → the fee field is simply not shown. A
-        missing catalog is empty-is-valid (the reader returns ``{}``), never a raise.
+        Two tenant-config reads feed the derived fields, and BOTH are non-record data:
+
+        - ``context["fee_catalog"]`` for ``membership_fee`` (``config#membership_fees``);
+        - ``context["scope_config"]`` for ``scope_slug`` (``config#scope``, spec 21 R3.3).
+
+        Each comes from its injected provider, and each provider caches inside its reader for the
+        whole member loop, so a batch of N members costs ONE read per config — never a per-member
+        DB call (spec 50 R12.11, spec 21 R3.3). A service built without providers (unit tests)
+        returns ``None`` → every context-aware field derives ``None`` and is simply not shown,
+        which is the pre-existing provider-less behaviour.
 
         Args:
-            tenant_id: The tenant (partition key) whose fee catalog to load.
+            tenant_id: The tenant (partition key) whose config to load.
         """
-        provider = getattr(self, "_membership_fees_provider", None)
-        if provider is None:
-            return None
-        catalog = provider.get_membership_fees(tenant_id)
-        return {"fee_catalog": catalog} if isinstance(catalog, Mapping) else None
+        context: dict[str, Any] = {}
+        for provider in (
+            getattr(self, "_membership_fees_provider", None),
+            getattr(self, "_scope_config_provider", None),
+        ):
+            if provider is None:
+                continue
+            built = build_calc_context(provider, tenant_id)
+            if built:
+                context.update(built)
+        return context or None
 
     def get_membership_fees(self, tenant_id: str) -> Mapping[str, Any]:
         """The tenant's fee catalog for the TenantAdmin fee editor (spec 50, R14).
@@ -292,7 +292,7 @@ class ReadsMixin:
             # without even scanning results.
             return []
         members = self._repo.list_members(tenant_id, filters=filters)
-        context = self._fee_context(tenant_id)
+        context = self._calc_context(tenant_id)
         return [
             self._enrich_calculated(m, context)
             for m in members
@@ -352,7 +352,7 @@ class ReadsMixin:
 
         rows: list[Member] = []
         next_start_key = start_key
-        fee_context = self._fee_context(tenant_id)
+        fee_context = self._calc_context(tenant_id)
         while True:
             # Ask the repository for a member page; when scoping, request up to the number of
             # rows still needed so the repository can cap its own (possibly multi-Query) walk.
@@ -438,7 +438,7 @@ class ReadsMixin:
         """
         if not requester_sub:
             raise MemberNotFound(tenant_id, "<self>")
-        context = self._fee_context(tenant_id)
+        context = self._calc_context(tenant_id)
         for member in self._repo.list_members(tenant_id):
             if self._owns_record(member, requester_sub):
                 return self._enrich_calculated(member, context)

@@ -159,12 +159,18 @@ def get_execute_and_deliver_service() -> Any:
 
         # The pre-send certification resolver reads the PROJECTED config#mail flags (Option B —
         # no live SES call on the send path); MembersProjectionReader satisfies its
-        # MailConfigReader seam by duck-typing. The table resolves lazily + fail-fast on first use.
+        # MailConfigReader seam by duck-typing. The SAME reader also serves as the calculated-field
+        # context provider (spec 21 R3.5): it supplies `get_scope_config` for the derived
+        # `scope_slug` and `get_membership_fees` for `membership_fee`, and caches each read for the
+        # whole run — so a 500-recipient send costs ONE scope read + ONE fee read, not one per
+        # recipient. Sharing the instance also means the config is read once, not twice.
+        reader = MembersProjectionReader()
         _EXECUTE_AND_DELIVER_SERVICE = ExecuteAndDeliverService(
             DynamoDbMembersRepository(),
             _PassThroughPivotRunner(),
             _SqsMailQueueAdapter(SqsMailSendQueue()),
-            MailSenderResolver(MembersProjectionReader()),
+            MailSenderResolver(reader),
+            calc_context_provider=reader,
         )
     return _EXECUTE_AND_DELIVER_SERVICE
 
