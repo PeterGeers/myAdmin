@@ -16,7 +16,7 @@ Validates: Requirements R3.2, R3.3, R3.4
 from __future__ import annotations
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from sam.members.domain.scope_dimensions import (
@@ -265,7 +265,11 @@ def test_sample_disabled_collapses_to_tenant_wide():
 # ── Property-based test ───────────────────────────────────────────────────────────────
 
 _KEY = st.text(alphabet="abcdefghijklmnopqrstuvwxyz_", min_size=1, max_size=12)
-_VALUE = st.text(min_size=1, max_size=8).filter(lambda s: s.strip() != "")
+# Spec 21: an ENABLED dimension's values must derive a valid email address part, and two values
+# must not share one canon or one slug. A lowercase token is addressable, and distinct tokens are
+# distinct by canon and by slug -- so this generator produces exactly the WELL-FORMED space the
+# property below claims (the arbitrary-text space is covered by the total-or-raise property).
+_VALUE = st.text(alphabet="abcdefghijklmnopqrstuvwxyz", min_size=1, max_size=8)
 
 
 @st.composite
@@ -307,3 +311,121 @@ def test_property_disabling_all_dimensions_is_tenant_wide(dims):
     cfg = ScopeConfig(tenant_id="t", dimensions=disabled)
     assert cfg.is_tenant_wide() is True
     assert cfg.enabled() == ()
+
+# ── Spec 21 (R2.1–R2.3, R2.5, R2.6): an enabled vocabulary must be an ADDRESSABLE, unambiguous
+#    mail set, because the slot is the {{scope_slug}} local-part of a real mailbox ──────────────
+
+#: The REAL production vocabulary (spec 21 Phase 0 audit of `config#scope` on TEST and PROD), so a
+#: future tightening of the checks cannot silently break the tenant that actually uses them.
+HDCN_VOCABULARY = (
+    "Brabant/Zeeland",
+    "Duitsland",
+    "Friesland",
+    "Geen",
+    "Groningen/Drenthe",
+    "Limburg",
+    "Noord Holland",
+    "Oost",
+    "Utrecht",
+    "Zuid Holland",
+)
+
+
+def _region_reasons(*values):
+    with pytest.raises(ScopeConfigError) as exc:
+        ScopeConfig(
+            tenant_id="club",
+            dimensions=(ScopeDimension(key="region", values=values),),
+        )
+    return exc.value.reasons
+
+
+def test_spec21_lossy_value_rejected_with_the_shared_wording():
+    reasons = _region_reasons("Noord Holland", "\u00d8st")
+    assert reasons["region"] == (
+        "scope value '\u00d8st' cannot be used as an email address part: contains a letter that is not a-z"
+    )
+
+
+def test_spec21_value_that_folds_to_blank_is_rejected():
+    # " - " is non-blank as authored, but canonicalizes to "" -- it can never address anything.
+    assert _region_reasons("Noord", " - ")["region"].endswith(": is blank")
+
+
+def test_spec21_one_scope_under_two_spellings_is_rejected():
+    reasons = _region_reasons("Noord Holland", "Noord-Holland")
+    assert reasons["region"] == (
+        "scope values must not repeat one value under two spellings "
+        "(e.g. 'Noord Holland' / 'Noord-Holland')"
+    )
+
+
+def test_spec21_two_distinct_values_on_one_slug_are_rejected():
+    # DD-9: the rule is deliberately non-injective, so only the VOCABULARY can catch this.
+    reasons = _region_reasons("Nord & Zuid", "Nord Zuid")
+    assert reasons["region"] == (
+        "scope values 'Nord & Zuid' and 'Nord Zuid' both become the address part 'nord-zuid'"
+    )
+
+
+def test_spec21_underscore_versus_space_collision_is_caught():
+    # Different canons, same slug: `_` is not a canon separator but both slug to noord-holland.
+    assert "both become the address part 'noord-holland'" in _region_reasons(
+        "Noord_Holland", "Noord Holland"
+    )["region"]
+
+
+def test_spec21_a_disabled_dimension_vocabulary_is_exempt():
+    # R2.5: a disabled dimension is a no-op -- its body is never consulted, so it cannot block.
+    cfg = ScopeConfig(
+        tenant_id="club",
+        dimensions=(ScopeDimension(key="retired", enabled=False, values=("\u00d8st", "!!!")),),
+    )
+    assert cfg.is_tenant_wide() is True
+
+
+def test_spec21_the_real_hdcn_vocabulary_still_loads():
+    cfg = ScopeConfig(
+        tenant_id="h-dcn",
+        dimensions=(ScopeDimension(key="region", values=HDCN_VOCABULARY),),
+    )
+    assert cfg.dimension("region").values == HDCN_VOCABULARY
+
+
+def test_spec21_every_offending_dimension_reports_its_own_reason_at_once():
+    with pytest.raises(ScopeConfigError) as exc:
+        ScopeConfig(
+            tenant_id="club",
+            dimensions=(
+                ScopeDimension(key="region", values=("Nord & Zuid", "Nord Zuid")),
+                ScopeDimension(key="season", values=("\u00d8st",)),
+            ),
+        )
+    assert set(exc.value.reasons) == {"region", "season"}
+    assert "both become the address part" in exc.value.reasons["region"]
+    assert "cannot be used as an email address part" in exc.value.reasons["season"]
+
+
+@settings(max_examples=200)
+@given(st.lists(st.text(max_size=10), min_size=1, max_size=6, unique=True))
+def test_property_spec21_a_vocabulary_is_rejected_or_unambiguous(values):
+    """P: the validator is TOTAL on arbitrary vocabularies and SOUND when it accepts one.
+
+    Either the config is rejected as a ``ScopeConfigError`` (any of the documented reasons), or it
+    constructs -- and then no two values share a canon and no two values share a slug. That is the
+    whole guarantee spec 21 buys at the vocabulary level (R2.3a/R2.3b).
+    """
+    from sam.members.domain.scope_canon import scope_canon
+    from sam.members.domain.scope_slug import scope_slug
+
+    try:
+        ScopeConfig(
+            tenant_id="t",
+            dimensions=(ScopeDimension(key="region", values=tuple(values)),),
+        )
+    except ScopeConfigError:
+        return
+    canons = [scope_canon(v) for v in values]
+    assert len(set(canons)) == len(canons)
+    slugs = [scope_slug(v) for v in values]
+    assert len(set(slugs)) == len(slugs)

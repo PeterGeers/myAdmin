@@ -47,6 +47,7 @@ from sam.members.domain.mail_sender_resolver import (
     MailSenderResolver,
     NotCertifiedReason,
 )
+from sam.members.domain.scope_dimensions import ScopeConfig, ScopeDimension
 
 TENANT = "h-dcn"
 SET_ID = "set-abc"
@@ -890,3 +891,118 @@ class TestPreSendCertificationGate:
         with pytest.raises(MailNotCertified):
             service.execute_and_deliver(TENANT, SET_ID, RUN_ID)
         assert queue.jobs == []
+
+# ── Spec 21 R3.5/DD-4: the deliver path enriches the re-fetched rows ONCE per run ─────────────
+#
+# The repository hands back RAW records, so the derived `scope_slug` does not exist until it is
+# computed. This is the deliver path's half of the DD-4 rule — the SAME helper the member reads
+# use, with a context built once per run (never per recipient) — so an interactive view and a
+# scheduled send cannot disagree about what a member's address part is.
+
+
+def _scope_config() -> ScopeConfig:
+    return ScopeConfig(
+        tenant_id=TENANT,
+        dimensions=(
+            ScopeDimension(key="region", field="region", values=("Noord Holland", "Zuid Holland")),
+        ),
+    )
+
+
+class FakeCalcProvider:
+    """The two tenant-config reads the calculated-field context needs (spec 21 R3.3/R3.5)."""
+
+    def __init__(self, *, scope_config=None, fee_catalog=None):
+        self._scope = scope_config
+        self._fees = fee_catalog if fee_catalog is not None else {}
+        self.scope_reads: list[str] = []
+        self.fee_reads: list[str] = []
+
+    def get_scope_config(self, tenant_id):
+        self.scope_reads.append(tenant_id)
+        return self._scope
+
+    def get_membership_fees(self, tenant_id):
+        self.fee_reads.append(tenant_id)
+        return self._fees
+
+
+def _scoped_member(first_name: str, email: str, region: str) -> dict:
+    member = _member(first_name, email)
+    member["overlay"] = {"region": region}
+    return member
+
+
+def _service_with_calc(repo, queue, provider):
+    """Build the SAME service, with the optional calculated-field context provider wired."""
+    return ExecuteAndDeliverService(
+        repo,
+        PassThroughPivot(),
+        queue,
+        _certified_resolver(),
+        calc_context_provider=provider,
+    )
+
+
+class TestCalculatedFieldEnrichment:
+    def test_per_recipient_jobs_carry_the_derived_scope_slug(self, repo, queue):
+        repo.put_set(_set({"mode": DELIVERY_MODE_PER_RECIPIENT, "template_id": "tpl-1"}))
+        repo.put_members(
+            TENANT,
+            [
+                _scoped_member("Ava", "ava@example.com", "Noord Holland"),
+                _scoped_member("Ben", "ben@example.com", "Zuid Holland"),
+            ],
+        )
+        service = _service_with_calc(repo, queue, FakeCalcProvider(scope_config=_scope_config()))
+
+        service.execute_and_deliver(TENANT, SET_ID, RUN_ID)
+
+        by_address = {job.recipients[0]: job for job in queue.jobs}
+        # The bare leaf key is what a template writes: `{{scope_slug}}`.
+        assert by_address["ava@example.com"].merge_values["scope_slug"] == "noord-holland"
+        assert by_address["ben@example.com"].merge_values["scope_slug"] == "zuid-holland"
+        # The dotted path is exposed beside it (the member's membership bucket, per the decision).
+        assert by_address["ava@example.com"].merge_values["membership.scope_slug"] == "noord-holland"
+
+    def test_one_config_read_per_run_never_per_recipient(self, repo, queue):
+        repo.put_set(_set({"mode": DELIVERY_MODE_PER_RECIPIENT, "template_id": "tpl-1"}))
+        repo.put_members(
+            TENANT,
+            [
+                _scoped_member("Ava", "ava@example.com", "Noord Holland"),
+                _scoped_member("Ben", "ben@example.com", "Zuid Holland"),
+                _scoped_member("Cara", "cara@example.com", "Noord Holland"),
+            ],
+        )
+        provider = FakeCalcProvider(scope_config=_scope_config())
+        service = _service_with_calc(repo, queue, provider)
+
+        service.execute_and_deliver(TENANT, SET_ID, RUN_ID)
+
+        assert len(queue.jobs) == 3
+        assert provider.scope_reads == [TENANT]   # ONE scope read for the whole run
+        assert provider.fee_reads == [TENANT]     # ONE fee read for the whole run
+
+    def test_without_a_provider_the_envelope_is_unchanged(self, repo, queue):
+        # Back-compat, pinned: a service built without the port (every existing caller and test)
+        # produces the SAME merge values as before spec 21 — no derived key appears.
+        repo.put_set(_set({"mode": DELIVERY_MODE_PER_RECIPIENT, "template_id": "tpl-1"}))
+        repo.put_members(TENANT, [_scoped_member("Ava", "ava@example.com", "Noord Holland")])
+
+        _build_service(repo, PassThroughPivot(), queue).execute_and_deliver(
+            TENANT, SET_ID, RUN_ID
+        )
+
+        assert "scope_slug" not in queue.jobs[0].merge_values
+
+    def test_a_row_with_no_scope_value_carries_no_scope_slug(self, repo, queue):
+        # The field is ABSENT (not "") for a member without a scope value; the worker's guard then
+        # refuses a template that addresses it (R4.1) instead of mailing a blank local-part.
+        repo.put_set(_set({"mode": DELIVERY_MODE_PER_RECIPIENT, "template_id": "tpl-1"}))
+        repo.put_members(TENANT, [_member("Ava", "ava@example.com")])
+        service = _service_with_calc(repo, queue, FakeCalcProvider(scope_config=_scope_config()))
+
+        service.execute_and_deliver(TENANT, SET_ID, RUN_ID)
+
+        assert "scope_slug" not in queue.jobs[0].merge_values

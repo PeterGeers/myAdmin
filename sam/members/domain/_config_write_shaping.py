@@ -15,11 +15,35 @@ from ._config_write_shared import (
     _EMBED_ORIGINS_MAX_COUNT,
     ConfigWriteValidationError,
 )
+from .scope_dimensions import scope_vocabulary_problem
 
 #: Accepted ``rounding`` tokens for the fee catalog (design §2 — ``HALF_UP`` default).
 _FEE_ROUNDING_TOKENS = frozenset({"HALF_UP", "HALF_DOWN", "HALF_EVEN"})
 #: Money precision for the fee catalog (2 decimal places, HALF_UP quantize).
 _FEE_MONEY_QUANTUM = Decimal("0.01")
+
+
+def _scope_dimension_vocabulary_problems(entry: Mapping) -> list[str]:
+    """Spec-21 mail-address problems of ONE authored dimension spec (empty list = acceptable).
+
+    Enabled dimensions only (a disabled dimension is a no-op, R2.5). A missing/empty ``values``
+    list is NOT judged here — this seam is shape-only and the load-time validator owns the
+    "an enabled dimension must declare at least one value" rule, so an authoring round-trip that
+    omits values stays as permissive as it was before spec 21.
+
+    One message per dimension, prefixed with its key so a multi-dimension body names every
+    offender at once (R2.6).
+    """
+    if not isinstance(entry, Mapping) or not bool(entry.get("enabled", True)):
+        return []
+    values = entry.get("values")
+    if not isinstance(values, (list, tuple)) or not values:
+        return []
+    problem = scope_vocabulary_problem(tuple(values))
+    if problem is None:
+        return []
+    key = entry.get("key")
+    return [f"{key}: {problem}"] if isinstance(key, str) and key.strip() else [problem]
 
 
 class ConfigWriteShapingMixin:
@@ -59,6 +83,14 @@ class ConfigWriteShapingMixin:
         be a mapping (a dimension spec: ``key`` / ``field`` / ``enabled`` / ``values`` / ``label`` /
         ``required_for``). Each spec is carried through unchanged — the reader normalizes defaults
         and ignores unknown keys, so the service does not reshape a dimension.
+
+        Spec 21 (R2.4) adds ONE content check to this otherwise shape-only seam: an **enabled**
+        dimension's declared vocabulary must be addressable and unambiguous as mail-address parts
+        (``{{scope_slug}}``), using the same three checks and the same wording as the load-time
+        validator (:func:`sam.members.domain.scope_dimensions.scope_vocabulary_problem`). Rejecting
+        here means a vocabulary that could never address a mailbox never reaches the row — the door
+        is closed before ``put_config``, so nothing is written. A **disabled** dimension stays
+        exempt (R2.5), and "no values" is left to the load-time check (this seam is shape-only).
         """
         if raw is None:
             return []
@@ -69,6 +101,17 @@ class ConfigWriteShapingMixin:
                 raise ConfigWriteValidationError(
                     "config#scope 'dimensions' entries must be objects"
                 )
+
+        problems = [
+            problem
+            for entry in raw
+            for problem in _scope_dimension_vocabulary_problems(entry)
+        ]
+        if problems:
+            raise ConfigWriteValidationError(
+                "config#scope 'dimensions' carries an unusable scope vocabulary: "
+                + "; ".join(problems)
+            )
         return [dict(entry) for entry in raw]
 
     # ── config#membership_fees (spec 50 - memberships, R2/R4) ──────────────────────────

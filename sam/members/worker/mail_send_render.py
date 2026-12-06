@@ -24,6 +24,8 @@ from sam.members.domain.application_notification import (
 
 logger = logging.getLogger(__name__)
 
+from sam.members.domain.template import ScopeSlugUnresolved
+
 from ._mail_send_shared import (
     DEFAULT_EXPORT_FILENAME,
     DEFAULT_EXPORT_SUBJECT,
@@ -70,12 +72,18 @@ class MailRenderMixin:
                 "per_recipient render requires a template service (none wired)"
             )
         lang = str(envelope.get("lang") or self._default_lang)
-        rendered = self._templates.render_for_recipient(
-            self._require(envelope, "tenant_id"),
-            str(template_id),
-            lang,
-            dict(merge_values),
-        )
+        try:
+            rendered = self._templates.render_for_recipient(
+                self._require(envelope, "tenant_id"),
+                str(template_id),
+                lang,
+                dict(merge_values),
+            )
+        except ScopeSlugUnresolved as exc:
+            # Spec 21 R4.1: a row with no scope value can never render this template — retrying is
+            # pointless, so the recipient is recorded as a PERMANENT failure (dead-lettered) and
+            # the run tally names the missing key, rather than a mail going out with a blank part.
+            raise MailSendPermanent(str(exc)) from exc
         return rendered.subject, rendered.body_html, None
 
     def _render_to_fixed(
@@ -104,9 +112,14 @@ class MailRenderMixin:
         template_id = envelope.get("template_id")
         if template_id and self._templates is not None:
             lang = str(envelope.get("lang") or self._default_lang)
-            rendered = self._templates.render_for_recipient(
-                tenant_id, str(template_id), lang, {}
-            )
+            try:
+                rendered = self._templates.render_for_recipient(
+                    tenant_id, str(template_id), lang, {}
+                )
+            except ScopeSlugUnresolved as exc:
+                # A covering `to_fixed` mail carries NO merge values, so a template that addresses
+                # `{{scope_slug}}` cannot resolve it here either (spec 21 R4.1) — permanent.
+                raise MailSendPermanent(str(exc)) from exc
             subject, body_html = rendered.subject, rendered.body_html
 
         attachments: list[dict[str, Any]] | None = None

@@ -35,6 +35,7 @@ from sam.members.domain.analytics_set import (
     DELIVERY_MODE_PER_RECIPIENT,
     DELIVERY_MODE_TO_FIXED,
 )
+from sam.members.domain.template import ScopeSlugUnresolved
 from sam.members.domain.template_service import RenderedMessage
 from sam.members.worker import app as worker_app
 from sam.members.worker.mail_send_worker import (
@@ -591,3 +592,44 @@ class TestRunStatusTracking:
         # The send path must work with no run_store wired (status tracking is additive).
         result = _worker(run_store=None).process(_per_recipient_envelope())
         assert result.sent is True
+
+# ── Spec 21 R4.1: an unresolvable scope slug is a PERMANENT refusal, never a blank send ──────
+#
+# The template service raises `ScopeSlugUnresolved` before merging when a template addresses
+# `{{scope_slug}}` and the job carries no value for it. Retrying cannot fix a row that has no scope
+# value, so the worker must dead-letter it (permanent) — and it must never reach SES with a
+# `secretaris.@` local-part.
+
+
+class UnresolvableScopeTemplate:
+    """A renderer that refuses exactly as the real guard does (spec 21 R4.1)."""
+
+    def __init__(self):
+        self.calls: list[dict] = []
+
+    def render_for_recipient(self, tenant_id, template_id, lang, merge_values):
+        self.calls.append(
+            {"tenant_id": tenant_id, "template_id": template_id, "merge_values": merge_values}
+        )
+        raise ScopeSlugUnresolved(("scope_slug",))
+
+
+class TestScopeSlugRefusal:
+    def test_per_recipient_refusal_is_permanent_and_sends_nothing(self):
+        ses = FakeSes()
+        with pytest.raises(MailSendPermanent) as exc:
+            _worker(ses=ses, templates=UnresolvableScopeTemplate()).process(
+                _per_recipient_envelope()
+            )
+        assert "scope_slug" in str(exc.value)
+        assert ses.sends == []          # nothing was handed to SES
+
+    def test_covering_template_refusal_is_permanent(self):
+        # A `to_fixed` covering mail carries NO merge values, so a template addressing the scope
+        # slug can never resolve there either — the same permanent outcome.
+        ses = FakeSes()
+        env = _to_fixed_envelope(attachment_kind="csv")
+        env["template_id"] = "tpl-1"
+        with pytest.raises(MailSendPermanent):
+            _worker(ses=ses, templates=UnresolvableScopeTemplate()).process(env)
+        assert ses.sends == []

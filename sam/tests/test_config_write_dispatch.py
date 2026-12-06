@@ -356,6 +356,20 @@ def test_write_config_scope_malformed_body_is_caller_safe_400_no_write(repo):
     assert repo.calls == []
 
 
+def test_write_config_scope_unusable_vocabulary_is_caller_safe_400_no_write(repo):
+    # Spec 21 R2.4: a vocabulary that cannot address a mailbox (here two scopes sharing ONE slug)
+    # is refused at the authoring seam as a caller-safe 400 -- the edge never sees a 500 and the
+    # row is never written, so the load-time validator can never meet this value afterwards.
+    body = {
+        "dimensions": [
+            {"key": "region", "enabled": True, "values": ["Nord & Zuid", "Nord Zuid"]}
+        ]
+    }
+    resp = app.handler(_event("scope", body=body))
+    assert resp["statusCode"] == 400
+    assert repo.calls == []
+
+
 def test_write_config_mail_is_persisted_end_to_end(repo):
     # Task 5.1: with the mail validator wired, a config#mail body round-trips the FULL
     # edge → service → repository path. A valid mail write returns 200 and persists the
