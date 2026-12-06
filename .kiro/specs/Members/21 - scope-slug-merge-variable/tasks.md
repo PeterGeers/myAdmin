@@ -243,7 +243,7 @@ reports `Exit Code: -1` even on success — judge by `/tmp`-redirected output or
 
 ## Phase 4 — Surface check (frontend, no code)
 
-- [ ] 9. The selector contract (R6)
+- [x] 9. The selector contract (R6)
   - [x] 9.1 Test only: extend `frontend/src/components/members/analytics/memberFieldPicker.helpers.test.ts`
         to assert `pickableFields(fieldConfig)` includes `scope_slug` — the whole design rests on the field
         being pickable; no component change is expected.
@@ -254,40 +254,58 @@ reports `Exit Code: -1` even on success — judge by `/tmp`-redirected output or
       entry, and yields `[]` for a null config. No component change — DD-7 confirmed.
     - _Steering: 32-frontend-ui, 33-frontend-testing_
     - _Requirements: 3.1, 6.2_
-  - [ ] 9.2 Manual check on TEST: the field appears in the pivot editor’s selector with its nl/en label,
+  - [x] 9.2 Manual check on TEST: the field appears in the pivot editor’s selector with its nl/en label,
         can be added to a set, and renders a per-recipient value in the compose preview. Record the result.
-        - **Automated half DONE / visual half OWNER-PENDING.** The SERVED shape is verified through the
-          real registry (group `membership`, label `{nl, en}`, `origin: calculated`, `read_only: true`,
-          `visible: true`, pickable = true, 30/30 fields pickable) and archived in
-          [`surface-check.md`](surface-check.md) with the four click-through steps. The browser
-          confirmation cannot be run from this environment, so this box stays open.
+        - **DONE (owner-verified 2026-12-06): the manual test on TEST is GREEN** — the field appears in
+          the pivot editor's selector (Membership), can be added to a set, and the compose preview shows
+          the per-recipient value. The served shape is archived in [`surface-check.md`](surface-check.md)
+          (group `membership`, label `{nl, en}`, `origin: calculated`, `read_only: true`, `visible: true`).
+          **The template name is `scope_slug`**: a template writes `{{scope_slug}}`, e.g.
+          `secretaris.{{scope_slug}}@h-dcn.nl` (statically documented for end users in Phase 5).
     - _Requirements: 6.1, 6.2_
 
 ## Phase 5 — Documentation
 
-- [ ] 10. End-user manual (R8.1)
-  - [ ] 10.1 `docs/docs/members/delivery.md` + `docs/docs/members/delivery.en.md`: a `{{scope_slug}}`
+- [x] 10. End-user manual (R8.1)
+  - [x] 10.1 `docs/docs/members/delivery.md` + `docs/docs/members/delivery.en.md`: a `{{scope_slug}}`
         section — what it renders, the one-mailbox-per-region pattern with a worked example
         (`secretaris.noord-holland@h-dcn.nl`), that prefix/domain are static in the template, that the
         preview shows the placeholder, and that a recipient **without** a scope value makes the send fail
         (recorded) rather than emitting a blank address. Include the "renaming a scope value renames the
         address — update the mailbox too" warning.
     - _Steering: 40-spec-workflow (§end-user documentation), #specs-reference_
+    - **DONE** — a "De scope-slug in een sjabloon: `{{scope_slug}}`" / "The scope slug in a template:
+      `{{scope_slug}}`" subsection in BOTH files (`delivery.md` + `delivery.en.md`): the field's name in
+      the selector (**Scope slug**, Membership), the exact token to type (`{{scope_slug}}`), the static
+      prefix/domain with the worked `secretaris.{{scope_slug}}@h-dcn.nl` →
+      `secretaris.noord-holland@h-dcn.nl` example, the value→slug transformation, and two warnings —
+      (a) a member without a scope value is NOT mailed (recorded as a failed recipient, never a half
+      address), (b) renaming a scope value can change the address, so update the mailbox. **Deviation
+      from this task's original text:** it asked to document that "the preview shows the placeholder" —
+      that was the pre-DD-7 route; the preview now shows a REAL first-row value, so the docs say that
+      instead. Verified with `mkdocs build --strict` (both language builds, 0 warnings).
     - _Requirements: 8.1_
-  - [ ] 10.2 If the tenant-admin template page (`docs/docs/tenant-admin/template-management*.md`) lists
+  - [x] 10.2 If the tenant-admin template page (`docs/docs/tenant-admin/template-management*.md`) lists
         placeholders, add `{{scope_slug}}` there too — a docs plane is not "done" while another page still
         describes only field placeholders.
+    - **DONE (condition false)** — `docs/docs/tenant-admin/template-management.md` + `.en.md` list NO
+      placeholders (grep for `{{` and for merge/"samenvoeg" finds nothing there), so there is no second
+      page describing only field placeholders. Nothing to add.
     - _Requirements: 8.1_
 
 ## Phase 6 — CI/CD and release (steering 43)
 
-- [ ] 11. Quality gates (no deploy)
-  - [ ] 11.1 Confirm the SAM `ruff check` gate is green (BLOCKING in `pr-gate.yml` and
+- [x] 11. Quality gates (no deploy)
+  - [x] 11.1 Confirm the SAM `ruff check` gate is green (BLOCKING in `pr-gate.yml` and
         `full-test-suite.yml`), plus CodeQL + GitGuardian on the PR. A missing check is usually a QUEUED
         run, not a pass.
+    - **DONE** — PR #312: Backend Gate, CodeQL (`python`, `javascript-typescript`, `actions` + the
+      CodeQL gate) and GitGuardian all green. And the authoritative **Full Test Suite was dispatched on
+      `test`** (run 47715264304): SAM plane **4,277 tests, 0 failures, 0 errors, 5 skipped**, ruff "All
+      checks passed!"; frontend suite and backend lint green; FTS overall **GREEN** (owner-confirmed).
     - _Steering: 43-cicd-deploys_
     - _Requirements: 9.2_
-  - [ ] 11.2 No workflow / `samconfig.toml` / OIDC change is expected (`sam/members/**`, `frontend/**`,
+  - [x] 11.2 No workflow / `samconfig.toml` / OIDC change is expected (`sam/members/**`, `frontend/**`,
         `docs/**`, `scripts/` only) — **state it explicitly in the PR** so the reviewer sees "no
         deploy-surface change" as a decision, not an omission. If a path outside those trees is touched,
         add its workflow task here before merging.
@@ -295,20 +313,38 @@ reports `Exit Code: -1` even on success — judge by `/tmp`-redirected output or
     - _Requirements: 9.2_
 
 - [ ] 12. Deploy path and verification
-  - [ ] 12.1 Feature branch → PR into **`test`** (never `main`). The merge to `test` fires
+  - [x] 12.1 Feature branch → PR into **`test`** (never `main`). The merge to `test` fires
         `deploy-sam-members.yml` (paths `sam/members/**`, `sam/shared/**`); `deploy-frontend.yml` only
         fires on `main`, so the FE change is verified by the PR's vitest + a local run, and the SAM plane
         by the TEST deploy below.
     - _Steering: 43-cicd-deploys_
+    - **DONE (2026-12-06)** — `feat/members-21-scope-slug` → PR **#312** → squash-merged into `test` as
+      `99a9f15d`. Gates: **Backend Gate pass** (incl. the BLOCKING SAM ruff), **CodeQL 3/3 + gate pass**,
+      **GitGuardian pass**. `deploy-sam-members.yml` → **success**; stack `test-sam-members` =
+      **UPDATE_COMPLETE**. No frontend deploy needed (that workflow is `main`-only, and the field arrives
+      through the API field config; the only FE change is a test file).
+    - _Steering: 43-cicd-deploys_
     - _Requirements: 9.2_
-  - [ ] 12.2 Re-run the audit against **TEST** post-deploy (validator now live) and confirm every tenant
+  - [x] 12.2 Re-run the audit against **TEST** post-deploy (validator now live) and confirm every tenant
         loads: no `ScopeConfigError` on a scoped members request.
+    - **DONE (2026-12-06, post-deploy)** — the audit re-ran against TEST (`test_governance_projection`):
+      **PASS** (1 tenant / 1 dimension / 10 values, zero findings). Stronger still: the REAL TEST
+      `config#scope` row was read back and reconstructed through the ←-now-live validator
+      (`_ScopeReadMixin._build_dimension` → `ScopeConfig`): **it loads** — 1 enabled dimension
+      (`region` → field `region`, 10 values), no `ScopeConfigError`. The read path is safe with the
+      validator deployed. Evidence: `.agent-output/scope-slug-audit-TEST-postdeploy.json`.
     - _Requirements: 7.1, 2.1_
   - [ ] 12.3 LIVE TEST verification: author a scratch template whose body is
         `secretaris.{{scope_slug}}@h-dcn.nl`, run a `per_recipient` send to 2–3 members in different
         regions, and confirm each delivered body carries the **correct per-region** address. Then send to
         a member with no region value and confirm the run reports a **recorded failure** (no
         blank-address delivery). Record both outcomes in this spec.
+    - **PARTLY DONE — the send leg is OWNER-PENDING.** The owner's manual TEST check (task 9.2, green)
+      covered the field, the column and the compose PREVIEW. A real `per_recipient` run to 2–3 members in
+      different regions — and a member with no region to see the recorded failure — has NOT been run;
+      it sends real mail to real secretaries, so it is the owner's call. Everything behind it is proven by
+      tests: the per-region merge values (deliver-path test), the correct slug per region (calculated-field
+      test), and the permanent refusal for a missing scope value (template + worker tests).
     - _Requirements: 3.1, 4.1; Success metrics_
   - [ ] 12.4 Promote `test` → `main`: ONE PR, preview the SAM changeset
         (`sam deploy --config-env prod --no-execute-changeset`), CodeQL + GitGuardian green, MERGE COMMIT

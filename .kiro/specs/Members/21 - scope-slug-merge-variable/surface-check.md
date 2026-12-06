@@ -54,3 +54,14 @@ Calculated fields served: `years_member`, `membership_fee`, `scope_slug`, `appli
 
 If step 2 shows no field, the cause is a stale deployed module — not this spec (the registry is
 proven above).
+
+## Confirmed on TEST (owner, 2026-12-06)
+
+The manual check above is **green**: the field is selectable in the pivot editor, it can be added to a
+set, and the compose preview renders a real per-recipient value. The **Full Test Suite on `test` is
+green** as well (SAM plane 4,277 tests / 0 failures; frontend + backend lint green).
+
+**The name to use in a template is `scope_slug`** — write `{{scope_slug}}`, e.g.
+`secretaris.{{scope_slug}}@h-dcn.nl`. The field's display name in the picker is *Scope slug* (section
+*Membership*); the token and the display name differ on purpose (the token names the data, the label is
+translated). Both are documented for end users in `docs/docs/members/delivery{,.en}.md`.
