@@ -33,12 +33,15 @@ from typing import Any
 
 from .fixed_fields import FieldGroup, FieldType
 from .membership_fees import compute_member_fee
+from .scope_slug import ScopeSlugError, scope_slug
 
 __all__ = [
     "CALCULATED_FIELDS",
     "CalculatedField",
+    "build_calc_context",
     "calculated_field_by_key",
     "compute_calculated_fields",
+    "enrich_record",
 ]
 
 
@@ -245,6 +248,47 @@ def _derive_membership_fee(record, context) -> str | None:
     return _format_money(amount, catalog.get("currency"))
 
 
+def _derive_scope_slug(record, context) -> str | None:
+    """Derive ``scope_slug`` from the member's scope value (spec 21 R3 — context-aware).
+
+    The value is the **email-safe slug** of the member's value on the FIRST ENABLED scope
+    dimension's bound field (``dimension.field``, defaulting to the dimension key) — the
+    local-part of ``secretaris.{{scope_slug}}@<tenant-domain>``. The tenant's ``ScopeConfig`` is
+    not part of the member record, so it arrives in ``context["scope_config"]`` (built once per
+    member loop, exactly like the fee catalog for ``membership_fee``).
+
+    Returns ``None`` — the field is simply not shown — when there is no scope config in the
+    context, no enabled dimension, the member has no value on that dimension's field, or the
+    stored value cannot be addressed. The last case is a vocabulary fault that the authoring and
+    load seams reject (``scope_vocabulary_problem``); raising here instead would let ONE bad
+    record break a whole list read, so it degrades to "no field" and the send-time guard
+    (``ScopeSlugUnresolved``) refuses the mail rather than addressing a blank local-part.
+    """
+    ctx = context or {}
+    config = ctx.get("scope_config")
+    enabled = getattr(config, "enabled", None)
+    if not callable(enabled):
+        return None
+    dimensions = enabled()
+    if not dimensions:
+        return None
+    dimension = dimensions[0]
+
+    # Deferred import: ``field_resolver`` imports THIS module (its reserved-key frozensets are
+    # built from CALCULATED_FIELDS), so a top-level import would be circular. ``_member_value``
+    # is the one field→bucket accessor every read uses: a dotted key names its bucket, a bare key
+    # is nested-bucket-first with a top-level fallback (h-dcn's ``region`` is a bare overlay key).
+    from sam.members.domain.field_resolver import _member_value
+
+    raw = _member_value(record, dimension.field or dimension.key)
+    if raw is None:
+        return None
+    try:
+        return scope_slug(raw)
+    except ScopeSlugError:
+        return None
+
+
 # ── The calculated-field definition ───────────────────────────────────────────────────
 
 
@@ -388,6 +432,24 @@ CALCULATED_FIELDS: tuple[CalculatedField, ...] = (
         order=50,
         context_compute=_derive_membership_fee,
     ),
+    CalculatedField(
+        key="scope_slug",
+        # OWNER DECISION (2026-12-06): the scope slug is MEMBERSHIP data. A member's scope is a
+        # property of their membership (which region/branch/team they belong to), so it belongs
+        # beside ``years_member`` / ``membership_fee`` rather than in the personal bucket, and a
+        # tenant override may regroup it like any other membership field (R4.9).
+        group=FieldGroup.MEMBERSHIP,
+        type=FieldType.STRING,  # a slug is text, never stored
+        label={"nl": "Scope-slug", "en": "Scope slug"},
+        # The input is the member's value on the tenant scope dimension's BOUND FIELD (spec 21 R3.2),
+        # which is tenant config rather than a fixed key. It is declared with a documented
+        # placeholder so the traceability contract ("every calculated field declares its inputs")
+        # stays total for a context-driven field instead of being special-cased in the guards.
+        inputs=("<scope_dimension.field>",),
+        functional_group="membership",
+        order=51,
+        context_compute=_derive_scope_slug,
+    ),
 )
 
 # Fail fast at import time on a duplicate calculated key, or a collision with a fixed field key —
@@ -429,3 +491,67 @@ def compute_calculated_fields(
     field whose inputs are absent maps to ``None`` (the frontend simply omits it).
     """
     return {c.dotted_key(): c.evaluate(record, context) for c in CALCULATED_FIELDS}
+
+
+def enrich_record(
+    record: Mapping[str, Any], context: Mapping[str, Any] | None = None
+) -> Mapping[str, Any]:
+    """Return a copy of ``record`` with every calculated field merged into its storage bucket.
+
+    THE one enrichment implementation (spec 21 DD-4): the membership reads, the export projection
+    and the mail deliver path all call it, so the interactive and scheduled views of a member
+    cannot diverge. Calculated fields are never stored; each non-``None`` value is merged under its
+    group bucket (``personal`` / ``membership``) beside the fixed fields, so the presentation
+    accessor resolves it exactly like a stored field. A ``None`` derivation (absent inputs) is
+    omitted, never written as a blank.
+
+    ``context`` carries the tenant config a context-aware derivation needs — the fee catalog for
+    ``membership_fee`` and the ``ScopeConfig`` for ``scope_slug`` (build it with
+    :func:`build_calc_context`). A non-mapping ``record`` passes through untouched (defensive).
+    """
+    if not isinstance(record, Mapping):
+        return record
+    enriched: dict[str, Any] = {k: v for k, v in record.items()}
+    for calc in CALCULATED_FIELDS:
+        value = calc.evaluate(enriched, context)
+        if value is None:
+            continue
+        bucket_key = calc.group.value  # storage bucket: "personal" / "membership"
+        bucket = enriched.get(bucket_key)
+        bucket = dict(bucket) if isinstance(bucket, Mapping) else {}
+        bucket[calc.key] = value
+        enriched[bucket_key] = bucket
+    return enriched
+
+
+def build_calc_context(
+    provider: Any, tenant_id: str
+) -> dict[str, Any] | None:
+    """Build the calculated-field context from a tenant-config provider (duck-typed).
+
+    The provider supplies whichever of the two tenant-config reads it has; the production provider
+    (``MembersProjectionReader``) supplies both, and each read is cached in that reader for the
+    whole member loop, so a batch of N members costs ONE catalog read + ONE scope read — never a
+    per-member DB call.
+
+    - ``get_membership_fees(tenant_id)`` → ``context["fee_catalog"]`` (``membership_fee``);
+    - ``get_scope_config(tenant_id)`` → ``context["scope_config"]`` (``scope_slug``).
+
+    Returns ``None`` when the provider supplies neither (a service built without one in unit
+    tests): every context-aware field then derives ``None`` and is simply not shown, which is the
+    pre-existing behaviour for a provider-less service.
+
+    A read that RAISES (e.g. a hand-written ``config#scope`` row that the load-time validator
+    rejects) propagates: the caller is a read or an enqueue, and neither may proceed on a
+    half-understood tenant config.
+    """
+    context: dict[str, Any] = {}
+    get_fees = getattr(provider, "get_membership_fees", None)
+    if callable(get_fees):
+        catalog = get_fees(tenant_id)
+        if isinstance(catalog, Mapping):
+            context["fee_catalog"] = catalog
+    get_scope = getattr(provider, "get_scope_config", None)
+    if callable(get_scope):
+        context["scope_config"] = get_scope(tenant_id)
+    return context or None

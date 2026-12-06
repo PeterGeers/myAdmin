@@ -81,6 +81,7 @@ from sam.members.domain.analytics_set import (
     DELIVERY_MODE_PER_RECIPIENT,
     DELIVERY_MODE_TO_FIXED,
 )
+from sam.members.domain.calculated_fields import build_calc_context, enrich_record
 from sam.members.domain.mail_sender_resolver import (
     MailSenderResolver,
 )
@@ -138,11 +139,17 @@ class ExecuteAndDeliverService:
         pivot_runner: PivotRunner,
         queue: MailQueue,
         sender_resolver: MailSenderResolver,
+        calc_context_provider: Any | None = None,
     ):
         self._repo = repo
         self._pivot = pivot_runner
         self._queue = queue
         self._sender = sender_resolver
+        # OPTIONAL tenant-config provider for the context-aware CALCULATED fields (spec 21 R3.5).
+        # It supplies `get_scope_config` (the `scope_slug` derivation) and/or
+        # `get_membership_fees`; `MembersProjectionReader` supplies both and caches each read for
+        # the whole run. Default None keeps a provider-less service byte-identical to before.
+        self._calc_context_provider = calc_context_provider
 
     # ── public entry point ────────────────────────────────────────────────────────────
 
@@ -402,6 +409,13 @@ class ExecuteAndDeliverService:
         )
         recipient_field = self._recipient_field(delivery)
 
+        # CALCULATED FIELDS (spec 21 R3.5 / DD-4): the re-fetched rows are RAW records, so the
+        # derived `scope_slug` (and every other calculated field) is merged in here — ONCE for the
+        # whole run, through the same helper every member read uses, so the interactive view and
+        # this scheduled send can never disagree. Without a provider the rows pass through
+        # untouched (byte-identical envelope to the pre-spec-21 behaviour).
+        result_rows = self._enrich_rows(tenant_id, result_rows)
+
         job_ids: list[str] = []
         skipped = 0
         for row in result_rows:
@@ -577,6 +591,24 @@ class ExecuteAndDeliverService:
                 return ""
             current = current.get(segment)
         return current.strip() if isinstance(current, str) and current.strip() else ""
+
+    def _enrich_rows(
+        self, tenant_id: str, rows: Sequence[Mapping[str, Any]]
+    ) -> list[Mapping[str, Any]]:
+        """Merge the CALCULATED fields into every row, once per run (spec 21 R3.5, DD-4).
+
+        The repository hands back raw stored records, so a derived field (`scope_slug`) is absent
+        until it is computed. This is the deliver path's half of the DD-4 rule "every read is
+        enriched": it uses the SAME ``enrich_record`` helper as the membership reads, with a
+        context built ONCE (one config read per run, cached in the reader), never per recipient.
+
+        A service with no ``calc_context_provider`` returns the rows unchanged — the pre-spec-21
+        envelope, byte for byte, which is what keeps every existing send test green.
+        """
+        if self._calc_context_provider is None:
+            return list(rows)
+        context = build_calc_context(self._calc_context_provider, tenant_id)
+        return [enrich_record(row, context) for row in rows]
 
     @staticmethod
     def _flatten_merge_values(row: Mapping[str, Any]) -> dict[str, Any]:

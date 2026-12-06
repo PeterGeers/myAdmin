@@ -1913,3 +1913,154 @@ def test_property2_grandfather_toggle_both_ways_over_real_fixture():
         ]["options"]
     }
     assert written_b["erelid"].get("allowed") is False
+
+# ── Spec 21 (R2.4/R2.6): the authoring seam refuses a vocabulary that cannot address a mailbox ──
+#
+# Why it matters here and not only at load: this is the ONE door a tenant's scope vocabulary enters
+# through, so a value that could never address a mailbox must be refused BEFORE the row exists --
+# the load-time validator would otherwise turn the tenant's next scope READ into an error.
+
+
+@pytest.mark.parametrize(
+    "dim,fragment",
+    [
+        (
+            {"key": "region", "enabled": True, "values": ["Noord Holland", "\u00d8st"]},
+            (
+                "scope value '\u00d8st' cannot be used as an email address part: "
+                "contains a letter that is not a-z"
+            ),
+        ),
+        (
+            {"key": "region", "values": ["Nord & Zuid", "Nord Zuid"]},
+            "scope values 'Nord & Zuid' and 'Nord Zuid' both become the address part 'nord-zuid'",
+        ),
+        (
+            {"key": "region", "values": ["Noord Holland", "Noord-Holland"]},
+            "scope values must not repeat one value under two spellings",
+        ),
+        ({"key": "region", "values": ["!!!"]}, "yields no valid slug"),
+    ],
+)
+def test_put_config_scope_rejects_an_unusable_vocabulary_and_writes_nothing(dim, fragment):
+    repo = FakeWriteRepository()
+    with pytest.raises(ConfigWriteValidationError) as exc:
+        _service(repo).put_config(_TENANT, "scope", {"dimensions": [dim]})
+    message = str(exc.value)
+    assert fragment in message
+    assert "region:" in message          # the offending dimension is named
+    assert repo.calls == []               # nothing reaches the repository
+
+
+def test_put_config_scope_disabled_dimension_vocabulary_is_exempt():
+    # R2.5: a disabled dimension is a no-op, so an unusable body there cannot block the write.
+    repo = FakeWriteRepository()
+    dim = {"key": "retired", "enabled": False, "values": ["\u00d8st", "!!!"]}
+    _service(repo).put_config(_TENANT, "scope", {"dimensions": [dim]})
+    assert repo.calls[0]["attributes"] == {"dimensions": [dim]}
+
+
+def test_put_config_scope_names_every_offending_dimension_at_once():
+    repo = FakeWriteRepository()
+    body = {
+        "dimensions": [
+            {"key": "region", "values": ["Nord & Zuid", "Nord Zuid"]},
+            {"key": "season", "values": ["\u00d8st"]},
+        ]
+    }
+    with pytest.raises(ConfigWriteValidationError) as exc:
+        _service(repo).put_config(_TENANT, "scope", body)
+    message = str(exc.value)
+    assert "region:" in message and "season:" in message
+    assert repo.calls == []
+
+
+def test_put_config_scope_accepts_and_round_trips_the_real_hdcn_vocabulary():
+    # The PROD vocabulary (spec 21 Phase 0 audit) must keep authoring byte-identically -- the
+    # "verbatim" promise the reader depends on when it maps each spec onto a ScopeDimension.
+    repo = FakeWriteRepository()
+    dim = {
+        "key": "region",
+        "field": "region",
+        "enabled": True,
+        "label": {"nl": "Regio", "en": "Region"},
+        "required_for": ["Members_CRUD"],
+        "values": [
+            "Brabant/Zeeland",
+            "Duitsland",
+            "Friesland",
+            "Geen",
+            "Groningen/Drenthe",
+            "Limburg",
+            "Noord Holland",
+            "Oost",
+            "Utrecht",
+            "Zuid Holland",
+        ],
+    }
+    _service(repo).put_config(_TENANT, "scope", {"dimensions": [dim]})
+    assert repo.calls[0]["attributes"] == {"dimensions": [dim]}
+
+# ── Spec 21 (R5.1/design §8): the reserved `scope_slug` namespace cannot be authored ───────────
+#
+# `scope_slug` is the merge key of the {{scope_slug}} scope-mail variable and its value is DERIVED
+# from the tenant's scope dimension. A tenant field or override holding that key would let authored
+# data shadow a public address component, so the ONE `config#fields` door refuses it -- before the
+# row is written, caller-safe, and without a substring false-positive on `scope_slugged`.
+
+
+def test_put_config_fields_rejects_a_field_named_scope_slug():
+    repo = FakeWriteRepository()
+    body = {"fields": {"scope_slug": {"key": "scope_slug", "type": "string"}}}
+    with pytest.raises(ConfigWriteValidationError) as exc:
+        _service(repo).put_config(_TENANT, "fields", body)
+    assert "'scope_slug'" in str(exc.value) and "reserved" in str(exc.value)
+    assert repo.calls == []
+
+
+def test_put_config_fields_rejects_a_dotted_scope_slug_field_key():
+    # The reserved namespace covers any `scope_slug.<dimension>` form (design §8).
+    repo = FakeWriteRepository()
+    body = {"fields": {"scope_slug.region": {"key": "scope_slug.region", "type": "string"}}}
+    with pytest.raises(ConfigWriteValidationError):
+        _service(repo).put_config(_TENANT, "fields", body)
+    assert repo.calls == []
+
+
+def test_put_config_fields_rejects_an_override_in_the_scope_slug_namespace():
+    repo = FakeWriteRepository()
+    body = {"overrides": {"personal.scope_slug": {"enabled": True}}}
+    with pytest.raises(ConfigWriteValidationError) as exc:
+        _service(repo).put_config(_TENANT, "fields", body)
+    assert "personal.scope_slug" in str(exc.value)
+    assert repo.calls == []
+
+
+def test_put_config_fields_allows_near_miss_keys():
+    # The rule is namespace EQUALITY, not a substring match: these are ordinary tenant keys.
+    repo = FakeWriteRepository()
+    body = {
+        "fields": {
+            "scope_slugged": {"key": "scope_slugged", "type": "string"},
+            "my_scope_slug": {"key": "my_scope_slug", "type": "string"},
+        }
+    }
+    _service(repo).put_config(_TENANT, "fields", body)
+    assert set(repo.calls[0]["attributes"]["fields"]) == {"scope_slugged", "my_scope_slug"}
+
+
+def test_put_config_fields_still_relabels_and_renames_ordinary_fields():
+    # The guard must not disturb the everyday path: a label change and a key rename still write.
+    repo = FakeWriteRepository()
+    body = {
+        "fields": {
+            "regio": {
+                "key": "regio",
+                "type": "string",
+                "label": {"nl": "Regio", "en": "Region"},
+            }
+        }
+    }
+    _service(repo).put_config(_TENANT, "fields", body)
+    written = repo.calls[0]["attributes"]["fields"]["regio"]
+    assert written["label"] == {"nl": "Regio", "en": "Region"}

@@ -16,8 +16,9 @@
  * here — just the helpers under test.
  */
 import { describe, it, expect } from 'vitest';
-
+import type { FieldConfig, FieldConfigField } from '../../../types/members';
 import {
+  pickableFields,
   toFilterDrafts,
   fromFilterDrafts,
   type FilterDraft,
@@ -174,5 +175,82 @@ describe('memberFieldPicker.helpers round-trip', () => {
       years_member: { op: 'eq', value: '25' },
       email: { op: 'notEmpty' },
     });
+  });
+});
+
+/**
+ * The selector contract behind spec 21 ({{scope_slug}}): the derived field must be offered by
+ * `pickableFields` EXACTLY like a stored field, because a pivot set's columns are the entire
+ * vocabulary a mail template can merge. If this ever regresses, a tenant can no longer address a
+ * region-specific mailbox — the failure is silent (the compose preview shows an unfilled token).
+ */
+describe('memberFieldPicker.helpers.pickableFields', () => {
+  /** The derived field as the SAM registry serves it (read-only, CALCULATED, membership). */
+  const scopeSlugField: FieldConfigField = {
+    key: 'scope_slug',
+    group: 'membership',
+    functional_group: 'membership',
+    label: { nl: 'Scope-slug', en: 'Scope slug' },
+    type: 'string',
+    required: false,
+    order: 51,
+    origin: 'calculated',
+    read_only: true,
+  };
+
+  const storedField: FieldConfigField = {
+    key: 'first_name',
+    group: 'personal',
+    functional_group: 'personal',
+    label: { nl: 'Voornaam', en: 'First name' },
+    type: 'string',
+    order: 10,
+    origin: 'fixed',
+  };
+
+  it('offers the derived scope_slug beside the stored fields', () => {
+    const config: FieldConfig = { fields: [storedField, scopeSlugField] };
+
+    const keys = pickableFields(config).map((f) => f.key);
+
+    expect(keys).toEqual(['first_name', 'scope_slug']);
+  });
+
+  it('keeps a READ-ONLY calculated field pickable (the whole design rests on it)', () => {
+    const config: FieldConfig = { fields: [scopeSlugField] };
+
+    const [picked] = pickableFields(config);
+
+    expect(picked.read_only).toBe(true);
+    expect(picked.origin).toBe('calculated');
+  });
+
+  it('carries the registry bilingual label so the picker needs no frontend string', () => {
+    const config: FieldConfig = { fields: [scopeSlugField] };
+
+    const [picked] = pickableFields(config);
+
+    expect(picked.label).toEqual({ nl: 'Scope-slug', en: 'Scope slug' });
+    expect(picked.functional_group).toBe('membership');
+  });
+
+  it('drops a field the tenant hid (visible === false)', () => {
+    const config: FieldConfig = {
+      fields: [{ ...scopeSlugField, visible: false }, storedField],
+    };
+
+    expect(pickableFields(config).map((f) => f.key)).toEqual(['first_name']);
+  });
+
+  it('drops an entry without a usable key', () => {
+    const config = {
+      fields: [{ ...storedField, key: '' }, storedField],
+    } as FieldConfig;
+
+    expect(pickableFields(config).map((f) => f.key)).toEqual(['first_name']);
+  });
+
+  it('returns nothing when there is no config', () => {
+    expect(pickableFields(null)).toEqual([]);
   });
 });
