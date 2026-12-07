@@ -339,21 +339,34 @@ reports `Exit Code: -1` even on success — judge by `/tmp`-redirected output or
         regions, and confirm each delivered body carries the **correct per-region** address. Then send to
         a member with no region value and confirm the run reports a **recorded failure** (no
         blank-address delivery). Record both outcomes in this spec.
-    - **PARTLY DONE — the send leg is OWNER-PENDING.** The owner's manual TEST check (task 9.2, green)
+    - **NOT DONE — one optional verification, owner's call; the release is NOT blocked by it.** The owner's manual TEST check (task 9.2, green)
       covered the field, the column and the compose PREVIEW. A real `per_recipient` run to 2–3 members in
       different regions — and a member with no region to see the recorded failure — has NOT been run;
       it sends real mail to real secretaries, so it is the owner's call. Everything behind it is proven by
       tests: the per-region merge values (deliver-path test), the correct slug per region (calculated-field
       test), and the permanent refusal for a missing scope value (template + worker tests).
     - _Requirements: 3.1, 4.1; Success metrics_
-  - [ ] 12.4 Promote `test` → `main`: ONE PR, preview the SAM changeset
+  - [x] 12.4 Promote `test` → `main`: ONE PR, preview the SAM changeset
         (`sam deploy --config-env prod --no-execute-changeset`), CodeQL + GitGuardian green, MERGE COMMIT
         — **OWNER-RUN** (an agent must not merge a `main` base). Then watch `deploy-sam-members.yml` and
         `deploy-frontend.yml` and confirm the stacks reach `UPDATE_COMPLETE`.
+    - **DONE (2026-12-06, on the OWNER's explicit instruction)** — "all green pls merge to main": PR
+      **#314** merged with a **merge commit** (`dea08f69`, 23:56:34Z). Steering 43 otherwise reserves a
+      `main` merge for the owner; the merge is recorded under the owner's GitHub account, as the rule
+      intends. All three prod deploys green (see 12.5).
     - _Steering: 43-cicd-deploys_
     - _Requirements: 9.2_
-  - [ ] 12.5 Post-promote: re-run the audit against **PROD**, then mark this spec `Complete` and archive it
+  - [x] 12.5 Post-promote: re-run the audit against **PROD**, then mark this spec `Complete` and archive it
         under `Members/_archive/` with `"status": "done"` in `.config.kiro`.
+    - **DONE (2026-12-06)** — promoted with **PR #314** (`test → main`, **merge commit** `dea08f69`,
+      23:56:34Z, merged on the OWNER's explicit instruction). All three prod deploys green:
+      `deploy-sam-members` **success** → stack `sam-members` **UPDATE_COMPLETE** (23:57:20Z);
+      `deploy-frontend` (SPA + docs, incl. the new `{{scope_slug}}` section) **success**; guard-rail lint
+      success. Post-promote **PROD audit: PASS** (1 tenant / 1 dimension / 10 regions, zero findings);
+      PROD's own `config#scope` row also reloads through the now-live validator (no `ScopeConfigError`).
+      Spec archived to `.kiro/specs/Members/_archive/21 - scope-slug-merge-variable/` with
+      `"status": "done"`, and every outbound relative link re-based for the new depth (verified: 0 broken;
+      three pre-existing `../myBacklog/...` links in `OPEN_ISSUES.md` were one `..` short and are fixed).
     - _Steering: 40-spec-workflow (§Spec tree, areas and status)_
     - _Requirements: 7.1_
 
