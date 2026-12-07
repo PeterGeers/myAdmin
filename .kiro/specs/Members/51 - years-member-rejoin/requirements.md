@@ -8,7 +8,7 @@
 - Origin: [`yrs-member-earlier-members.md`](yrs-member-earlier-members.md) (moved here from
   `myBacklog/`) — the backlog note and its chosen variant (A: admin-entered previous years, no
   accumulation machinery).
-- Precedent / companion: `.kiro/specs/Members/50 - memberships/` — the last Members
+- Precedent / companion: `.kiro/specs/Members/_archive/50 - memberships/` — the last Members
   calculated-field feature (registry extension → read-path enrichment → resolved-config surface →
   paired tests). This spec follows the same shape.
 - Governing steering: `35-sam-module-architecture-sam.md` (module layering; the module owns its own

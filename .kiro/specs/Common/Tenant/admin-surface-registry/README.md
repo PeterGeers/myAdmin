@@ -182,7 +182,7 @@ Storage is "one choice relevant for many modules that store objects." Architectu
 
 - **Config & parameters:** `.kiro/steering/36-config-and-parameters.md` — "config-value selects a
   registered strategy" (the resolver shape Storage rides).
-- **Typed-vs-raw namespace editor model:** `.kiro/specs/Members/01 - members-config-projection-and-cleanup/Parameter redesign/analysis.md` §2.4 — *the reference in the framing above points at the older `Members/Parameter redesign/` path, which has since moved.*
+- **Typed-vs-raw namespace editor model:** `.kiro/specs/Members/_archive/01 - members-config-projection-and-cleanup/Parameter redesign/analysis.md` §2.4 — *the reference in the framing above points at the older `Members/Parameter redesign/` path, which has since moved.*
 - **Optional functions:** `.kiro/specs/Common/Tenant/tenant-optional-functions/` (`FUNCTION_REGISTRY`) — the *within-module* toggle layer; this spec is the *which-surfaces* layer.
 - **Storage routing:** `backend/src/services/storage_resolver.py`; `.kiro/specs/FIN/provider-aware-folder-routes/`.
 - **Frontend conventions:** `.kiro/steering/32-frontend-ui.md`; **CI/CD:** `.kiro/steering/43-cicd-deploys.md`.

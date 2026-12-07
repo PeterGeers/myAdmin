@@ -90,7 +90,7 @@ systematic going forward.
   explicitly states "there is NO Terraform workflow" and "Infrastructure/data migration is manual"
   — this is the data-migration analogue of that gap).
 - **Relates to:** the Flask `#database` migration runner (the plane this mirrors); spec
-  `Members/02 - members-config-sam-owned-write-path` (its per-record TEST→PROD cutover is a manual
+  `Members/_archive/02 - members-config-sam-owned-write-path` (its per-record TEST→PROD cutover is a manual
   precursor of exactly this); the "Secret & config management is inconsistent across planes"
   backlog item (same "promote TEST config/data to PROD" theme — that item notes a manual
   local→Railway copy of `members.*` rows was needed for the same class of reason).

@@ -139,7 +139,7 @@ through a one-directional MySQL→DynamoDB projection.**
 
 Recorded per the steering 40 governance definition-of-done, prompted by
 `.kiro/specs/Common/Tenant/admin-surface-registry/` together with the Members config-plane work
-(`.kiro/specs/Members/02 - members-config-sam-owned-write-path/`).
+(`.kiro/specs/Members/_archive/02 - members-config-sam-owned-write-path/`).
 
 The Decision above states that the sync is the sole writer of the projection table and that the
 module plane *"never writes the projection or MySQL"*. **The first half is superseded**: three
