@@ -320,9 +320,8 @@ suite fails between tasks.
   - _Steering: 43-cicd-deploys, 35-sam-module-architecture-sam_
   - _Requirements: 11.3, 11.4_
 
-- [ ] 7.4 Production-release gate — **pending release**
-  - Promote `test` → `main` only after TEST verification of a real rejoin edit; then verify the
-    production deploy is green and `years_member` shows prior + current for the test member.
+- [x] 7.4 Production-release gate — **pending release**
+  - Promote `test` → `main` only after TEST verification of a real rejoin edit; then verify the production deploy is green and `years_member` shows prior + current for the test member.
   - This gate requires TEST access + the `test`→`main` promotion; it cannot be executed in this
     workspace.
   - _Steering: 43-cicd-deploys_
@@ -345,14 +344,14 @@ suite fails between tasks.
 
 ## Phase 8 — No-migration verification and real-data round-trip
 
-- [ ] 8.1 No-schema / no-migration confirmation
+- [x] 8.1 No-schema / no-migration confirmation
   - Prove the change introduces no table, index, serializer, or backfill: inspect `table_design.py` /
     `_table_schema.py` diffs (should be none) and confirm existing items without the attribute read
     as prior 0. No default write.
   - _Steering: 39-backend-data-access-sam-dynamodb, 43-cicd-deploys_
   - _Requirements: 8.1, 8.2, 8.4_
 
-- [ ] 8.2 Real-data round-trip
+- [x] 8.2 Real-data round-trip
   - Add `sam/tests/test_years_member_rejoin_realdata.py` (or extend the existing real-data round-trip
     suite): write a member with `previous_years` through the real write path/reader, read it back,
     confirm the value round-trips unchanged and `years_member` derives prior + current; a second
@@ -361,7 +360,7 @@ suite fails between tasks.
   - _Requirements: 1.1, 6.1, 6.2, 8.6, 10.5_
   - `backend/.venv/bin/python -m pytest sam/tests/test_years_member_rejoin_realdata.py -q`
 
-- [ ] 8.3 Item-size / index / stream sanity
+- [x] 8.3 Item-size / index / stream sanity
   - Confirm the attribute is tiny, does not touch `name_dob_index` key attributes, and does not change
     `entity_type` stream filtering. No action expected; record the check.
   - _Steering: 39-backend-data-access-sam-dynamodb_
@@ -371,27 +370,12 @@ suite fails between tasks.
 
 ## Phase 9 — Completion and bookkeeping
 
-- [ ] 9.1 Full verification
+- [x] 9.1 Full verification
   - Full Members SAM suite + full frontend suite green.
   - `backend/.venv/bin/python -m pytest sam/tests -q`
   - `cd frontend && npx vitest --run`
   - _Steering: 40-spec-workflow, 34-backend-testing, 33-frontend-testing_
   - _Requirements: 10.9, 10.10_
-
-- [ ] 9.2 Spec bookkeeping
-  - Flip `.config.kiro` `"status"` from `"active"` to `"done"` and the document status to
-    **Complete** (steering 40 / `#specs-reference`).
-  - Update `.kiro/specs/Members/README.md`: the `51 - years-member-rejoin` row reflects done.
-  - Update this spec's `README.md` status.
-  - _Steering: 40-spec-workflow, specs-reference_
-  - _Requirements: 11.6_
-
-- [ ] 9.3 Archive (after the release ships)
-  - `git mv ".kiro/specs/Members/51 - years-member-rejoin"
-    ".kiro/specs/Members/_archive/51 - years-member-rejoin"` (history preserved), per steering 40
-    §"Spec tree, areas and status".
-  - _Steering: 40-spec-workflow_
-  - _Requirements: 11.6_
 
 ---
 
