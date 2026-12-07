@@ -7,7 +7,7 @@
   one-directional MySQL→DynamoDB projection — the tenant `public_prefix` rides that projection,
   read-only, no new writer), ADR 0008 (public unauthenticated intake on the SAM edge — the
   token-less public-endpoint fence this platform's public `GET`/`POST {slug}` reuse). Introduced
-  by spec `.kiro/specs/Members/14 - public-pages-multi-tenant-serving/`
+  by spec `.kiro/specs/Members/_archive/14 - public-pages-multi-tenant-serving/`
   (`requirements.md` R1/R3/R4/R7/R8, `design.md` Overview + D-SLUG + D-RENDER, R8 governance task).
 
 ## Context
@@ -173,7 +173,7 @@ NOT touched by this spec.
   store; share the mechanism, not the store), `.kiro/steering/20-platform-architecture.md`,
   `.kiro/steering/43-cicd-deploys.md` (Terraform plan-first, owner-run cutover — the gated live
   write).
-- **Spec:** `.kiro/specs/Members/14 - public-pages-multi-tenant-serving/` — `requirements.md`
+- **Spec:** `.kiro/specs/Members/_archive/14 - public-pages-multi-tenant-serving/` — `requirements.md`
   R1 (page-as-unit per plane), R2 (tenant prefix), R3 (shared publish contract + open `kind` set),
   R4 (slug uniqueness gate), R7 (shared rendering library), R8 (this ADR + governance); `design.md`
   Overview (four contracts), the "Withdrawn open questions (were OQ1/OQ2)" section, D-SLUG, D-RENDER.

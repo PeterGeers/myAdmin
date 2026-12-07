@@ -201,8 +201,8 @@ the tenant's entitlements and the caller's roles.
 - Re-gating `advanced` to SysAdmin (explicitly deferred — see Requirement 7.3).
 - Any entitlement behaviour change: `consumes` is a *display/scoping* declaration only; it never auto-activates a module.
 - Rewriting `useTenantModules` or `GET /api/tenant/modules` (both kept, backwards compatible).
-- The Members dual-surface cleanup itself (owned by `Members/01 - members-config-projection-and-cleanup`; this spec only consumes the typed-namespace rule).
-- Re-cutting any namespace between config owners: the `members.*` cutover is owned by `Members/02 - members-config-sam-owned-write-path`. This spec only *respects* the resulting boundary.
+- The Members dual-surface cleanup itself (owned by `Members/_archive/01 - members-config-projection-and-cleanup`; this spec only consumes the typed-namespace rule).
+- Re-cutting any namespace between config owners: the `members.*` cutover is owned by `Members/_archive/02 - members-config-sam-owned-write-path`. This spec only *respects* the resulting boundary.
 - Per-surface permission tuning beyond the `role` kind (no new RBAC model).
 
 ## Dependencies
@@ -217,7 +217,7 @@ the tenant's entitlements and the caller's roles.
 | Steering `36-config-and-parameters.md` | "Config chooses, code runs" resolver rule |
 | Steering `32-frontend-ui.md` | Table/modal/i18n conventions for the dashboard |
 | Steering `40-spec-workflow.md`, `43-cicd-deploys.md` | Spec trio shape; CI/CD tasks and all-planes delivery |
-| `Members/02 - members-config-sam-owned-write-path` | The settled module-plane ownership of `config#fields` / `config#scope` / `config#mail`; the source of the "Advanced offers no write path for any `members.*` key" rule |
+| `Members/_archive/02 - members-config-sam-owned-write-path` | The settled module-plane ownership of `config#fields` / `config#scope` / `config#mail`; the source of the "Advanced offers no write path for any `members.*` key" rule |
 | `backend/src/services/projection_sync.py` | Today emits **zero** `config#*` rows (split ownership) — the fact this spec's Advanced rule depends on |
 | `backend/src/services/members_config_validation.py` + `sam/members/domain/fixed_fields.py` | The existing cross-plane vocabulary guard this spec's `typed_editor` guard mirrors |
 | `docs/decisions/0003` (platform base + `backing` contract) | The registry shape the `admin` block extends |

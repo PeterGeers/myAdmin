@@ -5,7 +5,7 @@
 - Companion requirements: [`requirements.md`](requirements.md) (R1–R12).
 - Origin: [`yrs-member-earlier-members.md`](yrs-member-earlier-members.md) (moved from
   `myBacklog/`; Variant A).
-- Precedent: `.kiro/specs/Members/50 - memberships/` (calculated-field registry + read-path +
+- Precedent: `.kiro/specs/Members/_archive/50 - memberships/` (calculated-field registry + read-path +
   resolved-config + paired tests).
 - Governing steering: `35-sam-module-architecture-sam.md`, `38-sam-module-field-config.md`,
   `39-backend-data-access-sam-dynamodb.md`, `30-backend-api-flask-mysql.md`, `32-frontend-ui.md`,
@@ -383,7 +383,7 @@ cd frontend && npx vitest --run src/__tests__/membersConfig-translations.test.ts
 
 - Origin/backlog: [`yrs-member-earlier-members.md`](yrs-member-earlier-members.md) (source; variant
   chosen; co-located in this spec folder).
-- Precedent: `.kiro/specs/Members/50 - memberships/` (calculated field + read path + i18n pattern).
+- Precedent: `.kiro/specs/Members/_archive/50 - memberships/` (calculated field + read path + i18n pattern).
 - Field model: `.kiro/steering/38-sam-module-field-config.md` (Fixed vs Calculated; classification
   table).
 - Data access: `.kiro/steering/39-backend-data-access-sam-dynamodb.md` (bare member item; no new
