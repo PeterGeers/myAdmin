@@ -326,6 +326,20 @@ export interface AdHocMailBody {
   label_options?: Partial<StoredLabelOptions> | null;
   recipient_field?: string | null;
   /**
+   * Explicit operation knobs (design D1): target one|rows|list, merge per_target|single|none.
+   * Optional — when omitted the backend derives them from `mode` (backward-compatible).
+   */
+  target?: 'one' | 'rows' | 'list';
+  merge?: 'per_target' | 'single' | 'none';
+  /**
+   * The compose-provided CC list (R6). Addresses; a `{{…}}` placeholder is allowed and rendered
+   * per recipient on-plane (e.g. `secretaris.{{scope_slug}}@h-dcn.nl`). The worker de-dupes it
+   * against To + the tenant default.
+   */
+  cc?: string[];
+  /** The named result row for target 'one' + merge 'single' (member id); omitted → first row. */
+  single_row_id?: string | null;
+  /**
    * The composed subject, as plain text. Carried alongside `body_html` so an
    * ad-hoc compose that is NOT backed by a stored `template_id` still transmits
    * the user's authored message (not only the template renders it server-side).

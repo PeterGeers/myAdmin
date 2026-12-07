@@ -149,6 +149,7 @@ const MemberPivotViews: React.FC<MemberPivotViewsProps> = ({
   // sees (findings: "table filters do not limit the export"). Defaults to the
   // full result until the table reports its filtered set.
   const [visibleRows, setVisibleRows] = useState<Record<string, unknown>[]>([]);
+  const [selectedRows, setSelectedRows] = useState<Record<string, unknown>[]>([]);
 
 
   // The modal-open state (mail / delivery / deliver-now / schedule / labels / library /
@@ -424,6 +425,7 @@ const MemberPivotViews: React.FC<MemberPivotViewsProps> = ({
             resultConfig={resultConfig}
             isExecuting={isExecuting}
             onVisibleRowsChange={setVisibleRows}
+            onSelectionChange={setSelectedRows}
             columnLabels={columnLabels}
             capabilities={capabilities}
             mailEnabled={mailEnabled}
@@ -451,6 +453,7 @@ const MemberPivotViews: React.FC<MemberPivotViewsProps> = ({
         result={result}
         columnLabels={columnLabels}
         exportRows={exportRows}
+        selection={selectedRows}
         mailEnabled={mailEnabled}
         canGenerateLabels={canGenerateLabels}
         labelTemplates={labelTemplates}

@@ -41,6 +41,8 @@ export interface MemberPivotResultActionsProps {
   isExecuting: boolean;
   /** The result table reports its post-filter visible rows here (drives exports). */
   onVisibleRowsChange: (rows: Record<string, unknown>[]) => void;
+  /** Optional: the table reports its SELECTED visible rows (member mail targets) here. */
+  onSelectionChange?: (rows: Record<string, unknown>[]) => void;
   /** name→localized label map for the result columns (headers + CSV headers). */
   columnLabels: Record<string, string>;
   /** The caller's capability flags (gates the export-actions slot). */
@@ -71,6 +73,7 @@ const MemberPivotResultActions: React.FC<MemberPivotResultActionsProps> = ({
   resultConfig,
   isExecuting,
   onVisibleRowsChange,
+  onSelectionChange,
   columnLabels,
   capabilities,
   mailEnabled,
@@ -91,6 +94,8 @@ const MemberPivotResultActions: React.FC<MemberPivotResultActionsProps> = ({
         hideExportMenu
         onVisibleRowsChange={onVisibleRowsChange}
         columnLabels={columnLabels}
+        selectable={Boolean(onSelectionChange)}
+        onSelectionChange={onSelectionChange}
       />
 
       {capabilities.canExport && (

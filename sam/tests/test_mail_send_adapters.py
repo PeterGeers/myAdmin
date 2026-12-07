@@ -120,6 +120,48 @@ class TestSesBotoSender:
         # no config set attached when blank
         assert "ConfigurationSetName" not in call
 
+    def test_simple_send_with_cc_sets_capacity_cc_addresses(self):
+        client = FakeSesClient()
+        sender = SesBotoSender(client=client, configuration_set="")
+        sender.send(
+            from_address="noreply@tenant.example",
+            recipients=["a@example.com"],
+            cc=["cc@example.com"],
+            subject="Hi",
+            body_html="<p>Hi</p>",
+        )
+        assert client.send_email_calls[0]["Destination"]["CcAddresses"] == [
+            "cc@example.com"
+        ]
+
+    def test_simple_send_without_cc_omits_cc_addresses(self):
+        client = FakeSesClient()
+        sender = SesBotoSender(client=client, configuration_set="")
+        sender.send(
+            from_address="noreply@tenant.example",
+            recipients=["a@example.com"],
+            subject="Hi",
+            body_html="<p>Hi</p>",
+        )
+        assert "CcAddresses" not in client.send_email_calls[0]["Destination"]
+
+    def test_attachment_send_with_cc_sets_header_and_destinations(self):
+        client = FakeSesClient()
+        sender = SesBotoSender(client=client, configuration_set="")
+        sender.send(
+            from_address="noreply@tenant.example",
+            recipients=["a@example.com"],
+            cc=["cc@example.com"],
+            subject="Hi",
+            body_html="<p>Hi</p>",
+            attachments=[
+                {"filename": "f.csv", "content": b"a\n1\n", "content_type": "text/csv"}
+            ],
+        )
+        call = client.send_raw_email_calls[0]
+        assert "Cc: cc@example.com" in call["RawMessage"]["Data"]
+        assert call["Destinations"] == ["a@example.com", "cc@example.com"]
+
     def test_simple_send_omits_reply_to_when_none(self):
         client = FakeSesClient()
         sender = SesBotoSender(client=client, configuration_set="")

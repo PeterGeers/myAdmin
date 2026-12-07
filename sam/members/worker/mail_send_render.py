@@ -24,7 +24,11 @@ from sam.members.domain.application_notification import (
 
 logger = logging.getLogger(__name__)
 
-from sam.members.domain.template import ScopeSlugUnresolved
+from sam.members.domain.template import (
+    ScopeSlugUnresolved,
+    merge_placeholders,
+    render_with_merge,
+)
 
 from ._mail_send_shared import (
     DEFAULT_EXPORT_FILENAME,
@@ -55,6 +59,69 @@ class MailRenderMixin:
         raise MailSendPermanent(
             f"job {envelope.get('job_id')!r} has unknown delivery mode {mode!r}"
         )
+
+    def _template_cc(self, envelope: Mapping[str, Any]) -> list[str]:
+        """The stored per-template CC addresses (metadata only), or ``[]`` (R6, design D5)."""
+        getter = getattr(self._templates, "template_cc", None)
+        template_id = envelope.get("template_id")
+        if not template_id or not callable(getter):
+            return []
+        try:
+            return list(getter(str(envelope.get("tenant_id") or ""), str(template_id)))
+        except Exception:  # a metadata miss must not crash; fall back to the default CC
+            logger.warning("mail-send worker: template cc lookup failed for %s", template_id)
+            return []
+
+    def _resolve_cc(
+        self, envelope: Mapping[str, Any], recipients: Sequence[str]
+    ) -> tuple[str, ...]:
+        """Assemble + render the job's final CC list (design D5/D6).
+
+        Precedence: compose ``cc`` > per-template ``cc`` > tenant ``cc_default``. Each entry is
+        mail-merged with the job's ``merge_values``; a reference to a placeholder that does not
+        resolve refuses the job (``MailSendPermanent``, R7.5 — never a blank local-part). The
+        rendered CC is de-duped against To + internally (a CC never duplicates a To recipient).
+        """
+        base = list(self._clean_recipients(envelope.get("cc")))
+        if not base:
+            base = self._template_cc(envelope)
+        if not base:
+            base = list(self._clean_recipients(envelope.get("cc_default")))
+        if not base:
+            return ()
+        merge_values = envelope.get("merge_values") or {}
+        if not isinstance(merge_values, Mapping):
+            merge_values = {}
+        rendered: list[str] = []
+        for entry in base:
+            template = str(entry).strip()
+            if not template:
+                continue
+            keys = merge_placeholders(template)
+            missing: list[str] = []
+            for key in keys:
+                value = merge_values.get(key)
+                if value is None or (isinstance(value, str) and not value.strip()):
+                    missing.append(key)
+            if missing:
+                raise MailSendPermanent(
+                    f"job {envelope.get('job_id')!r} cc references unresolvable placeholder(s) "
+                    f"{', '.join(missing)} — refusing to send a blank cc address"
+                )
+            rendered.append(render_with_merge(template, merge_values))
+        to_lower = {str(r).strip().lower() for r in recipients}
+        out: list[str] = []
+        seen: set[str] = set()
+        for addr in rendered:
+            clean = (addr or "").strip()
+            if not clean:
+                continue
+            key = clean.lower()
+            if key in to_lower or key in seen:
+                continue
+            seen.add(key)
+            out.append(clean)
+        return tuple(out)
 
     def _render_per_recipient(
         self, envelope: Mapping[str, Any]

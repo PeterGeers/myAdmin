@@ -380,6 +380,7 @@ def test_write_config_mail_is_persisted_end_to_end(repo):
         "mail_domain": "h-dcn.nl",
         "mail_local_part": "info",
         "mail_reply_to_default": "reply@h-dcn.nl",
+        "mail_cc_default": "secretaris@h-dcn.nl",
     }
     resp = app.handler(_event("mail", body=body))
     assert resp["statusCode"] == 200
@@ -388,6 +389,7 @@ def test_write_config_mail_is_persisted_end_to_end(repo):
     assert attrs["mail_enabled"] is True
     assert attrs["mail_domain"] == "h-dcn.nl"
     assert attrs["mail_reply_to_default"] == "reply@h-dcn.nl"
+    assert attrs["mail_cc_default"] == "secretaris@h-dcn.nl"
 
 
 def test_write_config_mail_empty_body_persists_fail_closed(repo):

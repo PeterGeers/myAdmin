@@ -165,6 +165,29 @@ Export and mail operate on the rows you currently **see** in the result table. I
 !!! tip
 The PDF address labels are only available if your tenant has mapped the address fields (name, street, postal code, city, country). If that mapping is missing, CSV export still works.
 
+### Mailing: recipients, Cc and templates
+
+In the mail dialog you first choose **who** to send to:
+
+- **Each member (personalized)** — one mail per selected member, filled with that member's values (default);
+- **One message to addresses** — one mail to the addresses you type under **External recipients** (e.g. a handling agent). Typing external addresses or choosing an attachment (CSV/PDF) automatically makes it one message.
+
+If you select specific members in the result table (the checkboxes), you mail **only those members**; with no selection you mail the whole (filtered) result set.
+
+**Cc (copy).** In the **Cc** field you give addresses that get a copy of every message. You can also use `{{scope_slug}}`, e.g. `secretaris.{{scope_slug}}@h-dcn.nl`: then the **regional secretary of each member** receives that member's copy. A Cc may never contain a member field (privacy); only fixed addresses or `{{scope_slug}}`.
+
+**Templates and default Cc.** A Cc can also be set at three layers (precedence: mail dialog → template → tenant default):
+
+1. in the **mail dialog** (above);
+2. on a **stored template** (the **Cc** field in the template);
+3. as your tenant's **default Cc** (Members config → Mail).
+
+!!! warning
+A Cc in a 1:1 send means one copy **per member**. Sending to 60 members with a fixed Cc `office@…` delivers 60 copies to `office@…`. Prefer `{{scope_slug}}` so each regional secretary only gets copies of their own members.
+
+!!! info
+Duplicate Cc addresses (and a Cc equal to the recipient) are removed automatically. Per message the SES limit of 50 recipients applies to **To + Cc** combined.
+
 ## Permissions
 
 | Permission                           | What the user can do                                               |

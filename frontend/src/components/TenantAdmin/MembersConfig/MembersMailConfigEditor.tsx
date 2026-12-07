@@ -288,6 +288,36 @@ export const MembersMailConfigEditor: React.FC<Props> = ({ tenant }) => {
                   )}
                 </Field>
 
+                {/* mail_cc_default — optional per-message CC default (R6). */}
+                <Field name="mail_cc_default">
+                  {({ field, form }: FieldProps<string, MailFormValues>) => (
+                    <FormControl
+                      isInvalid={
+                        !!form.errors.mail_cc_default &&
+                        !!form.touched.mail_cc_default
+                      }
+                    >
+                      <FormLabel>
+                        {t('Standaard Cc', 'Default Cc')}
+                      </FormLabel>
+                      <Input
+                        {...field}
+                        placeholder="secretaris@h-dcn.nl"
+                        data-testid="members-mail-config-cc-default"
+                      />
+                      <FormHelperText>
+                        {t(
+                          'Kopieer elk bericht naar deze adressen wanneer er geen Cc is opgegeven (optioneel).',
+                          'Copy every message to these addresses when no Cc is supplied (optional).',
+                        )}
+                      </FormHelperText>
+                      <FormErrorMessage data-testid="members-mail-config-cc-default-error">
+                        {form.errors.mail_cc_default}
+                      </FormErrorMessage>
+                    </FormControl>
+                  )}
+                </Field>
+
                 {/* application_consent_notice — optional bilingual versioned notice. */}
                 <Box borderTopWidth="1px" borderColor="gray.700" pt={4}>
                   <Heading size="sm" mb={3} color="gray.300">

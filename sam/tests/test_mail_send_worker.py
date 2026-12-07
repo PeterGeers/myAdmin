@@ -68,6 +68,7 @@ class FakeSes:
         from_address,
         reply_to=None,
         recipients,
+        cc=(),
         subject,
         body_html,
         attachments=None,
@@ -78,6 +79,7 @@ class FakeSes:
                 "from_address": from_address,
                 "reply_to": reply_to,
                 "recipients": list(recipients),
+                "cc": list(cc),
                 "subject": subject,
                 "body_html": body_html,
                 "attachments": list(attachments or []),
@@ -389,6 +391,52 @@ class TestIdempotentRedelivery:
 
 
 # ── SES rate-limit → raises retryable (DLQ path); permanent → raises permanent ───────────
+
+
+class TestCcResolution:
+    """R6 / design D6: the worker assembles, renders, de-dupes and caps the CC list."""
+
+    def test_cc_is_rendered_with_merge_values_and_sent(self):
+        ses = FakeSes()
+        env = _per_recipient_envelope()
+        env["cc"] = ["secretaris.{{first_name}}@h-dcn.nl"]
+        _worker(ses=ses, templates=FakeTemplates()).process(env)
+        assert ses.sends[0]["cc"] == ["secretaris.Ava@h-dcn.nl"]
+
+    def test_cc_is_de_duped_against_to(self):
+        ses = FakeSes()
+        env = _per_recipient_envelope()
+        env["cc"] = ["ava@example.com"]  # the same address as To
+        _worker(ses=ses, templates=FakeTemplates()).process(env)
+        assert ses.sends[0]["cc"] == []
+
+    def test_cc_falls_back_to_tenant_default(self):
+        # FakeTemplates exposes no `template_cc`, so after compose cc (absent) the tenant default
+        # (cc_default) is the next layer used.
+        ses = FakeSes()
+        env = _per_recipient_envelope()
+        env["cc_default"] = ["office@h-dcn.nl"]
+        _worker(ses=ses, templates=FakeTemplates()).process(env)
+        assert ses.sends[0]["cc"] == ["office@h-dcn.nl"]
+
+    def test_cc_unresolvable_placeholder_is_permanent(self):
+        ses = FakeSes()
+        env = _per_recipient_envelope()
+        env["cc"] = ["secretaris.{{missing_key}}@h-dcn.nl"]
+        with pytest.raises(MailSendPermanent):
+            _worker(ses=ses, templates=FakeTemplates()).process(env)
+        assert ses.sends == []
+
+    def test_to_plus_cc_over_limit_is_permanent(self):
+        ses = FakeSes()
+        env = _to_fixed_envelope()
+        env["recipients"] = ["a@example.com"]
+        env["cc_default"] = [
+            f"c{i}@example.com" for i in range(MAX_RECIPIENTS_PER_MESSAGE)
+        ]
+        with pytest.raises(MailSendPermanent):
+            _worker(ses=ses).process(env)
+        assert ses.sends == []
 
 
 class TestSesLimitHandling:

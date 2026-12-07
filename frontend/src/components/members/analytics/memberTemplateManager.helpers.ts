@@ -33,6 +33,8 @@ export interface DraftState {
   name: string;
   /** MAIL content: per-language subject + body. */
   languages: Record<Lang, { subject: string; body_html: string }>;
+  /** MAIL CC (R6): raw editor text; parsed into the request `cc` on save. */
+  cc: string;
   /** LABEL content: ordered lines, each an ordered list of 1+ field keys. */
   lines: string[][];
 }
@@ -47,6 +49,7 @@ export function emptyDraft(kind: TemplateKind = 'mail'): DraftState {
       nl: { subject: '', body_html: '' },
       en: { subject: '', body_html: '' },
     },
+    cc: '',
     lines: [[]],
   };
 }
@@ -73,7 +76,14 @@ export function draftFromTemplate(tpl: MemberTemplateDto): DraftState {
   // Clone the lines so editing the draft never mutates the DTO; seed one empty line if absent.
   const lines =
     tpl.lines && tpl.lines.length > 0 ? tpl.lines.map((line) => [...line]) : [[]];
-  return { templateId: tpl.template_id, kind, name: tpl.name, languages, lines };
+  return {
+    templateId: tpl.template_id,
+    kind,
+    name: tpl.name,
+    languages,
+    cc: (tpl.cc ?? []).join(', '),
+    lines,
+  };
 }
 
 /**
@@ -93,5 +103,25 @@ export function draftToInput(draft: DraftState): MemberTemplateInput {
       languages[lang] = { subject: variant.subject, body_html: variant.body_html };
     }
   }
-  return { name: draft.name.trim(), languages };
+  const cc = parseTemplateCc(draft.cc);
+  return {
+    name: draft.name.trim(),
+    languages,
+    ...(cc.length ? { cc } : {}),
+  };
+}
+
+/** Split a raw CC editor string into a clean, de-duped address list (R6). */
+export function parseTemplateCc(raw: string): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const token of (raw ?? '').split(/[\s,;]+/)) {
+    const a = token.trim();
+    if (!a) continue;
+    const k = a.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(a);
+  }
+  return out;
 }

@@ -174,6 +174,7 @@ class TemplateEntry:
     name: str
     languages: Mapping[str, TemplateLanguage] = field(default_factory=dict)
     merge_fields: Sequence[str] = field(default_factory=tuple)
+    cc: Sequence[str] = field(default_factory=tuple)
     logo_asset_ref: str | None = None
     origin: str = "user"
     created_by: str = ""
@@ -295,6 +296,18 @@ class TemplateEntry:
                     )
                     break
 
+        if not isinstance(self.cc, (list, tuple)):
+            errors["cc"] = FieldError(
+                code="cc", detail="cc must be a list of address strings"
+            )
+        else:
+            for addr in self.cc:
+                if not isinstance(addr, str) or not addr.strip():
+                    errors["cc"] = FieldError(
+                        code="cc", detail="every cc entry must be a non-blank string"
+                    )
+                    break
+
         if self.origin not in TEMPLATE_ORIGINS:
             errors["origin"] = FieldError(
                 code=TEMPLATE_ORIGIN,
@@ -337,6 +350,10 @@ class TemplateEntry:
             item["kind"] = self.kind
         if self.lines:
             item["lines"] = [list(line) for line in self.lines]
+        # `cc` is ADDITIVE (R6): a template without a CC serializes EXACTLY as before, so existing
+        # mail items are byte-identical and round-trip unchanged.
+        if self.cc:
+            item["cc"] = [str(a) for a in self.cc]
         return item
 
     @classmethod
@@ -385,12 +402,20 @@ class TemplateEntry:
                 if isinstance(line, (list, tuple)):
                     lines.append([str(k) for k in line if isinstance(k, str) and k])
 
+        raw_cc = item.get("cc")
+        cc = (
+            [str(a) for a in raw_cc if isinstance(a, str) and a]
+            if isinstance(raw_cc, (list, tuple))
+            else []
+        )
+
         return cls(
             tenant_id=item.get("tenant_id", ""),
             template_id=item.get("template_id", ""),
             name=item.get("name", ""),
             languages=languages,
             merge_fields=merge_fields,
+            cc=tuple(cc) if cc else (),
             logo_asset_ref=logo if isinstance(logo, str) and logo else None,
             origin=origin if isinstance(origin, str) and origin else "user",
             created_by=created_by if isinstance(created_by, str) else "",

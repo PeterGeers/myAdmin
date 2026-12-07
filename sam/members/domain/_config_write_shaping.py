@@ -334,6 +334,18 @@ class ConfigWriteShapingMixin:
         if isinstance(reply_to, str) and reply_to.strip():
             attributes["mail_reply_to_default"] = reply_to
 
+        # CC default (R6): optional tenant-authored address(es) for a per-message CC when the
+        # compose / template supplies none. Mirrors mail_reply_to_default — omit when blank so the
+        # send path falls back to NO cc. Accepts a string OR a list (joined for storage); the
+        # resolver splits the stored string back into addresses.
+        cc_default = body.get("mail_cc_default")
+        if isinstance(cc_default, (list, tuple)):
+            cc_default = ", ".join(
+                e.strip() for e in cc_default if isinstance(e, str) and e.strip()
+            )
+        if isinstance(cc_default, str) and cc_default.strip():
+            attributes["mail_cc_default"] = cc_default.strip()
+
         # Embed origins (Task 5.1, R5.2): ONE tenant-authored list `application_embed_origins`
         # that later feeds TWO distinct enforcement points — the CloudFront form's CSP
         # `frame-ancestors` (task 5.2) AND the SAM public API CORS `Access-Control-Allow-Origin`

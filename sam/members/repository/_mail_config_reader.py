@@ -170,6 +170,22 @@ class _MailConfigReadMixin:
             return reply_to
         return None
 
+    def get_mail_cc_default(self, tenant_id: str) -> str | None:
+        """Return the tenant's projected ``mail_cc_default`` from ``config#mail`` (R6).
+
+        The OPTIONAL tenant-authored CC address(es) used as the LOWEST-precedence CC layer when a
+        send supplies neither a compose CC nor a template CC. Absent row / missing attribute /
+        non-string or blank value → ``None`` (no default CC), never raises. The send path splits a
+        returned string into addresses via ``MailSenderResolver.resolve_cc_default``.
+        """
+        row = self._find_config_row(tenant_id, _CONFIG_ID_MAIL)
+        if row is None:
+            return None
+        cc_default = row.get("mail_cc_default")
+        if isinstance(cc_default, str) and cc_default.strip():
+            return cc_default
+        return None
+
     def get_application_embed_origins(self, tenant_id: str) -> list[str]:
         """Return the tenant's projected ``application_embed_origins`` from ``config#mail`` (R5.2).
 
@@ -342,6 +358,9 @@ class _MailConfigReadMixin:
         reply_to = self.get_mail_reply_to_default(tenant_id)
         if reply_to is not None:
             body["mail_reply_to_default"] = reply_to
+        cc_default = self.get_mail_cc_default(tenant_id)
+        if cc_default is not None:
+            body["mail_cc_default"] = cc_default
         consent_notice = self.get_consent_notice(tenant_id)
         if consent_notice is not None:
             body["consent_notice"] = consent_notice

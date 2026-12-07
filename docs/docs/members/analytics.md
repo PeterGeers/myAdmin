@@ -165,6 +165,29 @@ Export en mail werken op de rijen die je op dat moment in de resultaattabel **zi
 !!! tip
 De PDF-adresetiketten zijn alleen beschikbaar als je tenant de adresvelden heeft gekoppeld (naam, straat, postcode, plaats, land). Ontbreekt die koppeling, dan werkt de CSV-export nog gewoon.
 
+### Mailen: ontvangers, Cc en sjablonen
+
+In het mailvenster kies je eerst **aan wie** je stuurt:
+
+- **Elk lid apart (persoonlijk)** — één mail per geselecteerd lid, met de gegevens van dat lid ingevuld (standaard);
+- **Eén bericht naar adressen** — één mail naar de adressen die je bij **Externe ontvangers** typt (bijvoorbeeld een behandelaar). Typ je externe adressen of kies je een bijlage (CSV/PDF), dan wordt dit automatisch één bericht.
+
+Selecteer je in de resultaattabel specifieke leden (de selectievakjes), dan mail je **alleen die leden**; selecteer je niets, dan mail je de hele (gefilterde) resultaatset.
+
+**Cc (kopie).** In het veld **Cc** geef je adressen op die van elk bericht een kopie krijgen. Je kunt daar ook `{{scope_slug}}` gebruiken, bijvoorbeeld `secretaris.{{scope_slug}}@h-dcn.nl`: dan krijgt de **regiosecretaris van elk lid** de kopie van dat lid. Een Cc mag nooit een ledenveld bevatten (privacy); alleen vaste adressen of `{{scope_slug}}`.
+
+**Sjablonen en standaard-Cc.** Een Cc kan op drie lagen staan (voorrang: mailvenster → sjabloon → tenantstandaard):
+
+1. in het **mailvenster** (hierboven);
+2. op een **opgeslagen sjabloon** (veld **Cc** in het sjabloon);
+3. als **standaard-Cc** van je tenant (Ledenconfiguratie → Mail).
+
+!!! warning
+Cc in een 1-op-1-verzending betekent één kopie **per lid**. Stuur je naar 60 leden met een vaste Cc `office@…`, dan ontvangt `office@…` 60 kopieën. Gebruik bij voorkeur `{{scope_slug}}` zodat elke regiosecretaris alleen de kopieën van zijn eigen leden krijgt.
+
+!!! info
+Dubbele Cc-adressen (en een Cc die gelijk is aan de ontvanger) worden automatisch verwijderd. Per bericht geldt de SES-limiet van 50 ontvangers voor **Aan + Cc** samen.
+
 ## Rechten
 
 | Recht                               | Wat de gebruiker kan                                               |
