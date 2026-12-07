@@ -352,6 +352,10 @@ class ExecuteAndDeliverService:
         else:
             raise AdHocMailInvalid(f"unknown delivery mode {body.mode!r}")
 
+        # 1b. OPERATION validation (R7, design D3) — fail-closed BEFORE the gate: a refused
+        #     operation enqueues NOTHING and writes no mailrun (pure knob → checks).
+        self._validate_operation(body)
+
         # 2. PRE-SEND certification gate — the SAME resolver, SAME typed refusal as the saved
         #    path (R4.2/R5.2). A refusal raises MailNotCertified and enqueues NOTHING (no
         #    substitute sender — the jabaki.nl regression stays dead; Property 2/4).
@@ -408,6 +412,8 @@ class ExecuteAndDeliverService:
             template_id if isinstance(template_id, str) and template_id else None
         )
         recipient_field = self._recipient_field(delivery)
+        cc = self._normalize_cc(delivery.get("cc"))
+        cc_default = self._resolve_cc_default(tenant_id)
 
         # CALCULATED FIELDS (spec 21 R3.5 / DD-4): the re-fetched rows are RAW records, so the
         # derived `scope_slug` (and every other calculated field) is merged in here — ONCE for the
@@ -434,6 +440,8 @@ class ExecuteAndDeliverService:
                 run_id=run_id,
                 mode=DELIVERY_MODE_PER_RECIPIENT,
                 recipients=(address,),
+                cc=cc,
+                cc_default=cc_default,
                 from_address=from_address,
                 reply_to=reply_to,
                 template_id=template_ref,
@@ -494,6 +502,8 @@ class ExecuteAndDeliverService:
             for r in (delivery.get("recipients") or [])
             if isinstance(r, str) and r.strip()
         )
+        cc = self._normalize_cc(delivery.get("cc"))
+        cc_default = self._resolve_cc_default(tenant_id)
         # The entity's validate() already guarantees a non-empty recipients list for to_fixed,
         # so an empty tuple here would be a stored-data fault — treat it as nothing to send.
         if not recipients:
@@ -525,6 +535,8 @@ class ExecuteAndDeliverService:
             run_id=run_id,
             mode=DELIVERY_MODE_TO_FIXED,
             recipients=recipients,
+            cc=cc,
+            cc_default=cc_default,
             from_address=from_address,
             reply_to=reply_to,
             template_id=template_ref,
@@ -569,6 +581,145 @@ class ExecuteAndDeliverService:
         if isinstance(field_path, str) and field_path.strip():
             return field_path.strip()
         return DEFAULT_RECIPIENT_FIELD
+
+    @staticmethod
+    def _normalize_cc(value: Any) -> tuple[str, ...]:
+        """Normalize a delivery's ``cc`` into a clean, de-duplicated address tuple (design D4/D5).
+
+        Accepts the ``cc`` list a compose / template / tenant-default layer supplies: strips each
+        entry, drops blanks + non-strings, and de-duplicates case-insensitively while preserving
+        first-appearance order. Literal addresses AND ``{{…}}`` templates pass through unchanged —
+        the WORKER renders any template with the job's merge values and de-dupes the result against
+        To + enforces the recipient cap (design D6); this only cleans the list carried on the job.
+        """
+        if not isinstance(value, (list, tuple)):
+            return ()
+        out: list[str] = []
+        seen: set[str] = set()
+        for item in value:
+            if not isinstance(item, str):
+                continue
+            addr = item.strip()
+            if not addr:
+                continue
+            key = addr.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(addr)
+        return tuple(out)
+
+    def _resolve_cc_default(self, tenant_id: str) -> tuple[str, ...]:
+        """Resolve the tenant-authored CC default (R6) via the injected sender resolver.
+
+        The LOWEST-precedence CC layer: a compose / template CC wins when supplied. Stamped as
+        ``MailJob.cc_default`` so the worker can assemble ``compose or template or default``
+        (design D5/D6). A resolver without the seam (or a unit fake) yields ``()``.
+        """
+        resolver = getattr(self._sender, "resolve_cc_default", None)
+        if callable(resolver):
+            return resolver(tenant_id)
+        return ()
+
+    # ── operation validation (R7, design D3) ──────────────────────────────────────────
+
+    _TARGETS = ("one", "rows", "list")
+    _MERGES = ("per_target", "single", "none")
+
+    @classmethod
+    def _resolve_operation(cls, body: AdHocMailBody) -> tuple[str, str]:
+        """Resolve the effective (target, merge) for an ad-hoc body (design D1).
+
+        Explicit knobs win; when absent, derive from the legacy ``mode`` (per_recipient →
+        rows/per_target, to_fixed → list/none). Unknown explicit values pass through so
+        :meth:`_validate_operation` rejects them with a clear 422 rather than silently ignoring.
+        """
+        target = body.target or None
+        merge = body.merge or None
+        if body.mode == DELIVERY_MODE_PER_RECIPIENT:
+            target = target or "rows"
+            merge = merge or "per_target"
+        elif body.mode == DELIVERY_MODE_TO_FIXED:
+            target = target or "list"
+            merge = merge or "none"
+        return target or "", merge or ""
+
+    @classmethod
+    def _validate_operation(cls, body: AdHocMailBody) -> None:
+        """Refuse an invalid operation at enqueue (R7) — a clear 422, nothing enqueued (design D3).
+
+        Rules: unknown knob value; ``target: rows`` + typed recipients (R7.4); ``target: one`` +
+        ``merge: single`` needs a named row present (R7.2); an attachment cannot ride a per-row
+        loop of >1 row (R7.3 — it would ship N copies); ``merge: none`` + a body that references
+        ``{{…}}`` (R7.1 — would ship blanks). All raise :class:`AdHocMailInvalid`.
+        """
+        if body.target is not None and body.target not in cls._TARGETS:
+            raise AdHocMailInvalid(f"unknown target {body.target!r} (expected one|rows|list)")
+        if body.merge is not None and body.merge not in cls._MERGES:
+            raise AdHocMailInvalid(
+                f"unknown merge {body.merge!r} (expected per_target|single|none)"
+            )
+        target, merge = cls._resolve_operation(body)
+
+        typed = [r for r in body.recipients if isinstance(r, str) and r.strip()]
+        if target == "rows" and typed:
+            raise AdHocMailInvalid(
+                "a 'rows' send addresses the result rows; pass a typed recipient list with "
+                "target 'one'/'list', or drop it"
+            )
+
+        if target == "one" and merge == "single":
+            if not body.result_rows:
+                raise AdHocMailInvalid(
+                    "target 'one' + merge 'single' needs a named row, but no result rows were sent"
+                )
+            if body.single_row_id and not cls._find_named_row(
+                body.result_rows, body.single_row_id
+            ):
+                raise AdHocMailInvalid(
+                    f"target 'one' + merge 'single': row {body.single_row_id!r} is not among the "
+                    "sent result rows"
+                )
+
+        if (
+            body.attachment is not None
+            and target == "rows"
+            and cls._count_mailable(body) > 1
+        ):
+            raise AdHocMailInvalid(
+                "an attachment cannot ride a per-row loop of more than one row (it would ship "
+                "one copy per member); a CSV/PDF export stays a single job"
+            )
+
+        if merge == "none":
+            from sam.members.domain.template import merge_placeholders
+
+            if merge_placeholders(body.subject) or merge_placeholders(body.body_html):
+                raise AdHocMailInvalid(
+                    "merge 'none' but the body references {{…}} placeholders; use a merge mode, "
+                    "or remove the placeholders (an unresolved placeholder never ships)"
+                )
+
+    @staticmethod
+    def _find_named_row(rows: Sequence[Mapping[str, Any]], row_id: str) -> bool:
+        """True iff a sent result row is identified by ``row_id`` (member_id / id / record_id)."""
+        for row in rows:
+            if not isinstance(row, Mapping):
+                continue
+            for key in ("member_id", "id", "record_id"):
+                if row.get(key) == row_id:
+                    return True
+        return False
+
+    @classmethod
+    def _count_mailable(cls, body: AdHocMailBody) -> int:
+        """Count result rows that resolve a recipient address (the per-row fan-out size)."""
+        field_path = body.recipient_field or DEFAULT_RECIPIENT_FIELD
+        return sum(
+            1
+            for row in body.result_rows
+            if isinstance(row, Mapping) and cls._resolve_address(row, field_path)
+        )
 
     @staticmethod
     def _resolve_address(row: Mapping[str, Any], field_path: str) -> str:

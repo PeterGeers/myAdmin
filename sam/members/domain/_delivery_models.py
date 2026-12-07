@@ -197,6 +197,13 @@ class MailJob:
     run_id: str
     mode: str
     recipients: tuple[str, ...]
+    # The resolved CC list (design D4/D5). ADDITIVE: defaults to () so an older in-flight job loads
+    # empty and the SES adapter emits byte-identical output. Rendered / de-duped / capped by the
+    # worker (design D6); NOT folded into the stable job id (design D4).
+    cc: tuple[str, ...] = ()
+    # The tenant-authored CC default (lowest precedence, design D5): compose / template CC win
+    # when they supply one. ADDITIVE, blank default. NOT folded into the stable job id.
+    cc_default: tuple[str, ...] = ()
     from_address: str = ""
     reply_to: str | None = None
     template_id: str | None = None
@@ -241,6 +248,20 @@ class AdHocMailBody:
     mode: str
     result_rows: tuple[Mapping[str, Any], ...] = ()
     recipients: tuple[str, ...] = ()
+    # Explicit operation (design D1): `target` (one|rows|list) + `merge` (per_target|single|none)
+    # are ADDITIVE — omitted by an older SPA bundle, in which case `mode` drives the fan-out and
+    # the service derives the knobs. `cc` is the compose-provided CC list (literal addresses and/or
+    # ``{{…}}`` templates) carried onto every job (design D5); rendering + de-dupe + cap happen in
+    # the worker (design D6).
+    target: str | None = None
+    merge: str | None = None
+    cc: tuple[str, ...] = ()
+    # The compose-authored body (R7.1): lets the service refuse a generic (`merge: none`) send
+    # whose body still references `{{…}}` placeholders BEFORE anything is enqueued. `single_row_id`
+    # identifies the named row for `target: one` + `merge: single` (R7.2) — absent → the first row.
+    subject: str = ""
+    body_html: str = ""
+    single_row_id: str | None = None
     template_id: str | None = None
     attachment: str | None = None
     label_options: Mapping[str, Any] | None = None
@@ -268,6 +289,12 @@ class AdHocMailBody:
             delivery["label_options"] = dict(self.label_options)
         if self.recipient_field:
             delivery["recipient_field"] = self.recipient_field
+        if self.target:
+            delivery["target"] = self.target
+        if self.merge:
+            delivery["merge"] = self.merge
+        if self.cc:
+            delivery["cc"] = list(self.cc)
         return delivery
 
 

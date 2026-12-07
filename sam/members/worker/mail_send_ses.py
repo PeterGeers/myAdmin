@@ -26,13 +26,14 @@ class MailSesMixin:
     """SES send path, throttle classification and outcome enforcement."""
 
     def _send_via_ses(
-        self, envelope, tenant_id, recipients, subject, body_html, attachments
+        self, envelope, tenant_id, recipients, cc, subject, body_html, attachments
     ):
         """The raw SES send call (extracted so process() can wrap render+send in one try)."""
         return self._ses.send(
             from_address=str(envelope.get("from_address") or ""),
             reply_to=(str(envelope["reply_to"]) if envelope.get("reply_to") else None),
             recipients=recipients,
+            cc=cc,
             subject=subject,
             body_html=body_html,
             attachments=attachments,

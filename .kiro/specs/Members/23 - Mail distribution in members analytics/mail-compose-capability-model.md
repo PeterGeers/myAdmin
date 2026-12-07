@@ -2,6 +2,7 @@
 
 **Raised:** 2026-12-05 by the owner, after using the pivot-view mail compose.
 **Type:** backlog candidate (product model + gap analysis). Not started.
+**Part of:** `Members/23 - Mail distribution in members analytics` — the parent model (R1–R5, R7, R9); consolidated into [`requirements.md`](requirements.md). Moved into this folder 2026-12-07 (steering 40).
 **Touches:** `Members/20 - member-analytics/pivot-output-actions/` (the mail plane), and the pending
 `Members/21` (slug guard) and `Members/22` (template CC).
 

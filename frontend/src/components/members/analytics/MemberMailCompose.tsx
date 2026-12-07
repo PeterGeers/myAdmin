@@ -68,7 +68,7 @@
  * @see .kiro/specs/Members/member-analytics (design C6; requirements R4.12, R8.4)
  */
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertDialog,
   AlertDialogBody,
@@ -114,6 +114,7 @@ import {
   T,
   isValidEmail,
   parseExternalRecipients,
+  resolveTargets,
   flattenRowMergeValues,
   renderMergePreview,
   sanitizeMailHtml,
@@ -146,6 +147,12 @@ export interface MemberMailComposeProps {
    * the mail is scope-correct by construction (R8.2).
    */
   recipients: MemberRow[];
+  /**
+   * Optional explicit row selection (R2): when non-empty the send targets ONLY these rows, else
+   * the current filtered result (`recipients`). Lets "mail the selected members" be true once the
+   * pivot table supplies a selection.
+   */
+  selection?: MemberRow[];
   /** Active language for bilingual label resolution + the seeded template. */
   language: string;
   /**
@@ -189,6 +196,7 @@ export const MemberMailCompose: React.FC<MemberMailComposeProps> = ({
   onClose,
   fieldConfig,
   recipients,
+  selection,
   language,
   buildCsvBase64,
   buildPdfBase64,
@@ -213,13 +221,20 @@ export const MemberMailCompose: React.FC<MemberMailComposeProps> = ({
   // field key. The COUNT of these is what the modal surfaces for confirmation
   // before send (R8.4). Blank / missing values are skipped; the backend repeats
   // this resolution authoritatively, so the count shown matches what is sent.
+  // Rows to mail (R2): the explicit row selection when present, else the filtered result rows —
+  // ONE rule feeding both the confirm count and the sent rows.
+  const effectiveRecipients = useMemo(
+    () => resolveTargets(selection, recipients),
+    [selection, recipients],
+  );
+
   const recipientEmails = useMemo<string[]>(() => {
     if (!emailField) {
       return [];
     }
     const seen = new Set<string>();
     const out: string[] = [];
-    for (const row of recipients ?? []) {
+    for (const row of effectiveRecipients) {
       const raw = (row as Record<string, unknown>)[emailField];
       if (raw === null || raw === undefined) {
         continue;
@@ -231,7 +246,7 @@ export const MemberMailCompose: React.FC<MemberMailComposeProps> = ({
       }
     }
     return out;
-  }, [recipients, emailField]);
+  }, [effectiveRecipients, emailField]);
 
   // Free-text external recipients (R1) — addresses NOT in the dataset. Parsed,
   // validated, and de-duplicated below; sent as plain-string entries alongside
@@ -261,6 +276,40 @@ export const MemberMailCompose: React.FC<MemberMailComposeProps> = ({
     }
     return { externalEmails: valid, invalidExternal: invalid };
   }, [externalRaw, recipientEmails]);
+
+  // Optional CC (R6): addresses copied on every message. Parsed/validated exactly like the
+  // external-recipient field; de-duplicated internally. The SAM worker de-dupes against To and
+  // renders any {{…}} per recipient (e.g. secretaris.{{scope_slug}}).
+  const [ccRaw, setCcRaw] = useState('');
+  const [target, setTarget] = useState<'rows' | 'list'>('rows');
+  const { ccEmails, invalidCc } = useMemo<{
+    ccEmails: string[];
+    invalidCc: string[];
+  }>(() => {
+    const seen = new Set<string>();
+    const valid: string[] = [];
+    const invalid: string[] = [];
+    for (const token of parseExternalRecipients(ccRaw)) {
+      if (!isValidEmail(token)) {
+        invalid.push(token);
+        continue;
+      }
+      const normalized = token.trim().toLowerCase();
+      if (!seen.has(normalized)) {
+        seen.add(normalized);
+        valid.push(normalized);
+      }
+    }
+    return { ccEmails: valid, invalidCc: invalid };
+  }, [ccRaw]);
+
+  // Clear the CC when the modal (re)opens — matches the template cluster's open-reset.
+  useEffect(() => {
+    if (isOpen) {
+      setCcRaw('');
+      setTarget('rows');
+    }
+  }, [isOpen]);
 
   // The total recipient count surfaced for confirmation (R8.4): de-duplicated
   // member emails PLUS the valid, de-duplicated external addresses (R1).
@@ -305,7 +354,7 @@ export const MemberMailCompose: React.FC<MemberMailComposeProps> = ({
     setSubject,
     body,
     setBody,
-    recipients,
+    recipients: effectiveRecipients,
     attachCsv,
     setAttachCsv,
     attachPdf,
@@ -313,6 +362,8 @@ export const MemberMailCompose: React.FC<MemberMailComposeProps> = ({
     canAttachCsv,
     canAttachPdf,
     externalEmails,
+    ccEmails,
+    target,
     emailField,
     setExternalRaw,
     setConfirming,
@@ -331,8 +382,8 @@ export const MemberMailCompose: React.FC<MemberMailComposeProps> = ({
   // Pure/preview-only — the authoritative merge runs on-plane at send. For a to_fixed send
   // (no per-recipient merge) there are no row values, so placeholders simply render empty.
   const previewValues = useMemo(
-    () => flattenRowMergeValues((recipients ?? [])[0] as Record<string, unknown> | undefined),
-    [recipients],
+    () => flattenRowMergeValues(effectiveRecipients[0] as Record<string, unknown> | undefined),
+    [effectiveRecipients],
   );
   const previewSubject = useMemo(
     () => renderMergePreview(subject, previewValues),
@@ -356,6 +407,7 @@ export const MemberMailCompose: React.FC<MemberMailComposeProps> = ({
   const canSend =
     recipientCount > 0 &&
     invalidExternal.length === 0 &&
+    invalidCc.length === 0 &&
     trimmedSubject !== '' &&
     body.trim() !== '' &&
     !sending;
@@ -419,6 +471,41 @@ export const MemberMailCompose: React.FC<MemberMailComposeProps> = ({
                 {t(`${T}.noEmailField`)}
               </Text>
             )}
+
+            {/* Explicit DESTINATION selector (5.1): one mail per member (rows) vs one mail to a
+                set of typed addresses (list). Typed externals / an attachment still imply list. */}
+            <FormControl>
+              <FormLabel>{t(`${T}.sendTo`)}</FormLabel>
+              <HStack spacing={2}>
+                <Button
+                  size="sm"
+                  variant={target === 'rows' ? 'solid' : 'outline'}
+                  colorScheme={target === 'rows' ? 'orange' : 'gray'}
+                  onClick={() => {
+                    setTarget('rows');
+                    resetConfirm();
+                  }}
+                  data-testid="member-mail-target-rows"
+                >
+                  {t(`${T}.sendToRows`)}
+                </Button>
+                <Button
+                  size="sm"
+                  variant={target === 'list' ? 'solid' : 'outline'}
+                  colorScheme={target === 'list' ? 'orange' : 'gray'}
+                  onClick={() => {
+                    setTarget('list');
+                    resetConfirm();
+                  }}
+                  data-testid="member-mail-target-list"
+                >
+                  {t(`${T}.sendToList`)}
+                </Button>
+              </HStack>
+              <Text fontSize="xs" color="gray.400" mt={1}>
+                {t(`${T}.sendToHint`)}
+              </Text>
+            </FormControl>
 
             {/* Stored-template picker (R2): seeds the (still-editable) subject + body, and a
                 button to open the template-management surface. Purely additive. */}
@@ -548,6 +635,37 @@ export const MemberMailCompose: React.FC<MemberMailComposeProps> = ({
                   {t(`${T}.externalRecipientsInvalid`, {
                     addresses: invalidExternal.join(', '),
                   })}
+                </Text>
+              )}
+            </FormControl>
+
+            {/* Optional CC (R6): every message in the send is copied to these addresses. */}
+            <FormControl isInvalid={invalidCc.length > 0}>
+              <FormLabel htmlFor="member-mail-cc">{t(`${T}.cc`)}</FormLabel>
+              <Textarea
+                id="member-mail-cc"
+                data-testid="member-mail-cc"
+                value={ccRaw}
+                onChange={(e) => {
+                  setCcRaw(e.target.value);
+                  resetConfirm();
+                }}
+                placeholder={t(`${T}.ccPlaceholder`)}
+                rows={2}
+                bg="gray.900"
+                color="white"
+              />
+              <Text fontSize="xs" color="gray.400" mt={1}>
+                {t(`${T}.ccHint`)}
+              </Text>
+              {invalidCc.length > 0 && (
+                <Text
+                  fontSize="sm"
+                  color="red.300"
+                  mt={1}
+                  data-testid="member-mail-cc-invalid"
+                >
+                  {t(`${T}.ccInvalid`, { addresses: invalidCc.join(', ') })}
                 </Text>
               )}
             </FormControl>

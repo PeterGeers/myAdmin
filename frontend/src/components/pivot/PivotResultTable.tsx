@@ -27,6 +27,7 @@ import {
   ButtonGroup,
   Card,
   CardBody,
+  Checkbox,
   Flex,
   Icon,
   Spinner,
@@ -97,6 +98,14 @@ export interface PivotResultTableProps {
    * uses); hierarchical/pivoted modes manage their own derived rows.
    */
   onVisibleRowsChange?: (rows: Record<string, any>[]) => void;
+  /**
+   * Opt-in row SELECTION (default off). When `selectable`, the flat table renders a leading
+   * checkbox column (header = select-all); the SELECTED visible rows are reported via
+   * `onSelectionChange` (Member Analytics mails only the picked rows). Absent → no checkbox
+   * column, so every existing pivot (FIN/STR) renders byte-identically.
+   */
+  selectable?: boolean;
+  onSelectionChange?: (rows: Record<string, unknown>[]) => void;
   /**
    * Optional display-label map for result columns, keyed by a column's raw
    * `name` (findings: "result column headers stay English"). The pivot result's
@@ -219,6 +228,8 @@ export function PivotResultTable({
   hideExportMenu = false,
   onVisibleRowsChange,
   columnLabels,
+  selectable = false,
+  onSelectionChange,
 }: PivotResultTableProps): React.ReactElement {
   const { t, i18n } = useTypedTranslation('reports');
   const locale = resolveLocale(i18n.language);
@@ -234,6 +245,9 @@ export function PivotResultTable({
 
   // Internal number format state — controlled externally when numberFormat prop is set
   const [internalFormat, setInternalFormat] = useState<NumberFormat>('decimal');
+  const [selectedRowIndexes, setSelectedRowIndexes] = useState<Set<number>>(
+    () => new Set(),
+  );
   const activeFormat = numberFormat ?? internalFormat;
 
   const handleFormatChange = (fmt: NumberFormat) => {
@@ -437,6 +451,31 @@ export function PivotResultTable({
     return <Box />;
   }
 
+  // Optional row SELECTION handlers (default off — existing pivots are unaffected). Selection is
+  // by the current VISIBLE row index (`processedData`) and reported to `onSelectionChange`.
+  const toggleRow = (rowIndex: number) => {
+    const next = new Set(selectedRowIndexes);
+    if (next.has(rowIndex)) {
+      next.delete(rowIndex);
+    } else {
+      next.add(rowIndex);
+    }
+    setSelectedRowIndexes(next);
+    onSelectionChange?.(processedData.filter((_, i) => next.has(i)));
+  };
+  const toggleAll = () => {
+    const allSelected =
+      processedData.length > 0 && selectedRowIndexes.size === processedData.length;
+    const next = new Set<number>();
+    if (!allSelected) {
+      for (let i = 0; i < processedData.length; i += 1) {
+        next.add(i);
+      }
+    }
+    setSelectedRowIndexes(next);
+    onSelectionChange?.(processedData.filter((_, i) => next.has(i)));
+  };
+
   return (
     <Card bg="gray.700">
       <CardBody>
@@ -597,6 +636,18 @@ export function PivotResultTable({
                 <Table size="sm" variant="simple" w="auto">
                   <Thead>
                     <Tr>
+                      {selectable && (
+                        <Th color="gray.300" fontSize="xs" borderColor="gray.600">
+                          <Checkbox
+                            data-testid="pivot-select-all"
+                            isChecked={
+                              processedData.length > 0 &&
+                              selectedRowIndexes.size === processedData.length
+                            }
+                            onChange={toggleAll}
+                          />
+                        </Th>
+                      )}
                       {columns.map((col) => (
                         <FilterableHeader
                           key={col.name}
@@ -617,6 +668,15 @@ export function PivotResultTable({
                         key={rowIndex}
                         _hover={{ bg: 'gray.600' }}
                       >
+                        {selectable && (
+                          <Td color="white" fontSize="sm">
+                            <Checkbox
+                              data-testid={`pivot-select-row-${rowIndex}`}
+                              isChecked={selectedRowIndexes.has(rowIndex)}
+                              onChange={() => toggleRow(rowIndex)}
+                            />
+                          </Td>
+                        )}
                         {columns.map((col) => (
                           <Td
                             key={col.name}

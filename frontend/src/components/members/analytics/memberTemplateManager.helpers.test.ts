@@ -43,6 +43,7 @@ describe('memberTemplateManager.helpers', () => {
           nl: { subject: '', body_html: '' },
           en: { subject: '', body_html: '' },
         },
+        cc: '',
         lines: [[]],
       });
     });

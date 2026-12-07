@@ -266,6 +266,32 @@ class TemplateService:
                 cleaned.append(keys)
         return cleaned
 
+    @staticmethod
+    def _shape_template_cc(raw) -> tuple[str, ...]:
+        """Shape a template's optional per-send CC list into a clean address tuple (R6).
+
+        Accepts a list/tuple of address strings (a flat list applies to every language; a per-
+        language ``{lang: [addr]}`` form is an additive later option). Trims, drops blanks / non-
+        strings, and de-dupes case-insensitively while preserving first-seen order. ``None`` /
+        absent / non-list → ``()`` (no template CC).
+        """
+        if not isinstance(raw, (list, tuple)):
+            return ()
+        out: list[str] = []
+        seen: set[str] = set()
+        for item in raw:
+            if not isinstance(item, str):
+                continue
+            addr = item.strip()
+            if not addr:
+                continue
+            key = addr.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(addr)
+        return tuple(out)
+
     def _serialize(
         self, entry: TemplateEntry, *, include_bodies: bool = False
     ) -> dict[str, Any]:
@@ -299,6 +325,10 @@ class TemplateService:
             "created_at": entry.created_at,
             "updated_at": entry.updated_at,
         }
+        # Carry the per-template CC list (R6) through serialization when authored — additive, so a
+        # template without a CC projects EXACTLY as before (like `kind` / `lines`).
+        if entry.cc:
+            payload["cc"] = list(entry.cc)
         # Carry the label-template discriminator + content through serialization (labels
         # sub-spec R-L1). Additive: a mail template (default kind, no lines) projects exactly as
         # before — `kind`/`lines` are emitted only when they carry meaning, so the mail client
@@ -348,6 +378,17 @@ class TemplateService:
         # GET-by-id resolves each language's body HTML from the body store so the compose
         # picker can SEED the editable subject + body (R2). list_templates stays metadata-only.
         return self._serialize(entry, include_bodies=True)
+
+    def template_cc(self, tenant_id: str, template_id: str) -> tuple[str, ...]:
+        """Return a template's stored per-send CC addresses (metadata only), or ``()`` (R6).
+
+        The worker reads this as the MIDDLE precedence layer (compose > template > tenant default,
+        design D5) at send time, without loading the template body. Absent template → ``()``.
+        """
+        entry = self._meta.get_template(tenant_id, template_id)
+        if entry is None:
+            return ()
+        return tuple(entry.cc)
 
     # ── create / update / delete ──────────────────────────────────────────────────────
 
@@ -421,6 +462,7 @@ class TemplateService:
             name=str(payload.get("name", "")),
             languages=languages,
             merge_fields=merge_fields,
+            cc=self._shape_template_cc(payload.get("cc")),
             logo_asset_ref=logo if isinstance(logo, str) and logo else None,
             origin="user",
             created_by=created_by or "",
@@ -513,12 +555,19 @@ class TemplateService:
             else existing.logo_asset_ref
         )
 
+        cc = (
+            self._shape_template_cc(payload.get("cc"))
+            if "cc" in payload
+            else tuple(existing.cc)
+        )
+
         updated = TemplateEntry(
             tenant_id=tenant_id,  # authoritative — never the body
             template_id=template_id,  # the path is authoritative for identity
             name=name,
             languages=languages,
             merge_fields=merge_fields,
+            cc=cc,
             logo_asset_ref=logo if isinstance(logo, str) and logo else None,
             origin=existing.origin,  # preserved
             created_by=existing.created_by,  # preserved (original author attribution)

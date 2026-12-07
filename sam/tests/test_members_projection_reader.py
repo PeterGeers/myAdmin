@@ -1516,6 +1516,32 @@ class TestGetMailReplyToDefault:
         assert reader.get_mail_reply_to_default("tenant-b") == "b@x.example"
 
 
+class TestGetMailCcDefault:
+    def test_returns_projected_cc_default(self):
+        table = FakeTable()
+        table.put(_config_mail_item_full("h-dcn", mail_cc_default="secretaris@h-dcn.nl"))
+        assert (
+            MembersProjectionReader(table=table).get_mail_cc_default("h-dcn")
+            == "secretaris@h-dcn.nl"
+        )
+
+    def test_missing_row_returns_none(self):
+        table = FakeTable()
+        assert MembersProjectionReader(table=table).get_mail_cc_default("x") is None
+
+    def test_missing_attribute_returns_none(self):
+        table = FakeTable()
+        table.put(_config_mail_item_full("h-dcn"))  # no cc default authored
+        assert MembersProjectionReader(table=table).get_mail_cc_default("h-dcn") is None
+
+    def test_blank_or_non_string_returns_none(self):
+        for raw in ("", "   ", None, 123, [], {}):
+            table = FakeTable()
+            table.put(_config_mail_item_full("h-dcn", mail_cc_default=raw))
+            reader = MembersProjectionReader(table=table)
+            assert reader.get_mail_cc_default("h-dcn") is None, f"raw={raw!r}"
+
+
 class _WritableFakeTable(FakeTable):
     """A :class:`FakeTable` exposing the boto3 ``put_item`` the write repository calls, so the
     SAME in-memory store is written by ``MembersConfigWriteRepository`` and read by the reader —

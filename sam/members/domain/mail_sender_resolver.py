@@ -66,6 +66,7 @@ unit test drives it with a static reader and no AWS.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from enum import Enum
 from typing import Protocol, runtime_checkable
@@ -117,6 +118,10 @@ class MailConfigReader(Protocol):
 
     def get_mail_reply_to_default(self, tenant_id: str) -> str | None:
         """Return the projected scheduled-send Reply-To default, or ``None`` when absent."""
+        ...
+
+    def get_mail_cc_default(self, tenant_id: str) -> str | None:
+        """Return the projected per-message CC default (R6), or ``None`` when absent."""
         ...
 
 
@@ -294,3 +299,29 @@ class MailSenderResolver:
         if isinstance(default, str) and default.strip():
             return default
         return from_address
+
+    def resolve_cc_default(self, tenant_id: str) -> tuple[str, ...]:
+        """Resolve the tenant-authored per-message CC default (R6), split into addresses.
+
+        The LOWEST-precedence CC layer (a compose / template CC wins when supplied). Reads
+        ``config#mail.mail_cc_default`` through the injected reader, splits on comma / semicolon /
+        whitespace, trims, drops blanks, and de-dupes case-insensitively (order-preserving). Empty
+        when absent or when the reader predates the accessor (defensive ``getattr`` for old / test
+        doubles). Never a member-row value — a tenant-authored literal / ``{{…}}`` template only.
+        """
+        getter = getattr(self._reader, "get_mail_cc_default", None)
+        raw = getter(tenant_id) if callable(getter) else None
+        if not isinstance(raw, str) or not raw.strip():
+            return ()
+        out: list[str] = []
+        seen: set[str] = set()
+        for token in re.split(r"[,;\s]+", raw):
+            addr = token.strip()
+            if not addr:
+                continue
+            key = addr.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(addr)
+        return tuple(out)

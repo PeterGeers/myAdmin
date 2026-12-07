@@ -242,9 +242,18 @@ class MailSendWorker(
         #     message dead-letters. A RETRYABLE failure (SES throttle) is NOT recorded — the job
         #     will be retried, so counting it failed now would be wrong.
         try:
+            # Resolve + render the final CC (design D5/D6), then enforce the combined To+Cc cap.
+            # A cc that cannot resolve, or To+Cc over the SES limit, is a PERMANENT fault here so
+            # the run-failure path below names it (the recipient-only cap ran above the marker).
+            cc = self._resolve_cc(envelope, recipients)
+            if len(recipients) + len(cc) > MAX_RECIPIENTS_PER_MESSAGE:
+                raise MailSendPermanent(
+                    f"job {job_id!r} targets {len(recipients)} To + {len(cc)} Cc "
+                    f"(SES limit is {MAX_RECIPIENTS_PER_MESSAGE} per message)"
+                )
             subject, body_html, attachments = self._render(envelope, mode, recipients)
             outcome = self._send_via_ses(
-                envelope, tenant_id, recipients, subject, body_html, attachments
+                envelope, tenant_id, recipients, cc, subject, body_html, attachments
             )
             self._enforce_outcome(job_id, outcome)
         except MailSendPermanent as exc:
@@ -486,7 +495,7 @@ class MailSendWorker(
                 triggered_by=APPLICATION_TRIGGERED_BY,
                 recipient_count=0,
             )
-        except Exception:
+        except Exception:  # best-effort tally; never fails the send
             logger.warning(
                 "mail-send worker: application run create failed for run %s (non-fatal)",
                 run_id,
@@ -524,7 +533,7 @@ class MailSendWorker(
             record = dict(record)
             if append_additional_info_keyword(record, NO_NOTIFY_KEYWORD):
                 self._members_store.save_member(tenant_id, record)
-        except Exception:
+        except Exception:  # best-effort annotate; never fails the worker
             logger.warning(
                 "mail-send worker: NO_NOTIFY note write failed for tenant %r member %r "
                 "(non-fatal) — the application is still in the status=application inbox",

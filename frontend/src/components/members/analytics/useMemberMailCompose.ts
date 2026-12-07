@@ -40,6 +40,10 @@ export interface UseMemberMailComposeArgs {
   canAttachCsv: boolean;
   canAttachPdf: boolean;
   externalEmails: string[];
+  /** The compose CC addresses (R6): copied on every message; de-duped vs To on-plane. */
+  ccEmails: string[];
+  /** The explicit destination choice (5.1): `rows` = one mail per member; `list` = one mail to the typed set. */
+  target: 'rows' | 'list';
   emailField: ReturnType<typeof resolveEmailField>;
   setExternalRaw: Dispatch<SetStateAction<string>>;
   setConfirming: Dispatch<SetStateAction<boolean>>;
@@ -81,6 +85,8 @@ export function useMemberMailCompose(args: UseMemberMailComposeArgs): MemberMail
     canAttachCsv,
     canAttachPdf,
     externalEmails,
+    ccEmails,
+    target,
     emailField,
     setExternalRaw,
     setConfirming,
@@ -202,7 +208,7 @@ export function useMemberMailCompose(args: UseMemberMailComposeArgs): MemberMail
    */
   const buildAdHocBody = (): AdHocMailBody => {
     const attachment = resolveAttachmentKind();
-    const toFixed = externalEmails.length > 0 || attachment !== null;
+    const toFixed = target === 'list' || externalEmails.length > 0 || attachment !== null;
     const rows = (recipients ?? []) as Array<Record<string, unknown>>;
     // SANITIZE THE BODY BEFORE SEND — not just before preview (CodeQL
     // `js/xss-through-dom`). The composed body is untrusted (tenant-authored)
@@ -216,6 +222,9 @@ export function useMemberMailCompose(args: UseMemberMailComposeArgs): MemberMail
         mode: 'to_fixed',
         result_rows: rows,
         recipients: externalEmails,
+        target: 'list',
+        merge: 'none',
+        cc: ccEmails,
         template_id: selectedTemplateId || null,
         attachment,
         subject,
@@ -226,6 +235,9 @@ export function useMemberMailCompose(args: UseMemberMailComposeArgs): MemberMail
     return {
       mode: 'per_recipient',
       result_rows: rows,
+      target: 'rows',
+      merge: 'per_target',
+      cc: ccEmails,
       template_id: selectedTemplateId || null,
       // Carry the resolved email column as the per-recipient address path override
       // only when it resolved; otherwise the route falls back to its default.

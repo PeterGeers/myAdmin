@@ -550,6 +550,25 @@ export const MemberTemplateManager: React.FC<MemberTemplateManagerProps> = ({
                     </Text>
                   </FormControl>
 
+                  {/* Per-template CC (R6): copied on every send of this template. */}
+                  <FormControl mb={3}>
+                    <FormLabel htmlFor="member-template-cc">{t(`${T}.cc`)}</FormLabel>
+                    <Input
+                      id="member-template-cc"
+                      data-testid="member-template-cc"
+                      value={draft.cc}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, cc: e.target.value }))
+                      }
+                      placeholder={t(`${T}.ccPlaceholder`)}
+                      bg="gray.900"
+                      color="white"
+                    />
+                    <Text fontSize="xs" color="gray.400" mt={1}>
+                      {t(`${T}.ccHint`)}
+                    </Text>
+                  </FormControl>
+
                   {/* Improve-with-AI (R2): only for a saved template; never carries member data. */}
                   <FormControl mb={1}>
                     <FormLabel htmlFor="member-template-instruction">
