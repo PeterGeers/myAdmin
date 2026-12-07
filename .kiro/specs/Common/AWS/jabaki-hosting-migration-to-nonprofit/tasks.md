@@ -285,7 +285,7 @@ through Phase 6 (old stack untouched); irreversibility begins at Phase 7.
 ## Notes
 
 **Prerequisite relationship.** This migration is a **hard prerequisite** for the GATED subset of
-`.kiro/specs/Members/14 - public-pages-multi-tenant-serving` (the SAM live-publish + nonprofit
+`.kiro/specs/Members/_archive/14 - public-pages-multi-tenant-serving` (the SAM live-publish + nonprofit
 publish IAM, its tasks 7–9). Spec 14's account-agnostic work (page registry, MySQL/DynamoDB
 generalization, tenant prefix, slug-claim, SAM public GET/POST, rendering-library extract) does NOT
 wait on this migration and proceeds in parallel.

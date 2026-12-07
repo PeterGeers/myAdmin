@@ -1,7 +1,7 @@
 # Spec-02 end-of-band cleanup — delete the dead Flask `config#*` projection builders
 
 **Status:** DEFERRED / GATED — do NOT do under 03b. Owned by spec
-`Members/02 - members-config-sam-owned-write-path`. Recorded here (from 03b Task 10.3) so it is
+`Members/_archive/02 - members-config-sam-owned-write-path`. Recorded here (from 03b Task 10.3) so it is
 not forgotten.
 
 ## Why this is a backlog item, not 03b work

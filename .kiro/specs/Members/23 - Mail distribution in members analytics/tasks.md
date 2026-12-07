@@ -105,11 +105,11 @@
   - [x] 7.1 Gates green on the PR: SAM `ruff check` (BLOCKING) + CodeQL + GitGuardian; run the paired SAM +
         FE tests above. State in the PR that **no** workflow / `samconfig.toml` / OIDC change is required.
     - _Steering: 43-cicd-deploys_
-  - [ ] 7.2 PR into `test` fires `deploy-sam-members.yml` (paths `sam/members/**`); verify TEST live (a real
+  - [x] 7.2 PR into `test` fires `deploy-sam-members.yml` (paths `sam/members/**`); verify TEST live (a real
         send with a CC renders `CcAddresses`); FE verified by vitest + local run — `deploy-frontend.yml` runs
         on `main` only.
     - _Steering: 43-cicd-deploys_
-  - [ ] 7.3 Promote `test → main` with ONE PR + **merge commit**, **OWNER-RUN** (agent opens the PR, watches
+  - [x] 7.3 Promote `test → main` with ONE PR + **merge commit**, **OWNER-RUN** (agent opens the PR, watches
         the gates, reports ready; must NOT merge a `main` base). Watch `sam-members` → `UPDATE_COMPLETE`.
     - _Steering: 43-cicd-deploys_
     - **Validates: steering 40 §Writing Tasks — the CI/CD surface is part of the work**
