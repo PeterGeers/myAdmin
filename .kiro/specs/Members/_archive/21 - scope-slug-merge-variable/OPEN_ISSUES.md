@@ -137,14 +137,14 @@ job id — it hashes `(tenant,set,run,mode,recipient)` and a redelivery must sti
 ## 7. Owner decisions (2026-12-05) — all three taken
 
 1. **Route for 21:** `scope_slug` as a **calculated field** — **yes**; applied throughout (see §1 banner).
-2. **Template CC:** **parked** in [`../myBacklog/template-cc.md`](../myBacklog/template-cc.md) with the
+2. **Template CC:** **parked** in [`../myBacklog/template-cc.md`](../../../myBacklog/template-cc.md) with the
    layering, the privacy rule, the cap, and the prerequisites.
 3. **The §6 defects:** filed as one small bugfix spec
-   [`Members/20 …/bugfix-mail-compose-honesty/`](../20%20-%20member-analytics/bugfix-mail-compose-honesty/)
+   [`Members/20 …/bugfix-mail-compose-honesty/`](../../20%20-%20member-analytics/bugfix-mail-compose-honesty/)
    (misleading confirm count, the false BCC claim, the silently ignored `recipients` on `per_recipient`).
 
 Still open (not blocking the spec): the compose operation model in
-[`../myBacklog/mail-compose-capability-model.md`](../myBacklog/mail-compose-capability-model.md) — 2.1 row
+[`../myBacklog/mail-compose-capability-model.md`](../../../myBacklog/mail-compose-capability-model.md) — 2.1 row
 selection wiring, CC-in-loop policy, and intent 3’s merge source.
 
 ## 8. Phase 0 audit result — two product observations (2026-12-06)
@@ -156,7 +156,7 @@ surfaced that are PRODUCT questions, not gate failures:
 1. **`Geen` becomes a mailbox.** `Geen` (none) is a declared region → `secretaris.geen@h-dcn.nl`. Should a
    member whose region is `Geen` receive regional mail at all, and does that mailbox exist? Options:
    declare the value as the real mailbox (`secretaris@`), or exclude `Geen` from regional mail in the
-   compose (operation model: [`../myBacklog/mail-compose-capability-model.md`](../myBacklog/mail-compose-capability-model.md)).
+   compose (operation model: [`../myBacklog/mail-compose-capability-model.md`](../../../myBacklog/mail-compose-capability-model.md)).
 2. **`Duitsland`** is a declared region outside NL — fine, but the regional-secretary convention must
    hold for it too (it derives `duitsland`).
 3. **Only h-dcn owns a `config#scope` row** in either environment, so every multi-tenant claim in this

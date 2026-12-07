@@ -215,6 +215,12 @@ def _to_fixed_body():
     }
 
 
+def _per_recipient_body_with_cc():
+    body = _per_recipient_body()
+    body["cc"] = ["secretaris.{{scope_slug}}@h-dcn.nl"]
+    return body
+
+
 # ── authn / authz (the gate — same as the saved-set deliver route) ──────────────────────
 
 
@@ -285,6 +291,15 @@ class TestAdHocRouteEnqueue:
             assert job.from_address == "noreply@h-dcn.nl"
             assert job.reply_to == _EMAIL_ALL
             assert job.tenant_id == "h-dcn"
+
+
+def test_per_recipient_carries_cc_onto_every_job(mail_queue):
+        resp = app.handler(_event(body=_per_recipient_body_with_cc()))
+
+        assert resp["statusCode"] == 202
+        assert len(mail_queue.jobs) == 2
+        for job in mail_queue.jobs:
+            assert job.cc == ("secretaris.{{scope_slug}}@h-dcn.nl",)
 
 
 # ── not-certified: 422 errors.mail.notCertified, no enqueue ─────────────────────────────

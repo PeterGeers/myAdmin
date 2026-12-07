@@ -85,6 +85,8 @@ export interface MemberPivotModalsProps {
   result: PivotResult | null;
   columnLabels: Record<string, string>;
   exportRows: Record<string, unknown>[];
+  /** Optional: the rows the user SELECTED in the result table (mail targets), else exportRows. */
+  selection?: Record<string, unknown>[];
   mailEnabled: boolean;
   canGenerateLabels: boolean;
   labelTemplates: MemberTemplateDto[];
@@ -182,6 +184,7 @@ const MemberPivotModals: React.FC<MemberPivotModalsProps> = ({
   result,
   columnLabels,
   exportRows,
+  selection,
   mailEnabled,
   canGenerateLabels,
   labelTemplates,
@@ -329,6 +332,7 @@ const MemberPivotModals: React.FC<MemberPivotModalsProps> = ({
           onClose={onMailClose}
           fieldConfig={fieldConfig}
           recipients={exportRows as MemberRow[]}
+          selection={selection as MemberRow[]}
           language={language}
           buildCsvBase64={buildCsvBase64}
           enableTemplates={mailEnabled}

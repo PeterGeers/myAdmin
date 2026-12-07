@@ -155,6 +155,7 @@ class SesSender(Protocol):
         from_address: str,
         reply_to: str | None = None,
         recipients: Sequence[str],
+        cc: Sequence[str] = (),
         subject: str,
         body_html: str,
         attachments: Sequence[Mapping[str, Any]] | None = None,

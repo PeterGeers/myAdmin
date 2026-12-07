@@ -73,6 +73,8 @@ export interface MemberTemplateDto {
   name: string;
   /** Per-language variants keyed by language code (e.g. `nl`, `en`). */
   languages: Record<string, TemplateLanguageDto>;
+  /** Per-template CC addresses (R6): copied on every send of this template; `{{…}}` is rendered per recipient (e.g. secretaris.{{scope_slug}}@…). Optional. */
+  cc?: string[];
   /** The ordered merge-field keys the body uses (e.g. `["first_name"]`). */
   merge_fields: string[];
   /** Optional reference into the asset/branding system for a header logo. */
@@ -124,6 +126,8 @@ export interface MemberTemplateInput {
    * written without a languages map; a mail write still carries it.
    */
   languages?: Record<string, TemplateLanguageInput>;
+  /** Per-template CC addresses (R6) for a MAIL write; omit/empty → no template CC. */
+  cc?: string[];
   /**
    * The LABEL content model (labels sub-spec R-L1), for a `kind: "label"` write: an ordered
    * list of lines, each line a list of pivot-result field keys. Omit for a mail template.

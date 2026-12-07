@@ -55,6 +55,21 @@ def _entry(**overrides):
     return TemplateEntry(**base)
 
 
+class TestTemplateEntryCc:
+    def test_cc_round_trips_through_to_item_and_from_item(self):
+        entry = _entry(cc=("secretaris@h-dcn.nl", "office@h-dcn.nl"))
+        entry.validate()
+        item = entry.to_item()
+        assert item["cc"] == ["secretaris@h-dcn.nl", "office@h-dcn.nl"]
+        rebuilt = TemplateEntry.from_item(item)
+        assert rebuilt.cc == ("secretaris@h-dcn.nl", "office@h-dcn.nl")
+        assert rebuilt == entry
+
+    def test_no_cc_serializes_without_cc_key(self):
+        item = _entry().to_item()
+        assert "cc" not in item
+
+
 class TestTemplateEntryValidate:
     def test_valid_entry_passes(self):
         _entry().validate()  # must not raise

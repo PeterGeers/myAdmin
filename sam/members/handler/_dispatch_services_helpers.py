@@ -37,6 +37,10 @@ def _mail_job_to_envelope(job: Any) -> dict[str, Any]:
         "run_id": job.run_id,
         "mode": job.mode,
         "recipients": list(job.recipients),
+        # The CC list rides the envelope (design D4/D6); empty for a job without a CC.
+        "cc": list(job.cc),
+        # The tenant-authored CC default (lowest-precedence layer, design D5).
+        "cc_default": list(job.cc_default),
         # The resolved tenant From + the user's Reply-To, stamped at enqueue (mail-spec task 1.3)
         # — the worker FORWARDS them to SES without re-resolving (Property 2).
         "from_address": job.from_address,
@@ -210,11 +214,25 @@ def _parse_ad_hoc_body(request: ParsedRequest) -> AdHocMailBody:
     recipient_field = body.get("recipient_field")
     template_id = body.get("template_id")
     set_id = body.get("set_id")
+    target = body.get("target")
+    merge = body.get("merge")
+    cc = _str_tuple(body.get("cc"))
+    subject = body.get("subject")
+    body_html = body.get("body_html")
+    single_row_id = body.get("single_row_id")
 
     return AdHocMailBody(
         mode=body.get("mode"),
         result_rows=_row_tuple(body.get("result_rows")),
         recipients=_str_tuple(body.get("recipients")),
+        target=target if isinstance(target, str) and target else None,
+        merge=merge if isinstance(merge, str) and merge else None,
+        cc=cc,
+        subject=subject if isinstance(subject, str) else "",
+        body_html=body_html if isinstance(body_html, str) else "",
+        single_row_id=single_row_id
+        if isinstance(single_row_id, str) and single_row_id
+        else None,
         template_id=template_id
         if isinstance(template_id, str) and template_id
         else None,

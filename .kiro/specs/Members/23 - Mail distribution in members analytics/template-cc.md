@@ -1,7 +1,6 @@
 # Template CC — a CC that comes from the template (not typed per send)
 
-**Status:** parked candidate (owner decision 2026-12-05). Not started; graduate to `Members/22 - template-cc`
-when picked up.
+**Status:** part of `Members/23 - Mail distribution in members analytics` (moved here 2026-12-07) — the source for R6 (CC); consolidated into [`requirements.md`](requirements.md). No longer a standalone `Members/22`.
 **Origin:** conversation while scoping `Members/21`; full context in
 `Members/21 - scope-slug-merge-variable/OPEN_ISSUES.md` §4–§5.
 **Touches:** `Members/20 - member-analytics/pivot-output-actions/` (the mail plane), `config#mail`,

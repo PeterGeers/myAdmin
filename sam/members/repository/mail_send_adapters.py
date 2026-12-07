@@ -127,6 +127,7 @@ class SesBotoSender:
         from_address: str,
         reply_to: str | None = None,
         recipients: Sequence[str],
+        cc: Sequence[str] = (),
         subject: str,
         body_html: str,
         attachments: Sequence[Mapping[str, Any]] | None = None,
@@ -159,13 +160,14 @@ class SesBotoSender:
                     sender,
                     reply,
                     recipients,
+                    cc,
                     subject,
                     body_html,
                     attachments,
                     message_tags,
                 )
             return self._send_simple(
-                sender, reply, recipients, subject, body_html, message_tags
+                sender, reply, recipients, cc, subject, body_html, message_tags
             )
         except (
             ClientError
@@ -186,13 +188,17 @@ class SesBotoSender:
         sender: str,
         reply_to: str | None,
         recipients: Sequence[str],
+        cc: Sequence[str],
         subject: str,
         body_html: str,
         message_tags: list[dict[str, str]],
     ) -> SesSendOutcome:
+        destination: dict[str, Any] = {"ToAddresses": list(recipients)}
+        if cc:
+            destination["CcAddresses"] = list(cc)
         kwargs: dict[str, Any] = {
             "Source": sender,
-            "Destination": {"ToAddresses": list(recipients)},
+            "Destination": destination,
             "Message": {
                 "Subject": {"Data": subject, "Charset": "UTF-8"},
                 "Body": {"Html": {"Data": body_html or "", "Charset": "UTF-8"}},
@@ -218,6 +224,7 @@ class SesBotoSender:
         sender: str,
         reply_to: str | None,
         recipients: Sequence[str],
+        cc: Sequence[str],
         subject: str,
         body_html: str,
         attachments: Sequence[Mapping[str, Any]],
@@ -227,6 +234,8 @@ class SesBotoSender:
         msg["Subject"] = subject
         msg["From"] = sender
         msg["To"] = ", ".join(recipients)
+        if cc:
+            msg["Cc"] = ", ".join(cc)
         reply_addresses = _split_reply_to(reply_to)
         if reply_addresses:
             # RFC 5322 Reply-To is an address LIST — a comma-joined set (the application
@@ -258,7 +267,7 @@ class SesBotoSender:
         raw = msg.as_string()
         kwargs: dict[str, Any] = {
             "Source": sender,
-            "Destinations": list(recipients),
+            "Destinations": [*recipients, *cc],
             "RawMessage": {"Data": raw},
         }
         if self.configuration_set:

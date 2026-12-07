@@ -192,6 +192,115 @@ def queue():
 # ── per_recipient ad-hoc: ONE job per result row, From/Reply-To stamped ─────────────────
 
 
+class TestAdHocOperationValidation:
+    """R7 (design D3): an invalid ad-hoc operation refuses at enqueue (422) — nothing enqueued."""
+
+    def test_unknown_target_is_rejected(self, queue):
+        body = AdHocMailBody(
+            mode=DELIVERY_MODE_TO_FIXED,
+            recipients=("ext@example.com",),
+            target="broadcast",
+        )
+        service = _service(queue)
+        with pytest.raises(AdHocMailInvalid):
+            service.send_ad_hoc(TENANT, body, RUN_ID, reply_to=REPLY_TO)
+        assert queue.jobs == []
+
+    def test_unknown_merge_is_rejected(self, queue):
+        body = AdHocMailBody(
+            mode=DELIVERY_MODE_PER_RECIPIENT,
+            result_rows=(_member("Ava", "ava@example.com"),),
+            template_id="tpl-1",
+            merge="weird",
+        )
+        service = _service(queue)
+        with pytest.raises(AdHocMailInvalid):
+            service.send_ad_hoc(TENANT, body, RUN_ID, reply_to=REPLY_TO)
+        assert queue.jobs == []
+
+    def test_rows_with_typed_recipients_is_rejected(self, queue):
+        body = AdHocMailBody(
+            mode=DELIVERY_MODE_PER_RECIPIENT,
+            result_rows=(_member("Ava", "ava@example.com"),),
+            template_id="tpl-1",
+            recipients=("typed@example.com",),
+        )
+        service = _service(queue)
+        with pytest.raises(AdHocMailInvalid):
+            service.send_ad_hoc(TENANT, body, RUN_ID, reply_to=REPLY_TO)
+        assert queue.jobs == []
+        assert service._repo.mail_runs == {}
+
+    def test_one_single_needs_a_named_row(self, queue):
+        body = AdHocMailBody(
+            mode=DELIVERY_MODE_TO_FIXED,
+            recipients=("ext@example.com",),
+            target="one",
+            merge="single",
+            result_rows=(),
+        )
+        service = _service(queue)
+        with pytest.raises(AdHocMailInvalid):
+            service.send_ad_hoc(TENANT, body, RUN_ID, reply_to=REPLY_TO)
+        assert queue.jobs == []
+
+    def test_one_single_named_row_must_be_present(self, queue):
+        body = AdHocMailBody(
+            mode=DELIVERY_MODE_TO_FIXED,
+            recipients=("ext@example.com",),
+            target="one",
+            merge="single",
+            single_row_id="not-a-row",
+            result_rows=(_member("Ava", "ava@example.com"),),
+        )
+        service = _service(queue)
+        with pytest.raises(AdHocMailInvalid):
+            service.send_ad_hoc(TENANT, body, RUN_ID, reply_to=REPLY_TO)
+        assert queue.jobs == []
+
+    def test_attachment_with_many_rows_is_rejected(self, queue):
+        body = AdHocMailBody(
+            mode=DELIVERY_MODE_PER_RECIPIENT,
+            result_rows=(
+                _member("Ava", "ava@example.com"),
+                _member("Ben", "ben@example.com"),
+            ),
+            template_id="tpl-1",
+            attachment="csv",
+        )
+        service = _service(queue)
+        with pytest.raises(AdHocMailInvalid):
+            service.send_ad_hoc(TENANT, body, RUN_ID, reply_to=REPLY_TO)
+        assert queue.jobs == []
+
+    def test_merge_none_with_placeholders_is_rejected(self, queue):
+        body = AdHocMailBody(
+            mode=DELIVERY_MODE_TO_FIXED,
+            recipients=("ext@example.com",),
+            merge="none",
+            body_html="<p>Hallo {{first_name}}</p>",
+        )
+        service = _service(queue)
+        with pytest.raises(AdHocMailInvalid):
+            service.send_ad_hoc(TENANT, body, RUN_ID, reply_to=REPLY_TO)
+        assert queue.jobs == []
+        assert service._repo.mail_runs == {}
+
+    def test_to_fixed_attachment_to_fixed_list_still_enqueues(self, queue):
+        # R7.3 must NOT refuse a to_fixed message (ONE job) to a fixed list with an attachment —
+        # that is one message carrying one attachment, not a per-row loop of N copies.
+        body = AdHocMailBody(
+            mode=DELIVERY_MODE_TO_FIXED,
+            recipients=("agent@example.com", "office@example.com"),
+            attachment="csv",
+            result_rows=(_member("Ava", "ava@example.com"),),
+        )
+        service = _service(queue)
+        service.send_ad_hoc(TENANT, body, RUN_ID, reply_to=REPLY_TO)
+        assert len(queue.jobs) == 1
+        assert queue.jobs[0].attachment == {"kind": "csv", "label_options": None}
+
+
 class TestAdHocPerRecipient:
     def test_fans_out_to_n_jobs_one_per_result_row(self, queue):
         body = AdHocMailBody(
@@ -235,6 +344,24 @@ class TestAdHocPerRecipient:
             assert job.from_address == "noreply@h-dcn.nl"
             assert job.reply_to == REPLY_TO
             assert job.template_id == "tpl-1"
+
+    def test_carries_cc_onto_every_job(self, queue):
+        body = AdHocMailBody(
+            mode=DELIVERY_MODE_PER_RECIPIENT,
+            result_rows=(
+                _member("Ava", "ava@example.com"),
+                _member("Ben", "ben@example.com"),
+            ),
+            template_id="tpl-1",
+            cc=("secretaris.{{scope_slug}}@h-dcn.nl",),
+        )
+        service = _service(queue)
+
+        service.send_ad_hoc(TENANT, body, RUN_ID, reply_to=REPLY_TO)
+
+        assert len(queue.jobs) == 2
+        for job in queue.jobs:
+            assert job.cc == ("secretaris.{{scope_slug}}@h-dcn.nl",)
 
     def test_each_job_carries_that_rows_merge_values(self, queue):
         body = AdHocMailBody(

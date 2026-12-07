@@ -180,12 +180,14 @@ class FakeMailConfigReader:
         domain="h-dcn.nl",
         local_part="noreply",
         reply_to_default=None,
+        cc_default=None,
     ):
         self._enabled = enabled
         self._certified = certified
         self._domain = domain
         self._local_part = local_part
         self._reply_to_default = reply_to_default
+        self._cc_default = cc_default
 
     def is_mail_enabled(self, tenant_id):
         return bool(tenant_id) and self._enabled
@@ -201,6 +203,9 @@ class FakeMailConfigReader:
 
     def get_mail_reply_to_default(self, tenant_id):
         return self._reply_to_default if tenant_id else None
+
+    def get_mail_cc_default(self, tenant_id):
+        return self._cc_default if tenant_id else None
 
 
 def _certified_resolver(**overrides):
@@ -347,6 +352,91 @@ class TestPerRecipientFanOut:
         by_addr = {job.recipients[0]: job for job in queue.jobs}
         assert by_addr["ava@example.com"].merge_values["first_name"] == "Ava"
         assert by_addr["ben@example.com"].merge_values["first_name"] == "Ben"
+
+    def test_per_recipient_stamps_cc_on_every_job(self, repo, queue):
+        repo.put_set(
+            _set(
+                {
+                    "mode": DELIVERY_MODE_PER_RECIPIENT,
+                    "template_id": "tpl-1",
+                    "cc": ["secretaris.{{scope_slug}}@h-dcn.nl"],
+                }
+            )
+        )
+        repo.put_members(
+            TENANT,
+            [_member("Ava", "ava@example.com"), _member("Ben", "ben@example.com")],
+        )
+        service, _ = self._service(repo, queue)
+
+        service.execute_and_deliver(TENANT, SET_ID, RUN_ID)
+
+        assert len(queue.jobs) == 2
+        for job in queue.jobs:
+            assert job.cc == ("secretaris.{{scope_slug}}@h-dcn.nl",)
+
+    def test_stable_job_id_is_independent_of_cc(self, repo, queue):
+        # Same run identity + recipient, DIFFERENT cc ⇒ identical job ids (cc is NOT hashed; a
+        # redelivery must still de-dupe). Design D4 / property P2.
+        repo.put_set(_set({"mode": DELIVERY_MODE_PER_RECIPIENT, "template_id": "tpl-1"}))
+        repo.put_members(TENANT, [_member("Ava", "ava@example.com")])
+        service, _ = self._service(repo, queue)
+
+        service.execute_and_deliver(TENANT, SET_ID, RUN_ID)
+        ids_no_cc = [job.job_id for job in queue.jobs]
+
+        repo.put_set(
+            _set(
+                {
+                    "mode": DELIVERY_MODE_PER_RECIPIENT,
+                    "template_id": "tpl-1",
+                    "cc": ["office@h-dcn.nl"],
+                }
+            )
+        )
+        service.execute_and_deliver(TENANT, SET_ID, RUN_ID)
+        ids_with_cc = [job.job_id for job in queue.jobs[len(ids_no_cc):]]
+
+        assert len(ids_no_cc) == 1 and len(ids_with_cc) == 1
+        assert ids_with_cc == ids_no_cc
+
+    def test_stamps_tenant_cc_default_on_every_job(self, repo, queue):
+        repo.put_set(_set({"mode": DELIVERY_MODE_PER_RECIPIENT, "template_id": "tpl-1"}))
+        repo.put_members(
+            TENANT,
+            [_member("Ava", "ava@example.com"), _member("Ben", "ben@example.com")],
+        )
+        resolver = _certified_resolver(cc_default="secretaris@h-dcn.nl")
+        service = _build_service(repo, PassThroughPivot(), queue, resolver)
+
+        service.execute_and_deliver(TENANT, SET_ID, RUN_ID)
+
+        assert len(queue.jobs) == 2
+        for job in queue.jobs:
+            assert job.cc == ()
+            assert job.cc_default == ("secretaris@h-dcn.nl",)
+
+    def test_keeps_compose_cc_and_tenant_default_separate(self, repo, queue):
+        repo.put_set(
+            _set(
+                {
+                    "mode": DELIVERY_MODE_PER_RECIPIENT,
+                    "template_id": "tpl-1",
+                    "cc": ["compose@h-dcn.nl"],
+                }
+            )
+        )
+        repo.put_members(TENANT, [_member("Ava", "ava@example.com")])
+        resolver = _certified_resolver(cc_default="secretaris@h-dcn.nl")
+        service = _build_service(repo, PassThroughPivot(), queue, resolver)
+
+        service.execute_and_deliver(TENANT, SET_ID, RUN_ID)
+
+        [job] = queue.jobs
+        # compose CC wins at render; the tenant default is carried separately so the worker can
+        # assemble precedence compose > template > default (design D5).
+        assert job.cc == ("compose@h-dcn.nl",)
+        assert job.cc_default == ("secretaris@h-dcn.nl",)
 
     def test_per_recipient_skips_rows_with_no_resolvable_address(self, repo, queue):
         repo.put_set(
@@ -786,6 +876,41 @@ class TestExportNameStamping:
 # flattens cleanly, so an older in-flight job stays backward-compatible.
 
 
+class TestToFixedCc:
+    def test_to_fixed_stamps_cc_on_the_single_job(self, repo, queue):
+        repo.put_set(
+            _set(
+                {
+                    "mode": DELIVERY_MODE_TO_FIXED,
+                    "recipients": ["agent@example.com"],
+                    "cc": ["office@h-dcn.nl"],
+                }
+            )
+        )
+        repo.put_members(TENANT, [_member("Ava", "ava@example.com")])
+        service = _build_service(repo, PassThroughPivot(), queue)
+
+        service.execute_and_deliver(TENANT, SET_ID, RUN_ID)
+
+        [job] = queue.jobs
+        assert job.recipients == ("agent@example.com",)
+        assert job.cc == ("office@h-dcn.nl",)
+
+    def test_to_fixed_stamps_tenant_cc_default(self, repo, queue):
+        repo.put_set(
+            _set({"mode": DELIVERY_MODE_TO_FIXED, "recipients": ["agent@example.com"]})
+        )
+        repo.put_members(TENANT, [_member("Ava", "ava@example.com")])
+        resolver = _certified_resolver(cc_default="secretaris@h-dcn.nl")
+        service = _build_service(repo, PassThroughPivot(), queue, resolver)
+
+        service.execute_and_deliver(TENANT, SET_ID, RUN_ID)
+
+        [job] = queue.jobs
+        assert job.cc == ()
+        assert job.cc_default == ("secretaris@h-dcn.nl",)
+
+
 class TestMailJobToEnvelope:
     def _job(self, **overrides) -> MailJob:
         base = {
@@ -807,6 +932,20 @@ class TestMailJobToEnvelope:
 
         assert envelope["tenant_name"] == "h-dcn"
         assert envelope["pivot_name"] == "Clubblad"
+
+    def test_envelope_carries_cc(self):
+        from sam.members.handler._dispatch import _mail_job_to_envelope
+
+        envelope = _mail_job_to_envelope(self._job(cc=("office@h-dcn.nl",)))
+
+        assert envelope["cc"] == ["office@h-dcn.nl"]
+
+    def test_envelope_cc_defaults_empty_for_a_predating_job(self):
+        from sam.members.handler._dispatch import _mail_job_to_envelope
+
+        envelope = _mail_job_to_envelope(self._job())
+
+        assert envelope["cc"] == []
 
     def test_envelope_additive_default_blank_for_a_predating_job(self):
         # A MailJob built without the names (the `""` default — e.g. an ad-hoc send or an older

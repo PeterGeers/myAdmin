@@ -140,6 +140,17 @@ export function renderMergePreview(
  * the preview panes and the send path — sanitizing in one place keeps the two in
  * lockstep (a payload that is stripped from the preview is stripped from the send).
  */
+/**
+ * Resolve which rows to mail (R2): the explicit TABLE SELECTION when non-empty, else the current
+ * filtered result rows. A pure helper so the confirm count and the sent rows derive from ONE rule.
+ */
+export function resolveTargets<T>(
+  selection: readonly T[] | undefined,
+  filtered: readonly T[],
+): T[] {
+  return selection && selection.length > 0 ? [...selection] : [...filtered];
+}
+
 export function sanitizeMailHtml(html: string | null | undefined): string {
   return DOMPurify.sanitize(html ?? '');
 }

@@ -22,6 +22,7 @@ export interface MailFormValues {
   mail_local_part: string;
   mail_certified: boolean;
   mail_reply_to_default: string;
+  mail_cc_default: string;
   consent_version: string;
   consent_text_nl: string;
   consent_text_en: string;
@@ -35,6 +36,7 @@ export const INITIAL_VALUES: MailFormValues = {
   mail_local_part: DEFAULT_LOCAL_PART,
   mail_certified: false,
   mail_reply_to_default: '',
+  mail_cc_default: '',
   consent_version: '',
   consent_text_nl: '',
   consent_text_en: '',
@@ -60,6 +62,9 @@ export function toMailConfigBody(values: MailFormValues): MembersMailConfigBody 
 
   const replyTo = values.mail_reply_to_default.trim();
   if (replyTo) body.mail_reply_to_default = replyTo;
+
+  const ccDefault = values.mail_cc_default.trim();
+  if (ccDefault) body.mail_cc_default = ccDefault;
 
   const version = values.consent_version.trim();
   const text: Record<string, string> = {};
@@ -95,6 +100,9 @@ export function mailConfigToFormValues(cfg: FieldConfig | null | undefined): Mai
   }
   if (typeof mc.mail_reply_to_default === 'string') {
     next.mail_reply_to_default = mc.mail_reply_to_default;
+  }
+  if (typeof mc.mail_cc_default === 'string') {
+    next.mail_cc_default = mc.mail_cc_default;
   }
   const notice = mc.consent_notice;
   if (notice && typeof notice.version === 'string') {

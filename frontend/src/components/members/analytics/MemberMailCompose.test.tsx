@@ -227,6 +227,91 @@ describe('MemberMailCompose', () => {
     );
   });
 
+  it('sends the parsed CC addresses on the ad-hoc body + explicit knobs (R6/D1)', async () => {
+    render(<MemberMailCompose {...makeProps()} />);
+
+    fireEvent.change(screen.getByTestId('member-mail-subject'), {
+      target: { value: 'Hello members' },
+    });
+    fireEvent.change(screen.getByTestId('member-mail-body'), {
+      target: { value: 'The body' },
+    });
+    fireEvent.change(screen.getByTestId('member-mail-cc'), {
+      target: { value: 'Secretary@Example.com; office@example.org' },
+    });
+
+    fireEvent.click(screen.getByTestId('member-mail-send'));
+    fireEvent.click(screen.getByTestId('member-mail-confirm-send'));
+
+    await waitFor(() => expect(sendAdHocMail).toHaveBeenCalledTimes(1));
+    const body = sendAdHocMail.mock.calls[0][0];
+    // Parsed, lower-cased, de-duplicated cc list rides the body.
+    expect(body.cc).toEqual(['secretary@example.com', 'office@example.org']);
+    // The explicit operation knobs are sent (backend derives them from mode otherwise).
+    expect(body.target).toBe('rows');
+    expect(body.merge).toBe('per_target');
+  });
+
+  it('blocks the send when the CC field carries an invalid address (R6/R8.4)', () => {
+    render(<MemberMailCompose {...makeProps()} />);
+
+    fireEvent.change(screen.getByTestId('member-mail-subject'), {
+      target: { value: 'Hi' },
+    });
+    fireEvent.change(screen.getByTestId('member-mail-body'), {
+      target: { value: 'Body' },
+    });
+    fireEvent.change(screen.getByTestId('member-mail-cc'), {
+      target: { value: 'not-an-email' },
+    });
+
+    expect(screen.getByTestId('member-mail-cc-invalid')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('member-mail-send'));
+    // canSend is false on an invalid CC → no confirm dialog, nothing sent.
+    expect(screen.queryByTestId('member-mail-confirm-dialog')).not.toBeInTheDocument();
+    expect(sendAdHocMail).not.toHaveBeenCalled();
+  });
+
+  it('mails ONLY the explicit selection when provided, else the filtered rows (R2)', async () => {
+    render(<MemberMailCompose {...makeProps({ selection: [recipients[0]] })} />);
+
+    // One selected row → recipient count 1 (the filtered set has 3).
+    expect(screen.getByTestId('member-mail-recipient-count')).toHaveTextContent(
+      'analytics.mail.recipientCount:1',
+    );
+
+    fireEvent.change(screen.getByTestId('member-mail-subject'), {
+      target: { value: 'Hi' },
+    });
+    fireEvent.change(screen.getByTestId('member-mail-body'), {
+      target: { value: 'Body' },
+    });
+    fireEvent.click(screen.getByTestId('member-mail-send'));
+    fireEvent.click(screen.getByTestId('member-mail-confirm-send'));
+
+    await waitFor(() => expect(sendAdHocMail).toHaveBeenCalledTimes(1));
+    const body = sendAdHocMail.mock.calls[0][0];
+    expect(body.result_rows).toEqual([recipients[0]]);
+  });
+
+  it('the explicit destination selector drives the send mode (5.1: rows vs list)', async () => {
+    render(<MemberMailCompose {...makeProps()} />);
+    fireEvent.change(screen.getByTestId('member-mail-subject'), {
+      target: { value: 'Hi' },
+    });
+    fireEvent.change(screen.getByTestId('member-mail-body'), {
+      target: { value: 'Body' },
+    });
+    // Explicitly choose "one message to a list" (no externals/attachment) → to_fixed + target list.
+    fireEvent.click(screen.getByTestId('member-mail-target-list'));
+    fireEvent.click(screen.getByTestId('member-mail-send'));
+    fireEvent.click(screen.getByTestId('member-mail-confirm-send'));
+    await waitFor(() => expect(sendAdHocMail).toHaveBeenCalledTimes(1));
+    const body = sendAdHocMail.mock.calls[0][0];
+    expect(body.mode).toBe('to_fixed');
+    expect(body.target).toBe('list');
+  });
+
   it('sends to_fixed with the attachment KIND when CSV/PDF is toggled (worker builds the bytes)', async () => {
     render(<MemberMailCompose {...makeProps()} />);
 

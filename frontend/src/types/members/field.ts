@@ -215,6 +215,7 @@ export interface FieldConfig {
     mail_local_part: string;
     mail_certified: boolean;
     mail_reply_to_default?: string;
+    mail_cc_default?: string;
     consent_notice?: { version: string; text: Record<string, string> };
     /**
      * OPTIONAL scope-matched copy toggle (spec 10 D9a / spec 11 R5.4). Authored on the Mail

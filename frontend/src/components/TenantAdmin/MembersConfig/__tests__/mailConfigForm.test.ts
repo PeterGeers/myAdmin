@@ -86,6 +86,7 @@ describe('mailConfigToFormValues', () => {
       mail_certified: true,
       mail_domain: 'h-dcn.nl',
       mail_reply_to_default: 'webmaster@h-dcn.nl',
+      mail_cc_default: '',
       consent_version: '2026-01',
       consent_text_nl: 'Tekst',
       consent_text_en: 'Body',

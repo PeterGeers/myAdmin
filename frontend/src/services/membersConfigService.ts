@@ -484,6 +484,7 @@ export interface MembersMailConfigBody {
   mail_local_part: string;
   mail_certified: boolean;
   mail_reply_to_default?: string;
+  mail_cc_default?: string;
   consent_notice?: {
     version: string;
     text: Record<string, string>;
