@@ -138,10 +138,10 @@ _FIELD_SCOPE_ATTR = "scope"
 def _field_enum_values(spec: Mapping[str, Any]) -> list | None:
     """The field's ENUM VALUES — the single scope vocabulary (R3.4).
 
-    Mirrors ``_projection_config_builders._enum_values_from_field``: a field's enum
-    vocabulary is read from rich ``options`` (``{value,...}`` dicts or bare strings)
-    first, then from a bare ``choices`` string list. Returns the ordered list of
-    non-blank string values, or ``None`` when the field declares no usable enum
+    A field's enum vocabulary is read from rich ``options`` (``{value,...}`` dicts or
+    bare strings) ONLY — the legacy bare ``choices`` source was retired (Members/04).
+    Returns the ordered list of non-blank string values, or ``None`` when the field
+    declares no usable enum
     vocabulary (not an enum / value-less). The builder derives the ``config#scope``
     dimension values from exactly this list, so the validator checks presence here —
     an enabled scope axis on a value-less/non-enum field is rejected at save (R3.4).
@@ -157,7 +157,7 @@ def _field_enum_values(spec: Mapping[str, Any]) -> list | None:
                 values.append(value)
         return values or None
 
-    return _collect(spec.get("options")) or _collect(spec.get("choices"))
+    return _collect(spec.get("options"))
 
 
 def _validate_field_scope(
@@ -407,10 +407,9 @@ def validate_field_overlay(overlay: Any) -> None:
             elif (
                 isinstance(spec, Mapping)
                 and spec.get("type") == "enum"
-                and not spec.get("choices")
                 and not spec.get("options")
             ):
-                reasons[dotted] = "an enum variable field must declare choices/options"
+                reasons[dotted] = "an enum variable field must declare options"
             if isinstance(spec, Mapping):
                 _check_group(dotted, spec.get("functional_group"))
                 if _FIELD_SCOPE_ATTR in spec:

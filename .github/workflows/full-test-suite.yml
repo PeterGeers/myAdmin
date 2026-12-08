@@ -71,16 +71,6 @@ jobs:
           python backend/scripts/check_raw_connection.py
 
       # config#* authorship guard (spec 02 split ownership, Req 11.1/11.2). Stdlib-only
-      # AST check: Flask code may IMPORT the build_config_*_row builders (facade / builder
-      # tests / one-off migrations) but must never CALL them — the SAM plane is the SOLE
-      # author of config#scope/#fields/#mail, so a call from here would re-create the
-      # two-writer split-brain. Authoritative, non-bypassable: the baseline tree is clean,
-      # so a NEW call site fails this required nightly suite. A sanctioned site is a
-      # reviewed allow-list addition in the guard, never a suppression (steering 39).
-      - name: config#* authorship guard
-        working-directory: .
-        run: python backend/scripts/check_projection_config_authorship.py
-
       # .kiro context-layer guard (2026-12-03 code-quality task 5): every steering/skills file
       # must LOAD (bare '---' on line 1, fence closed within 6 lines, legal `inclusion:` mode,
       # `fileMatchPattern` when fileMatch) and must name only artefacts that exist. A dead

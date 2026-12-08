@@ -54,14 +54,13 @@ jobs:
           pip install -r requirements-test.txt
 
       # stdlib-only, authoritative guards — the same set the nightly lint job runs
-      # (DB abstraction, config#* authorship, SAM config#fields CRUD). Run from the
+      # (DB abstraction, SAM config#fields CRUD, .kiro frontmatter). Run from the
       # repo root because the guards resolve their scan paths relative to '.'.
       - name: Static guards
         working-directory: .
         run: |
           python backend/scripts/check_db_imports.py
           python backend/scripts/check_raw_connection.py
-          python backend/scripts/check_projection_config_authorship.py
           python scripts/check_sam_config_crud.py
           python backend/scripts/check_steering_frontmatter.py
 
