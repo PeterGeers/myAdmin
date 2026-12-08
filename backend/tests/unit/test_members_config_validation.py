@@ -17,24 +17,23 @@ Reference: .kiro/specs/multi-tenant/s5c-members-runnable-in-spa/design.md (C-SCH
 
 import json
 
-import pytest
 import flask
+import pytest
 
 from services.members_config_validation import (
+    CALCULATED_FIELD_KEYS,
+    FIXED_FIELD_KEYS,
+    PLATFORM_FORMAT_TOKENS,
     MembersConfigError,
     validate_application_consent_notice,
     validate_application_scope_copy,
+    validate_default_page_size,
     validate_field_overlay,
     validate_mail_certified,
     validate_mail_domain,
     validate_mail_local_part,
     validate_members_param,
-    validate_default_page_size,
-    FIXED_FIELD_KEYS,
-    CALCULATED_FIELD_KEYS,
-    PLATFORM_FORMAT_TOKENS,
 )
-
 
 # ---------------------------------------------------------------------------
 # 2.2 / 2.3 — the members-parameters definition endpoint
@@ -206,7 +205,7 @@ class TestFieldOverlayValidation:
             "fields": {
                 "region": {
                     "type": "enum",
-                    "choices": ["Noord", "Zuid"],
+                    "options": ["Noord", "Zuid"],
                     "scope": {"enabled": True},
                 }
             }
@@ -239,17 +238,17 @@ class TestFieldOverlayValidation:
 
     def test_validate_field_overlay_enabled_scope_on_non_enum_field_raises(self):
         # Single-vocabulary (R3.4): an enabled scope axis must sit on an enum field WITH values.
-        # A plain string field (no choices/options, no legacy scope.values) is rejected at save.
+        # A plain string field (no options, no legacy scope.values) is rejected at save.
         overlay = {"fields": {"region": {"type": "string", "scope": {"enabled": True}}}}
         with pytest.raises(MembersConfigError) as exc:
             validate_field_overlay(overlay)
         assert "overlay.region" in exc.value.reasons
 
     def test_validate_field_overlay_enabled_scope_on_valueless_enum_raises(self):
-        # An enum field with an EMPTY choices list carries no vocabulary → enabled scope rejected.
+        # An enum field with an EMPTY options list carries no vocabulary → enabled scope rejected.
         overlay = {
             "fields": {
-                "region": {"type": "enum", "choices": [], "scope": {"enabled": True}}
+                "region": {"type": "enum", "options": [], "scope": {"enabled": True}}
             }
         }
         with pytest.raises(MembersConfigError) as exc:
@@ -315,7 +314,7 @@ class TestApplicationAttributesValidation:
             "fields": {
                 "blood_type": {
                     "type": "enum",
-                    "choices": ["A", "B", "AB", "O"],
+                    "options": ["A", "B", "AB", "O"],
                     "application_visible": True,
                     "application_choices": ["A", "O"],
                 }
@@ -340,7 +339,7 @@ class TestApplicationAttributesValidation:
             "fields": {
                 "blood_type": {
                     "type": "enum",
-                    "choices": ["A", "B", "O"],
+                    "options": ["A", "B", "O"],
                     "application_choices": ["A", "Z"],
                 }
             }
@@ -367,7 +366,7 @@ class TestApplicationAttributesValidation:
             "fields": {
                 "blood_type": {
                     "type": "enum",
-                    "choices": ["A", "B"],
+                    "options": ["A", "B"],
                     "application_choices": "A",
                 }
             }
@@ -509,14 +508,14 @@ class TestApplicationAttributesValidation:
                 # targets only the violating entries.
                 "ok_field": {
                     "type": "enum",
-                    "choices": ["A", "B"],
+                    "options": ["A", "B"],
                     "application_visible": True,
                     "application_choices": ["A"],
                 },
                 # Invalid subset entry ("Z" not a choice of the field).
                 "bad_subset": {
                     "type": "enum",
-                    "choices": ["A", "B"],
+                    "options": ["A", "B"],
                     "application_choices": ["A", "Z"],
                 },
                 # Unknown FieldFormat.checker token.
