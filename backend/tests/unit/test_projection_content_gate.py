@@ -23,7 +23,7 @@ import pytest
 
 from services import projection_schema as schema
 from services.module_registry import MODULE_REGISTRY
-from services.projection_sync import ProjectionSync, build_config_fields_row
+from services.projection_sync import ProjectionSync
 
 # Reuse the exact in-memory seams the existing projection-sync suite drives the sole
 # writer with — same conditional-version table semantics, same read-only param service.
@@ -136,7 +136,6 @@ def _status_values_in(table, tenant_id):
 # byte-for-byte identical (deep-equal) to the pre-re-sync snapshot — including
 # the `version`/bookkeeping attributes, i.e. no churn of any kind.
 
-from hypothesis import given, settings
 from hypothesis import strategies as st
 
 # The platform membership.status vocabulary values the generator draws from. A
@@ -304,100 +303,6 @@ def _status_subsets_including_died():
             lambda pos: _dedupe([*base[:pos], "died", *base[pos:]])
         )
     )
-
-
-@settings(max_examples=100, deadline=None)
-@given(status_values=_status_subsets_including_died())
-def test_build_config_fields_projects_tenant_status_value_like_gender(status_values):
-    """Feature: members-config-projection-and-cleanup, Property 4: Concrete regression.
-
-    Validates: Requirements 1.8.
-
-    For ANY tenant-authored `membership.status` vocabulary that includes the tenant
-    value `died`, the freshly BUILT `config#fields` row carries `died` in
-    `overrides["membership.status"]`'s vocabulary, EXACTLY as the authored `gender`
-    values (M/V/X/N) land in `overrides["personal.gender"]`:
-      * both authored fixed-field overrides are present on the built row,
-      * `overrides["membership.status"]` carries the full authored status
-        vocabulary (incl. `died`) verbatim and in order, and
-      * `overrides["personal.gender"]` carries the full authored gender vocabulary
-        verbatim and in order — the two flow through the builder identically.
-
-    This pins the BUILDER output (content), not the write gate — so it holds on the
-    current (unfixed) code. The builder already maps a tenant-authored open-enum
-    value into the projected row; the spec's wedge is in the WRITE decision
-    (task 1.1), not here.
-    """
-    tenant_id = "h-dcn"
-    overlay = _gender_and_status_overlay(status_values)
-    params = _overlay_params(tenant_id, overlay)
-
-    item = build_config_fields_row({"administration": tenant_id}, params)
-
-    overrides = item.attributes["overrides"]
-
-    # Both authored fixed-field overrides are projected — status is authored exactly
-    # like gender, so both must appear.
-    assert "membership.status" in overrides, (
-        "P4 VIOLATED: the built config#fields row dropped the authored "
-        "`membership.status` override entirely."
-    )
-    assert "personal.gender" in overrides, (
-        "P4 VIOLATED: the built config#fields row dropped the authored "
-        "`personal.gender` override entirely."
-    )
-
-    status_choice_values = _choice_values(overrides["membership.status"]["choices"])
-    gender_choice_values = _choice_values(overrides["personal.gender"]["choices"])
-
-    # The concrete regression (R1.8): the tenant-authored `died` survives into the
-    # projected status vocabulary.
-    assert "died" in status_choice_values, (
-        "P4 VIOLATED (R1.8): the tenant-authored `died` did not land in the built "
-        f"`overrides['membership.status']` vocabulary {status_choice_values!r} — a "
-        "tenant-added status value must project exactly as `gender` values do."
-    )
-
-    # The full authored vocabularies flow through the builder verbatim and in order,
-    # for BOTH fields — status is projected identically to gender (the parallel the
-    # spec names).
-    assert status_choice_values == list(status_values), (
-        "P4 VIOLATED: the built status vocabulary "
-        f"{status_choice_values!r} != the authored {list(status_values)!r}."
-    )
-    assert gender_choice_values == _GENDER_VALUES, (
-        "P4 VIOLATED: the built gender vocabulary "
-        f"{gender_choice_values!r} != the authored {_GENDER_VALUES!r} — status and "
-        "gender must flow through the builder identically."
-    )
-
-
-def test_build_config_fields_projects_died_in_status_like_gender_concrete(sam_module):
-    """R1.8 concrete regression (worked example): the exact `died`/"Overleden" case
-    that triggered the spec.
-
-    A tenant authors the 7-value `membership.status` open enum (the 6 platform
-    values PLUS `died`/"Overleden") alongside the M/V/X/N `gender` open enum. The
-    freshly BUILT `config#fields` row carries `died` in
-    `overrides["membership.status"]`'s vocabulary exactly as it carries M/V/X/N in
-    `overrides["personal.gender"]` — both open enums the tenant authors, projected
-    the same way. Holds on current (unfixed) code: this is the builder's content,
-    not the write gate (task 1.1's wedge).
-    """
-    tenant_id = "h-dcn"
-    overlay = _gender_and_status_overlay(_STATUS_SEVEN)
-    params = _overlay_params(tenant_id, overlay)
-
-    item = build_config_fields_row({"administration": tenant_id}, params)
-    overrides = item.attributes["overrides"]
-
-    status_values = _choice_values(overrides["membership.status"]["choices"])
-    gender_values = _choice_values(overrides["personal.gender"]["choices"])
-
-    assert status_values == _STATUS_SEVEN  # 6 platform values + `died`
-    assert "died" in status_values
-    # Same-as-gender parallel: the gender open enum is carried verbatim too.
-    assert gender_values == _GENDER_VALUES
 
 
 # ===========================================================================

@@ -83,6 +83,22 @@ def _normalize_version(value: Any) -> Any:
     return value
 
 
+def _scope_config_version(tenant: Mapping[str, Any]) -> Any:
+    """Return the first present version field on the tenant row, else 0.
+
+    Deterministic (no clock read) so a re-sync on unchanged input reproduces the
+    same version — preserving the sync's idempotent/versioned write (R5.6). Relocated
+    here from ``_projection_config_common`` (Members/04 teardown) because the kept
+    ``_projection_scopegrant`` builder still needs it after the config-builder chain
+    is deleted. Mirrors :data:`_VERSION_FIELDS` and reuses :func:`_normalize_version`.
+    """
+    for name in _VERSION_FIELDS:
+        value = tenant.get(name)
+        if value is not None:
+            return _normalize_version(value)
+    return 0
+
+
 def _sanitize_for_dynamodb(value: Any) -> Any:
     """Recursively coerce a value tree into DynamoDB-serializable Python types.
 

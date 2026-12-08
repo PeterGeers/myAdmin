@@ -31,13 +31,9 @@ import pytest
 from services.members_config_validation import (
     fold_field_overlay_labels,
     fold_members_param,
-    validate_field_overlay,
 )
-from services.projection_sync import build_config_fields_row
 
 # Reuse the read-only in-memory ParameterService stand-in from the projection tests.
-from tests.unit.test_projection_sync import FakeParameterService
-
 
 # ---------------------------------------------------------------------------
 # The fold: per-locale label_<locale> inputs → inline {nl,en,…} dict
@@ -45,7 +41,6 @@ from tests.unit.test_projection_sync import FakeParameterService
 
 
 class TestFoldFieldOverlayLabels:
-
     def test_fold_field_overlay_labels_variable_field_folds_per_locale_inputs(self):
         overlay = {
             "fields": {
@@ -74,7 +69,12 @@ class TestFoldFieldOverlayLabels:
     def test_fold_field_overlay_labels_functional_group_folds_per_locale_inputs(self):
         overlay = {
             "functional_groups": [
-                {"key": "motor", "label_en": "Motor", "label_nl": "Motorfiets", "order": 1},
+                {
+                    "key": "motor",
+                    "label_en": "Motor",
+                    "label_nl": "Motorfiets",
+                    "order": 1,
+                },
             ]
         }
 
@@ -194,119 +194,6 @@ class TestFoldFieldOverlayLabels:
 # ---------------------------------------------------------------------------
 # The full round-trip: inputs → stored → served
 # ---------------------------------------------------------------------------
-
-
-class TestTenantLabelSaveRoundTrip:
-
-    def _authored_inputs(self) -> dict:
-        """What the editor sends: per-locale label_<locale> inputs on every entry."""
-        return {
-            "functional_groups": [
-                {"key": "motor", "label_en": "Motor", "label_nl": "Motorfiets", "order": 1},
-            ],
-            "fields": {
-                "motor_brand": {
-                    "type": "string",
-                    "label_en": "Motor brand",
-                    "label_nl": "Motormerk",
-                    "functional_group": "motor",
-                    "order": 10,
-                }
-            },
-            "fixed_overrides": {
-                "personal.street": {
-                    "label_en": "Street",
-                    "label_nl": "Straat",
-                    "functional_group": "motor",
-                }
-            },
-        }
-
-    def test_round_trip_inputs_fold_to_inline_dict_then_project_served_shape(self):
-        # 1. INPUTS — the editor's per-locale inputs.
-        inputs = self._authored_inputs()
-
-        # 2. STORED — the save folds per-locale inputs into the inline {nl,en} dict. The
-        #    folded value is what the save-path validates and persists.
-        stored = fold_members_param("field_overlay", inputs)
-        validate_field_overlay(stored)  # folded overlay still passes save-time validation
-
-        # Every authored label is now an inline {nl,en} dict; no label_<locale> survives.
-        assert stored["functional_groups"][0]["label"] == {"nl": "Motorfiets", "en": "Motor"}
-        assert stored["fields"]["motor_brand"]["label"] == {
-            "nl": "Motormerk",
-            "en": "Motor brand",
-        }
-        assert stored["fixed_overrides"]["personal.street"]["label"] == {
-            "nl": "Straat",
-            "en": "Street",
-        }
-        for entry in (
-            stored["functional_groups"][0],
-            stored["fields"]["motor_brand"],
-            stored["fixed_overrides"]["personal.street"],
-        ):
-            assert "label_en" not in entry and "label_nl" not in entry
-
-        # 3. SERVED — the governance projection builder reads the STORED overlay (as the
-        #    tenant-scope members.field_overlay param) and emits the SAME inline label dict
-        #    onto config#fields (the shape TenantOverlay / the SAM resolver consume).
-        params = FakeParameterService(
-            {("members", "field_overlay", "h-dcn"): stored}
-        )
-        item = build_config_fields_row({"administration": "h-dcn", "version": 1}, params)
-
-        served_group = item.attributes["functional_groups"][0]
-        served_field = item.attributes["fields"]["motor_brand"]
-        served_override = item.attributes["overrides"]["personal.street"]
-
-        # The inline {nl,en} dict is preserved END-TO-END; the shape is unchanged (R2.2).
-        assert served_group["label"] == {"nl": "Motorfiets", "en": "Motor"}
-        assert served_field["label"] == {"nl": "Motormerk", "en": "Motor brand"}
-        assert served_override["label"] == {"nl": "Straat", "en": "Street"}
-
-    def test_round_trip_add_a_language_flows_through_unchanged(self):
-        # R3.6: a tenant backfilling a third locale needs no code change — the de label
-        # folds and projects exactly like nl/en.
-        inputs = {
-            "fields": {
-                "club": {
-                    "type": "string",
-                    "label_en": "Club",
-                    "label_nl": "Club",
-                    "label_de": "Verein",
-                }
-            }
-        }
-
-        stored = fold_members_param("field_overlay", inputs)
-        params = FakeParameterService(
-            {("members", "field_overlay", "h-dcn"): stored}
-        )
-        item = build_config_fields_row({"administration": "h-dcn"}, params)
-
-        assert item.attributes["fields"]["club"]["label"] == {
-            "en": "Club",
-            "nl": "Club",
-            "de": "Verein",
-        }
-
-    def test_round_trip_already_stored_inline_dict_is_stable(self):
-        # An overlay already stored as inline {nl,en} dicts (e.g. re-saved) round-trips
-        # unchanged — fold is idempotent, so served == stored == inputs.
-        stored_inline = {
-            "fields": {
-                "club": {"type": "string", "label": {"nl": "Club", "en": "Club"}},
-            }
-        }
-
-        refolded = fold_members_param("field_overlay", stored_inline)
-        params = FakeParameterService(
-            {("members", "field_overlay", "h-dcn"): refolded}
-        )
-        item = build_config_fields_row({"administration": "h-dcn"}, params)
-
-        assert item.attributes["fields"]["club"]["label"] == {"nl": "Club", "en": "Club"}
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -65,17 +65,11 @@ _BACKEND_SRC = os.path.join(_REPO_ROOT, "backend", "src")
 if _BACKEND_SRC not in sys.path:
     sys.path.insert(0, _BACKEND_SRC)
 
-from services import projection_schema as schema
-from services.projection_sync import (
-    build_config_fields_row,
-    build_config_scope_row,
-)
-
 from sam.members.domain.calculated_fields import CALCULATED_FIELDS
 from sam.members.domain.field_resolver import TenantOverlay
 from sam.members.domain.fixed_fields import FIXED_FIELDS, FieldType
-from sam.members.domain.scope_dimensions import ScopeConfig
 from sam.members.repository.projection_config_reader import MembersProjectionReader
+from services import projection_schema as schema
 
 # The canonical keys a variable overlay field may NOT collide with. The resolver rejects a
 # variable key that collides with a fixed OR a calculated field key (field_resolver
@@ -398,89 +392,9 @@ def _overlay_from_dimensions(dimensions: list[dict]) -> dict:
     return {"fields": fields, "fixed_overrides": {}}
 
 
-@settings(max_examples=100)
-@given(dimensions=_scope_dimensions())
-def test_property_config_scope_round_trips(dimensions):
-    """Feature: s5b-members-runnable-in-spa, Property 2 (config#scope leg).
-
-    Validates: Requirements 1.1, 1.2, 1.3, 10.6
-
-    Authored field ``scope`` axis on ``members.field_overlay`` → ``build_config_scope_row`` →
-    ``to_dynamodb_item()`` → reader ``get_scope_config`` yields a ``ScopeConfig`` equivalent to
-    the authored dimensions (a projection round-trip preserves the scope config).
-
-    Re-homed onto the overlay source by task 3.1 (the standalone ``members.scope_dimensions``
-    fallback was removed). The derived dimension binds to the field's own key, so the authored
-    dimensions and the resolved config are equivalent under the SAME ``_expected_dimension``
-    normalisation.
-    """
-    params = FakeParameterService(
-        {("members", "field_overlay", _TENANT_ID): _overlay_from_dimensions(dimensions)}
-    )
-
-    # authored (overlay scope axis) --builder--> projection row
-    row = build_config_scope_row({"administration": _TENANT_ID}, params)
-    assert row is not None
-
-    # projection row --> fake table --> reader
-    table = FakeTable()
-    table.put(row.to_dynamodb_item())
-    config = MembersProjectionReader(table=table).get_scope_config(_TENANT_ID)
-
-    # resolved provider shape equivalent to the authored config
-    assert isinstance(config, ScopeConfig)
-    assert config.tenant_id == _TENANT_ID
-    assert [_actual_dimension(d) for d in config.dimensions] == [
-        _expected_dimension(a) for a in dimensions
-    ]
-
-
 # ---------------------------------------------------------------------------
 # Property 2b — config#fields round-trips MySQL → projection → resolved provider (R1.3)
 # ---------------------------------------------------------------------------
-
-
-@settings(max_examples=100)
-@given(overlay=_field_overlay())
-def test_property_config_fields_round_trips(overlay):
-    """Feature: s5b-members-runnable-in-spa, Property 2 (config#fields leg).
-
-    Validates: Requirements 1.1, 1.2, 1.3, 10.6
-
-    Authored ``members.field_overlay`` → ``build_config_fields_row`` → ``to_dynamodb_item()`` →
-    reader ``get_overlay`` yields a ``TenantOverlay`` equivalent to the authored overlay
-    (``FieldType`` converted; override present-only aspects preserved, absent stay ``None``).
-    """
-    params = FakeParameterService({("members", "field_overlay", _TENANT_ID): overlay})
-
-    # authored --builder--> projection row
-    row = build_config_fields_row({"administration": _TENANT_ID}, params)
-    assert row is not None
-
-    # projection row --> fake table --> reader
-    table = FakeTable()
-    table.put(row.to_dynamodb_item())
-    resolved = MembersProjectionReader(table=table).get_overlay(_TENANT_ID)
-
-    assert isinstance(resolved, TenantOverlay)
-
-    # Variable fields equivalent to authored (keyed by map name).
-    authored_fields = overlay["fields"]
-    assert set(resolved.fields.keys()) == set(authored_fields.keys())
-    for name, authored_spec in authored_fields.items():
-        assert _actual_overlay_field(resolved.fields[name]) == _expected_overlay_field(
-            name, authored_spec
-        )
-
-    # Fixed-field overrides equivalent to authored (present-only aspects; absent stay None).
-    # Authored INPUT key is ``fixed_overrides`` (R6.7); the resolved overlay exposes them on the
-    # ``TenantOverlay.overrides`` map, whose name is unchanged (R6.8).
-    authored_overrides = overlay["fixed_overrides"]
-    assert set(resolved.overrides.keys()) == set(authored_overrides.keys())
-    for dotted, authored_spec in authored_overrides.items():
-        assert _actual_override(resolved.overrides[dotted]) == _expected_override(
-            authored_spec
-        )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════════
@@ -511,10 +425,8 @@ def test_property_config_fields_round_trips(overlay):
 # ═══════════════════════════════════════════════════════════════════════════════════════
 
 import services.projection_schema as _schema
-
 from sam.members.domain.calculated_fields import CALCULATED_FIELDS
 from sam.members.domain.field_resolver import (
-    FieldOrigin,
     FieldResolver,
     StaticOverlayProvider,
 )
@@ -558,42 +470,6 @@ def _resolver_safe_field_overlay(draw):
 # ---------------------------------------------------------------------------
 # Property 2c — the broadened base survives the full round-trip
 # ---------------------------------------------------------------------------
-
-
-@settings(max_examples=100)
-@given(overlay=_resolver_safe_field_overlay())
-def test_property_broadened_base_survives_round_trip(overlay):
-    """Feature: s5c-members-runnable-in-spa, Property 2 (broadened-base leg).
-
-    Validates: Requirements 4, 4.4, 4.10
-
-    Authored ``members.field_overlay`` → ``build_config_fields_row`` → ``to_dynamodb_item()`` →
-    reader ``get_overlay`` → ``FieldResolver.resolve()`` always reproduces the WHOLE broadened
-    base: every fixed field (origin FIXED) AND every calculated field (origin CALCULATED,
-    read-only), plus exactly the authored variable fields — with all dotted keys unique.
-    """
-    params = FakeParameterService({("members", "field_overlay", _TENANT_ID): overlay})
-
-    row = build_config_fields_row({"administration": _TENANT_ID}, params)
-    assert row is not None
-
-    table = FakeTable()
-    table.put(row.to_dynamodb_item())
-    reader = MembersProjectionReader(table=table)
-
-    cfg = FieldResolver(reader).resolve(_TENANT_ID)
-    dotted = [f.dotted_key() for f in cfg.fields]
-
-    # The broadened base is fully present, regardless of what the overlay added.
-    fixed = {f.dotted_key() for f in cfg.fields if f.origin is FieldOrigin.FIXED}
-    calc = {f.dotted_key() for f in cfg.fields if f.origin is FieldOrigin.CALCULATED}
-    assert fixed == _FIXED_DOTTED_SET
-    assert calc == _CALC_DOTTED_SET
-    # Every calculated field is read-only and carries its inputs.
-    assert all(f.read_only and f.calculated_from for f in cfg.calculated_fields())
-    # Exactly the authored variable fields, and no key collisions anywhere.
-    assert len(cfg.variable_fields()) == len(overlay["fields"])
-    assert len(dotted) == len(set(dotted))
 
 
 # ---------------------------------------------------------------------------

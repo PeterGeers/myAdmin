@@ -53,13 +53,6 @@ jobs:
           find . -name "*.py" -not -path "./__pycache__/*" | xargs python -m py_compile
           echo "All Python files pass syntax check"
 
-      # config#* authorship guard (spec 02 split ownership, Req 11.1/11.2). Stdlib-only
-      # AST check: Flask code may IMPORT the build_config_*_row builders but must never
-      # CALL them — the SAM plane is the SOLE author of config#scope/#fields/#mail.
-      - name: config#* authorship guard
-        working-directory: .
-        run: python backend/scripts/check_projection_config_authorship.py
-
       # .kiro context-layer guard (2026-12-03 code-quality task 5): a steering file that does
       # not load, or names a deleted script/workflow/path, is a correctness bug — see
       # backend/scripts/check_steering_frontmatter.py.
