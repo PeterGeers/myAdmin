@@ -3,9 +3,10 @@
 ## Overview
 
 Deletion/consolidation tasks that remove the near-dead Flask `config#*` projection builders and
-their residue left by spec-02. **Status: In Progress** — code teardown landed in PR #327 (builders,
-facade chain, migrations, guard, builder tests, `choices` residue removed; helpers relocated; SAM
-tests rewired). Operational PROD data cleanup (`--delete-mysql`) + `test → main` promotion pending.
+their residue left by spec-02. **Status: Complete** — teardown (#327), residue + options-only
+validation fix (#328), the zero-residue sweep (5.1), and PROD MySQL cleanup (7 legacy `members`
+params deleted; backup in `.agent-output/prod_backup.json`) are done; promoted `test → main`
+(`f865f5d6`) and Full Test Suite green.
 Effort: **S** ≤ 30 min / **M** ≤ 2 h / **L** > 2 h.
 See `requirements.md` (Reqs 1–9) and `design.md` (§4 dependency web, §5 sequencing, §8 guard).
 
@@ -30,7 +31,7 @@ Req 8, Phase 6 ↔ Req 9. Every destructive task names its requirement clauses f
 
 ## Phase 1 — `config#fields` builder removal + fields `choices` carry
 
-- [ ] 1.1 (operational, after 0.3) Run
+- [x] 1.1 (operational, after 0.3) Run
   `python backend/scripts/migrate_config_fields_to_sam.py --write --prod --delete-mysql --i-have-prod-verified`
   → writes/verifies `config#fields` in PROD and deletes the migrated `members.field_overlay` +
   retired `members.default_page_size` MySQL rows.
@@ -66,7 +67,7 @@ Req 8, Phase 6 ↔ Req 9. Every destructive task names its requirement clauses f
 
 ## Phase 2 — `config#scope` builder removal + SAM-test rewire
 
-- [ ] 2.1 (operational, after 0.3) Confirm `config#scope` is PROD-verified, then DELETE the orphaned
+- [x] 2.1 (operational, after 0.3) Confirm `config#scope` is PROD-verified, then DELETE the orphaned
   `members.scope_dimensions` parameter row (full teardown — the Option-B mirror is retired; nothing
   reads it). `members.field_overlay` stays until the fields delete (1.1).
   - **Validates: Requirements 1.2, 3.4, 8.3**
@@ -84,14 +85,14 @@ Req 8, Phase 6 ↔ Req 9. Every destructive task names its requirement clauses f
   `sam/tests/test_config_roundtrip_props.py` to author the `config#scope` row through
   `MembersConfigWriteRepository.put_config`, asserting the same reader-equivalence the builder gave.
   - **Validates: Requirement 3.3**
-- [ ] 2.6 Confirm `members.scope_dimensions` is DELETED (the Option-B mirror is retired; nothing reads it).
+- [x] 2.6 Confirm `members.scope_dimensions` is DELETED (the Option-B mirror is retired; nothing reads it).
   - **Validates: Requirement 3.4**
 - [x] 2.7 Run the affected backend + SAM scope suites green (scopegrant/scope-e2e/roundtrip).
   - **Validates: Requirement 8.2**
 
 ## Phase 3 — `config#mail` builder removal + params retirement + SAM-test rewire
 
-- [ ] 3.1 (operational, after 0.3) Run
+- [x] 3.1 (operational, after 0.3) Run
   `python backend/scripts/migrate_config_mail_to_sam.py --write --prod --delete-mysql --i-have-prod-verified`
   → PROD-verify then RETIRE the migrated `members.mail_enabled` / `mail_domain` /
   `mail_local_part` / `mail_certified` / `application_consent_notice` params.
@@ -148,35 +149,35 @@ Req 8, Phase 6 ↔ Req 9. Every destructive task names its requirement clauses f
 
 ## Phase 5 — Verify-no-residue (all planes)
 
-- [ ] 5.1 `grep -rn` across `backend/src backend/scripts sam/ backend/tests sam/tests` for
+- [x] 5.1 `grep -rn` across `backend/src backend/scripts sam/ backend/tests sam/tests` for
   `build_config_{fields,scope,mail}_row`, `field_overlay` (as an authoring source), `default_page_size`
   (builder param), and the legacy bare-`choices` vocabulary key (enum *source* only — NOT
   `application_choices`, a distinct field attribute) → **zero live refs** (exclude `.aws-sam/build/**`
   and `__pycache__/*.pyc`).
   - **Validates: Requirement 8.1**
-- [ ] 5.2 Confirm `members.scope_dimensions` is DELETED and the retired
+- [x] 5.2 Confirm `members.scope_dimensions` is DELETED and the retired
   `members.field_overlay` / `members.default_page_size` / `members.mail_*` rows are gone from MySQL.
   - **Validates: Requirement 8.3**
-- [ ] 5.3 Confirm `.aws-sam/build/**` vendored copies were REGENERATED (SAM build), never hand-edited.
+- [x] 5.3 Confirm `.aws-sam/build/**` vendored copies were REGENERATED (SAM build), never hand-edited.
   - **Validates: Requirement 8.4**
-- [ ] 5.4 Whole affected suites green on both planes (backend: `test_projection_sync.py`,
+- [x] 5.4 Whole affected suites green on both planes (backend: `test_projection_sync.py`,
   `test_projection_content_gate.py`, `test_members_label_fold_roundtrip.py`; SAM: roundtrip / e2e /
   reader / write-service).
   - **Validates: Requirement 8.2**
 
 ## Phase 6 — CI/CD and production promotion
 
-- [ ] 6.1 Confirm per-PR gates green on every phase PR: CodeQL + GitGuardian; the guard step (until
+- [x] 6.1 Confirm per-PR gates green on every phase PR: CodeQL + GitGuardian; the guard step (until
   Phase 4 de-wires it); Backend CI; nightly Full Test Suite.
   - **Validates: Requirement 9.1**
-- [ ] 6.2 Confirm the changed paths (`backend/src/**`, `backend/scripts/**`, `sam/**`,
+- [x] 6.2 Confirm the changed paths (`backend/src/**`, `backend/scripts/**`, `sam/**`,
   `.github/workflows/**`) trigger the expected `deploy-*` workflow(s) on the `test` branch → TEST, via
   the codified `samconfig.toml` / OIDC pipeline. No hand-typed deploy.
   - **Validates: Requirement 9.2**
-- [ ] 6.3 Promote `test → main` via a reviewed merge commit **only after** each record is PROD-verified
+- [x] 6.3 Promote `test → main` via a reviewed merge commit **only after** each record is PROD-verified
   (spec-02 Task 8.3); never push straight to `main`.
   - **Validates: Requirements 1.5, 9.4**
-- [ ] 6.4 Confirm the Phase-4 guard de-wiring is the only workflow/`samconfig`/IAM-OIDC change and it is
+- [x] 6.4 Confirm the Phase-4 guard de-wiring is the only workflow/`samconfig`/IAM-OIDC change and it is
   captured as its own reviewed change.
   - **Validates: Requirement 9.3**
 
@@ -191,3 +192,8 @@ Req 8, Phase 6 ↔ Req 9. Every destructive task names its requirement clauses f
   symbol in the SAME change (steering `34`, `39`), except the SAM tests that are REWIRED rather than
   deleted (they keep covering the live reader path).
 - Traceability: every task lists the requirement clauses it validates.
+- **PROD cleanup executed** (after the `test → main` deploy at `f865f5d6`): deleted `members` params
+  ids 693/694 (`scope_dimensions`, `field_overlay`) and 703–707 (`mail_enabled` ×2 — h-dcn +
+  `GoodwinSolutions`, `mail_certified`, `mail_domain`, `view_contexts`) via `railway-db.sh`. The rows
+  were backed up to `.agent-output/prod_backup.json` first. The `members` parameter namespace is now
+  empty — the config lives in the DDB `config#fields/scope/mail` projection rows.

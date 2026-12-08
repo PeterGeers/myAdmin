@@ -31,7 +31,7 @@ exercises the three facets of `isBugConditionR2` (design "Round 2 Bug Details"):
                    (Defect 3 — shipped: NO, only the generic catch-all.)
 
 PROVE AGAINST THE REAL SHAPE (steering 39): the NOTICE_TEXT facet does NOT hand-build the notice.
-It seeds a REAL `config#mail` row (the shape `build_config_mail_row` produces) into an in-memory
+It seeds a REAL `config#mail` row (the shape the former Flask mail builder produced) into an in-memory
 `FakeTable`, drives the REAL `MembersProjectionReader.get_consent_notice` (proving `{version,
 text}` genuinely lives in SAM) AND wires that SAME real reader as the `get_public_field_config`
 consent-notice provider — so the version-only surfacing is proven against the genuine reader, not
@@ -126,7 +126,7 @@ class _FakeCatalogRepo:
 
 def _config_mail_row(tenant_id: str, *, version: str, text: dict) -> dict:
     """A real `config#mail` row carrying a well-formed consent notice (the shape
-    `build_config_mail_row` / `_resolve_application_consent_notice` produce on the Flask plane)."""
+    the former Flask mail builder / `_resolve_application_consent_notice` produced on the Flask plane)."""
     return {
         schema.PARTITION_KEY_ATTR: tenant_id,
         schema.SORT_KEY_ATTR: schema.build_sort_key(schema.RECORD_TYPE_CONFIG, "mail"),

@@ -225,7 +225,7 @@ def test_put_config_uses_injected_version_and_is_monotonic():
 
 # ── fixed_overrides INPUT ALIAS → canonical overrides (data-loss regression, findings.md) ──
 #
-# The frontend field_overlay object (and the legacy Flask build_config_fields_row builder) author
+# The frontend field_overlay object (and the former legacy Flask fields builder) author
 # the fixed-field override map under the key ``fixed_overrides``, while the SAM row's canonical
 # attribute — what MembersProjectionReader.get_overlay reads — is ``overrides``. A live TEST save
 # proved that an alias-only body silently persisted ZERO overrides, wiping membership.status /
@@ -360,7 +360,7 @@ def test_put_config_scope_malformed_body_raises_validation_error(body):
 # mail_enabled / mail_certified / application_scope_copy (bool, only explicit True), mail_local_part
 # (default noreply), mail_domain (NO safe default — omit when blank), mail_reply_to_default (NEW,
 # optional — omit when blank), consent_notice (well-formed shape or omit). Mirrors the Flask
-# build_config_mail_row so writer and builder cannot drift.
+# the former Flask mail builder so writer and builder cannot drift.
 
 
 def test_put_config_mail_shapes_the_reader_attributes_and_stamps_version():

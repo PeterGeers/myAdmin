@@ -112,7 +112,7 @@ class _FakeTable:
 
 
 def _hdcn_config_mail_row(version: str, text: dict) -> dict:
-    """A real h-dcn-shaped `config#mail` row (the shape `build_config_mail_row` produces)."""
+    """A real h-dcn-shaped `config#mail` row (the shape the former Flask mail builder produced)."""
     return {
         schema.PARTITION_KEY_ATTR: _TENANT,
         schema.SORT_KEY_ATTR: schema.build_sort_key(schema.RECORD_TYPE_CONFIG, "mail"),

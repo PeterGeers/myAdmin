@@ -1179,7 +1179,7 @@ def test_scope_and_grants_are_partition_scoped_across_tenants():
 
 
 def _config_mail_item(tenant_id, mail_enabled, version=1):
-    """A config#mail row (the shape build_config_mail_row produces on the Flask plane)."""
+    """A config#mail row (the shape the former Flask mail builder produced on the Flask plane)."""
     return {
         schema.PARTITION_KEY_ATTR: tenant_id,
         schema.SORT_KEY_ATTR: schema.build_sort_key(schema.RECORD_TYPE_CONFIG, "mail"),
