@@ -97,4 +97,5 @@ Transaction data belongs to the business owner, not the system.
 - **Algorithms interpret data, never alter it** (pattern detection, predictions, analytics).
 - Docstring examples use placeholders (`"ExampleTenant"`), never real tenant names.
 
-> Module-plane (DynamoDB) tenancy is `tenant_id` + IAM `LeadingKeys` → `23` / `35`.
+> Module-plane (DynamoDB) tenancy is the `tenant_id` partition key pinned in the repository —
+> **structural only**, there is NO IAM `LeadingKeys` backstop → `23` / `35`.

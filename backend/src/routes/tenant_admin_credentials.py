@@ -28,6 +28,78 @@ from services.credential_service import CredentialService
 # Initialize logger
 logger = logging.getLogger(__name__)
 
+#: The OAuth popup hands its authorization ``code`` back to the parent window. Which
+#: windows it may talk to is an ALLOWLIST — the same one `app.py` gives CORS, read from
+#: the same var with the same default (a second literal would drift). See
+#: `_oauth_parent_origins` (security-assessment-2026-12-08 task 7 / RT-3).
+_ALLOWED_ORIGINS_ENV = "ALLOWED_ORIGINS"
+_DEFAULT_ALLOWED_ORIGINS = (
+    "https://myadmin.jabaki.nl,"
+    "https://petergeers.github.io,"
+    "https://d3le4vf2nffsil.cloudfront.net"
+)
+_DEV_PARENT_ORIGINS = ("http://localhost:3000", "http://localhost:3001")
+
+_origin_warning_logged = False
+
+
+def _oauth_parent_origins() -> list[str]:
+    """Return the origins the OAuth popup is allowed to message.
+
+    Mirrors the CORS allowlist built in ``app.py`` (same ``ALLOWED_ORIGINS`` var, same
+    default, plus the two localhost dev origins outside production) rather than
+    introducing a second hardcoded list that could drift from it: the popup's parent
+    window IS the SPA, and the SPA is exactly what CORS already trusts.
+
+    Returning an empty list is a legitimate (fail-closed) state: the popup then
+    notifies nobody rather than broadcasting to an arbitrary opener.
+    """
+    global _origin_warning_logged
+
+    origins = [
+        origin.strip()
+        for origin in os.getenv(
+            _ALLOWED_ORIGINS_ENV, _DEFAULT_ALLOWED_ORIGINS
+        ).split(",")
+        if origin.strip()
+    ]
+    if os.getenv("RAILWAY_ENVIRONMENT") != "production":
+        origins.extend(_DEV_PARENT_ORIGINS)
+
+    if not origins and not _origin_warning_logged:
+        logger.warning(
+            "%s is empty — the OAuth popup will not notify its parent window, so the "
+            "Drive-connect flow cannot complete until an origin is configured.",
+            _ALLOWED_ORIGINS_ENV,
+        )
+        _origin_warning_logged = True
+    return origins
+
+
+def _parent_notify_script(payload_js: str) -> str:
+    """Build the JS that posts ``payload_js`` to the allow-listed parent origins.
+
+    The callback page used to hand its payload to a wildcard postMessage target, which
+    delivers the Google authorization ``code`` to ANY window that opened the URL — a
+    confused-deputy route to a tenant's Drive tokens (RT-3 in
+    security-assessment-2026-12-08 task 7).
+
+    This posts once per allow-listed origin (the browser delivers only to the one that
+    matches the opener) and additionally to the popup's own origin, so a same-origin
+    SPA — Flask serving the built frontend — keeps working. ``'*'`` is never used.
+    """
+    return (
+        "(function () {\n"
+        f"                            var targets = {json.dumps(_oauth_parent_origins())};\n"
+        "                            targets = targets.concat([window.location.origin]);\n"
+        "                            if (!window.opener) { return; }\n"
+        f"                            var payload = {payload_js};\n"
+        "                            targets.forEach(function (origin) {\n"
+        "                                window.opener.postMessage(payload, origin);\n"
+        "                            });\n"
+        "                        })();"
+    )
+
 # Create blueprint
 tenant_admin_credentials_bp = Blueprint(
     "tenant_admin_credentials", __name__, url_prefix="/api/tenant-admin"
@@ -446,17 +518,17 @@ def oauth_callback_public() -> ResponseReturnValue:
             # parent window only needs a fixed `oauth_error` signal, and the real
             # reason is logged server-side. A static page carries no user input.
             logger.warning("OAuth callback returned error for tenant")
+            notify_js = _parent_notify_script(
+                '{type: "oauth_error", error: "authorization_failed"}'
+            )
             return (
-                """
+                f"""
             <html>
                 <body>
                     <h2>Authorization Failed</h2>
                     <p>Authorization was not completed. You can close this window.</p>
                     <script>
-                        window.opener.postMessage({
-                            type: 'oauth_error',
-                            error: 'authorization_failed'
-                        }, '*');
+                        {notify_js}
                         setTimeout(() => window.close(), 2000);
                     </script>
                 </body>
@@ -466,18 +538,18 @@ def oauth_callback_public() -> ResponseReturnValue:
             )
 
         if not code or not state:
+            notify_js = _parent_notify_script(
+                '{type: "oauth_error", error: "missing_parameters"}'
+            )
             return (
-                """
+                f"""
             <html>
                 <body>
                     <h2>Missing Parameters</h2>
                     <p>Missing code or state parameter.</p>
                     <p>You can close this window.</p>
                     <script>
-                        window.opener.postMessage({
-                            type: 'oauth_error',
-                            error: 'missing_parameters'
-                        }, '*');
+                        {notify_js}
                         setTimeout(() => window.close(), 2000);
                     </script>
                 </body>
@@ -492,6 +564,13 @@ def oauth_callback_public() -> ResponseReturnValue:
         # context so they cannot break out of the literal (reflected-XSS defense).
         safe_code_js = json.dumps(code)
         safe_state_js = json.dumps(state)
+        notify_js = _parent_notify_script(
+            "{type: 'oauth_success', code: "
+            + safe_code_js
+            + ", state: "
+            + safe_state_js
+            + "}"
+        )
         return f"""
         <html>
             <body>
@@ -499,12 +578,8 @@ def oauth_callback_public() -> ResponseReturnValue:
                 <p>Google Drive has been connected successfully.</p>
                 <p>This window will close automatically...</p>
                 <script>
-                    // Send success message to parent window
-                    window.opener.postMessage({{
-                        type: 'oauth_success',
-                        code: {safe_code_js},
-                        state: {safe_state_js}
-                    }}, '*');
+                    // Notify the allow-listed parent origin(s) only — never '*'.
+                    {notify_js}
 
                     // Close window after 2 seconds
                     setTimeout(() => window.close(), 2000);
@@ -520,17 +595,17 @@ def oauth_callback_public() -> ResponseReturnValue:
         traceback.print_exc()
         # Do NOT leak str(e) into the client HTML/JS (CodeQL information-exposure +
         # reflected-XSS). The full exception is logged above; show a generic message.
+        notify_js = _parent_notify_script(
+            '{type: "oauth_error", error: "callback_error"}'
+        )
         return (
-            """
+            f"""
         <html>
             <body>
                 <h2>Error</h2>
                 <p>An error occurred completing authorization. You can close this window.</p>
                 <script>
-                    window.opener.postMessage({
-                        type: 'oauth_error',
-                        error: 'callback_error'
-                    }, '*');
+                    {notify_js}
                     setTimeout(() => window.close(), 2000);
                 </script>
             </body>

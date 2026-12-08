@@ -154,15 +154,10 @@ def upload_file_authenticated(
         return jsonify({"success": False, "error": "Invalid file type"}), 400
 
     except Exception as e:
-        print("\n=== UPLOAD ERROR ===", flush=True)
-        print(f"Error type: {type(e).__name__}", flush=True)
-        print(f"Error message: {e!s}", flush=True)
-        import traceback
-
-        print("Full traceback:", flush=True)
-        traceback.print_exc()
-        print("=== END ERROR ===", flush=True)
-        return jsonify({"success": False, "error": f"{type(e).__name__}: {e!s}"}), 500
+        # Generic message + correlation id; the full exception (with stack) is logged
+        # server-side under that id (steering 30 / py/stack-trace-exposure). The old
+        # stdout traceback block is gone — error_response already records it properly.
+        return error_response(e, "Invoice upload failed", status=500)
 
 
 @invoice_bp.route("/api/approve-transactions", methods=["POST"])

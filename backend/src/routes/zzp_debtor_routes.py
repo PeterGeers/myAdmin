@@ -17,7 +17,8 @@ from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
 from database import DatabaseManager
 from dialect_helpers import dialect
-from routes.error_responses import legacy_handle_route_errors
+from domain_errors import ValidationError
+from routes.error_responses import legacy_handle_route_errors, value_error_response
 from services.module_registry import module_required
 from services.parameter_service import ParameterService
 
@@ -572,7 +573,7 @@ def _validate_booking_account(tenant: str, key: str, account_code: str) -> None:
         (tenant, account_code),
     )
     if not rows:
-        raise ValueError(
+        raise ValidationError(
             f"Account {account_code} is not flagged as '{flag}' in the chart of accounts. "
             f"Enable the '{flag}' toggle on this account first."
         )
@@ -630,7 +631,7 @@ def validate_booking_param(
             {"success": True, "message": f"Parameter zzp.{key} set to {value}"}
         )
     except ValueError as e:
-        return jsonify({"success": False, "error": str(e)}), 400
+        return value_error_response(e)
 
 
 # ── Account Endpoints (Req 17) ─────────────────────────────

@@ -28,7 +28,7 @@ request path, stop: that work is the platform's, reached through the seams below
 | 1 — Register | Declares itself as a `sam`-backed `MODULE_REGISTRY` entry | `MODULE_REGISTRY`, `module_backing()`, `resolve_module_api_base()` |
 | 2 — Entitle | Nothing new — tenants enable it like any module | `tenant_modules` row + provisioning + sysadmin module-management |
 | 3 — Authorize | Trusts only the verified token; no request-time MySQL. Adopts S2's delivered verifier (`sam/shared/auth_utils.py`) as its starting point — no hand-rolled verification | Cognito authorizer + token claims (`cognito:groups`, projected entitlement); S2 tooling in `sam/` (done) |
-| 4 — Scope | Scopes every record by `tenant_id` from the token | DynamoDB partition key + IAM `dynamodb:LeadingKeys` |
+| 4 — Scope | Scopes every record by `tenant_id` from the token | DynamoDB partition key, repository-pinned (**no IAM `LeadingKeys`** — undeployed plan) |
 
 ---
 
@@ -183,14 +183,24 @@ def handler(event, context):
 Every record the module stores or reads is scoped by `tenant_id`:
 
 - **DynamoDB partition key `tenant_id`** on every table the module owns. The partition
-  key is the primary tenancy boundary — cross-tenant reads are simply not addressable.
-- **IAM `dynamodb:LeadingKeys`** restricting a caller's credentials to its own tenant
-  partition — defense in depth, so a coding mistake cannot read another tenant's data.
+  key is the tenancy boundary — cross-tenant reads are not addressable.
+- **The repository is the only DynamoDB touch-point** and pins `tenant_id` on every
+  read/write (no `.scan()`), so a caller cannot address another tenant's partition.
+- **There is NO IAM `dynamodb:LeadingKeys` backstop today.** The module Lambda runs as a
+  single shared principal, so a `LeadingKeys` condition on `${aws:PrincipalTag/tenant_id}`
+  has no per-request tag to resolve against (it would deny every call). The policy is a
+  documented but **undeployed** plan
+  (`sam/members/repository/table_design.py:254 LEADING_KEYS_IAM_POLICY_PLAN`), and deploying
+  it needs per-request session tagging. Isolation at this seam is therefore **structural**;
+  what enforces it are the boundary tests
+  (`test_members_repository_tenant_invariant.py` + `test_handler_repository_boundary.py`),
+  not IAM. See steering `35` rule 5 / `23` §Tenant keys.
 - The `tenant_id` used for scoping **derives only from the verified token** (Seam 3),
   never from client-supplied input.
 
-Together the partition key (correctness) and `LeadingKeys` (enforcement) mean a module
-cannot accidentally or deliberately cross a tenant boundary.
+So the partition key gives correctness and the repository boundary + its tests give the
+enforcement-in-practice; the credential-level enforcement `LeadingKeys` would add is a
+documented plan, not a current control.
 
 ---
 
@@ -206,7 +216,7 @@ place. The mapping below mirrors `design.md` §4 ("What S1 sets up for later ste
 | **Authorize** — signature verification on the module plane (Seam 3) | specifies "trust only the signature-verified token"; **S2 has since DELIVERED** the concrete verifier `sam/shared/auth_utils.py` that imported modules vendor and adopt | **S2 — done** |
 | **Authorize** — per-tenant entitlement (roles ∩ enabled modules) projected into the token (Seam 3) | requires it so no per-request MySQL read is needed — the Lambda-plane equivalent of `role_cache.py` | **S4** |
 | **Tenant-level module data** — facts too large or non-user-scoped for the token (Seam 3 / §3) | designs the read-only claim/projection seam, names the dependency | **S3** (read-only, one-directional MySQL→DynamoDB projection) |
-| **Scope** — `tenant_id` on a real module's data (Seam 4) | defines the rule (partition key + `LeadingKeys`) | **S5** (the first real module) |
+| **Scope** — `tenant_id` on a real module's data (Seam 4) | defines the rule (partition key, repository-pinned; the `LeadingKeys` IAM backstop stays an **undeployed** plan) | **S5** (the first real module) |
 
 Read the two Authorize dependencies together: the seam is only usable once **both**
 land. **S2** makes the token *trustworthy* (its signature is verified on the module

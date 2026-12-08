@@ -17,6 +17,7 @@ import logging
 from typing import Any
 
 from db_exceptions import IntegrityError
+from domain_errors import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -37,12 +38,12 @@ class VehicleService:
         required = ["license_plate", "vehicle_type", "start_odometer", "start_date"]
         for field in required:
             if field not in data or data[field] is None:
-                raise ValueError(f"Missing required field: {field}")
+                raise ValidationError(f"Missing required field: {field}")
 
         # Validate vehicle_type
         valid_types = ("private_for_business", "business")
         if data["vehicle_type"] not in valid_types:
-            raise ValueError(
+            raise ValidationError(
                 f"Invalid vehicle_type: {data['vehicle_type']}. "
                 f"Must be one of: {', '.join(valid_types)}"
             )
@@ -50,11 +51,11 @@ class VehicleService:
         # Validate odometer_unit if provided
         odometer_unit = data.get("odometer_unit", "km")
         if odometer_unit not in ("km", "miles"):
-            raise ValueError("odometer_unit must be 'km' or 'miles'")
+            raise ValidationError("odometer_unit must be 'km' or 'miles'")
 
         # Validate start_odometer is non-negative
         if int(data["start_odometer"]) < 0:
-            raise ValueError("start_odometer must be non-negative")
+            raise ValidationError("start_odometer must be non-negative")
 
         try:
             vehicle_id = self.db.execute_query(
@@ -102,7 +103,7 @@ class VehicleService:
         """
         existing = self.get_vehicle(tenant, vehicle_id)
         if not existing:
-            raise ValueError(f"Vehicle {vehicle_id} not found")
+            raise ValidationError(f"Vehicle {vehicle_id} not found")
 
         # Block start_odometer change if trips exist
         if (
@@ -110,7 +111,7 @@ class VehicleService:
             and int(data["start_odometer"]) != existing["start_odometer"]
             and self._has_trips(tenant, vehicle_id)
         ):
-            raise ValueError(
+            raise ValidationError(
                 "Cannot change start_odometer: trips already exist for this vehicle"
             )
 
@@ -118,14 +119,14 @@ class VehicleService:
         if "vehicle_type" in data:
             valid_types = ("private_for_business", "business")
             if data["vehicle_type"] not in valid_types:
-                raise ValueError(
+                raise ValidationError(
                     f"Invalid vehicle_type: {data['vehicle_type']}. "
                     f"Must be one of: {', '.join(valid_types)}"
                 )
 
         # Validate odometer_unit if being changed
         if "odometer_unit" in data and data["odometer_unit"] not in ("km", "miles"):
-            raise ValueError("odometer_unit must be 'km' or 'miles'")
+            raise ValidationError("odometer_unit must be 'km' or 'miles'")
 
         # Build dynamic update
         updatable_fields = [
@@ -184,7 +185,7 @@ class VehicleService:
         """
         existing = self.get_vehicle(tenant, vehicle_id)
         if not existing:
-            raise ValueError(f"Vehicle {vehicle_id} not found")
+            raise ValidationError(f"Vehicle {vehicle_id} not found")
 
         self.db.execute_query(
             "UPDATE zzp_vehicles SET is_active = FALSE "
@@ -243,7 +244,7 @@ class VehicleService:
         if vehicle:
             return vehicle["start_odometer"]
 
-        raise ValueError(f"Vehicle {vehicle_id} not found")
+        raise ValidationError(f"Vehicle {vehicle_id} not found")
 
     # ── Private helpers ─────────────────────────────────────
 

@@ -25,7 +25,8 @@ gate is **replaced** by the controls below — never simply dropped.
    canonical `tenant_id` BEFORE anything else (`domain/tenant_directory.py` + a slug→`tenant_id`
    projection read). The slug grants nothing; it only SELECTS among allow-listed tenants. Unknown /
    forged / blank → a non-probeable 404 indistinguishable from "no such endpoint" (no enumeration
-   oracle). The repository `tenant_id` PK + `LeadingKeys` invariant covers this path identically.
+   oracle). The repository `tenant_id`-PK invariant covers this path identically (structural only —
+   there is no IAM `LeadingKeys` backstop; `23` §Tenant keys).
 
 ## The controls that REPLACE the auth gate (ALL required — not a menu)
 

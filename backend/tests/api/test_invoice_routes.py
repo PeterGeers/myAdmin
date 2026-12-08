@@ -212,7 +212,11 @@ class TestUploadWrapper:
         assert response.status_code == 500
         body = json.loads(response.data)
         assert body["success"] is False
-        assert "drive exploded" in body["error"]
+        # Generic, caller-safe message + correlation id; the raw exception text must
+        # NOT reach the client (steering 30 / CodeQL py/stack-trace-exposure).
+        assert body["error"] == "Invoice upload failed"
+        assert "drive exploded" not in json.dumps(body)
+        assert "error_id" in body
 
 
 # ============================================================================

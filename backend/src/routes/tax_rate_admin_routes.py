@@ -17,7 +17,7 @@ from flask.typing import ResponseReturnValue
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
 from database import DatabaseManager
-from routes.error_responses import error_response
+from routes.error_responses import error_response, value_error_response
 from routes.service_accessors import make_db_service_accessor
 from services.tax_rate_service import TaxRateService
 
@@ -127,7 +127,7 @@ def create_tax_rate(
 
         return jsonify({"success": True, "id": rate_id, "message": "Tax rate created"})
     except ValueError as e:
-        return jsonify({"success": False, "error": str(e)}), 400
+        return value_error_response(e)
     except Exception as e:
         if "1062" in str(e) or "Duplicate" in str(e):
             return jsonify({"success": False, "error": "Duplicate tax rate"}), 409
@@ -246,8 +246,9 @@ def delete_tax_rate(
         if deleted:
             return jsonify({"success": True, "message": "Tax rate deleted"})
         return jsonify({"success": False, "error": "Delete failed"}), 500
-    except PermissionError as e:
-        return jsonify({"success": False, "error": str(e)}), 403
+    except PermissionError:
+        # Builtin exception: no caller-safe text exists, so answer a static message.
+        return jsonify({"success": False, "error": "Access denied"}), 403
     except Exception as e:
         logger.error("Error deleting tax rate %s: %s", rate_id, e)
         return error_response(e, "Tax-rate request failed", status=500)

@@ -69,8 +69,10 @@ identity-sensitive command. A wrong account surfaces as `ResourceNotFoundExcepti
   per-module env var (fail-fast), never hardcoded; `samconfig.toml` pins them (`35` rule 6).
   **Isolation = per-stack exact-ARN IAM + distinct stack names, NOT a name wildcard:** each stack's role
   may only reach the EXACT table ARN its parameters resolve to (`table/test_sam-members` vs
-  `table/sam-members`), stronger than a wildcard and the defense-in-depth layer over `tenant_id`
-  `LeadingKeys`. CFN stack names are hyphenated (`test-sam-members`) while the table keeps `test_`.
+  `table/sam-members`), stronger than a wildcard. This is the **only** IAM-level isolation:
+  `tenant_id` `LeadingKeys` is **not** deployed (see §Tenant keys), so *which partition* a call may
+  touch is enforced by the repository in code, not by IAM. CFN stack names are hyphenated
+  (`test-sam-members`) while the table keeps `test_`.
   *Historical note (do not restore):* the earlier `-test` suffix / `table/sam-*` wildcard policy was
   never deployed; do not rename live `test_` tables to chase it.
 - **Pool deletion is high-risk and irreversible** — manual only, never from automation, and only after
@@ -88,4 +90,10 @@ identity-sensitive command. A wrong account surfaces as `ResourceNotFoundExcepti
 ## Tenant keys (per plane)
 
 - **Flask/MySQL:** the `administration` column; scope every query by it (`31`).
-- **SAM/DynamoDB:** `tenant_id` partition key, with IAM `dynamodb:LeadingKeys` as defense in depth.
+- **SAM/DynamoDB:** `tenant_id` partition key, pinned in the repository layer for every read/write.
+  **There is NO `dynamodb:LeadingKeys` backstop deployed** — the module Lambda runs as one shared
+  principal, and the plan (`sam/members/repository/table_design.py:254
+  LEADING_KEYS_IAM_POLICY_PLAN`) needs per-request session tagging to be enforceable. Isolation is
+  therefore **structural**: the repository + `test_members_repository_tenant_invariant.py` +
+  `test_handler_repository_boundary.py` are the controls. See `35` rule 5; decision recorded in
+  `.kiro/specs/Common/Security/security-assessment-2026-12-08/` (task 5).

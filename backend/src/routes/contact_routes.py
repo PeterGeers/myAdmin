@@ -13,6 +13,7 @@ from flask.typing import ResponseReturnValue
 
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
+from routes.error_responses import value_error_response
 from routes.service_accessors import make_db_service_accessor
 from services.contact_service import ContactService
 from services.module_registry import module_required
@@ -86,7 +87,7 @@ def create_contact(user_email, user_roles, tenant, user_tenants) -> ResponseRetu
         contact = svc.create_contact(tenant, data, created_by=user_email)
         return jsonify({"success": True, "data": contact}), 201
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
     except Exception as e:
         logger.error("create_contact error for %s: %s", tenant, e)
         return jsonify({"success": False, "error": "An internal error occurred"}), 500
@@ -108,7 +109,7 @@ def update_contact(
         contact = svc.update_contact(tenant, contact_id, data)
         return jsonify({"success": True, "data": contact})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
     except Exception as e:
         logger.error("update_contact error for %s/%s: %s", tenant, contact_id, e)
         return jsonify({"success": False, "error": "An internal error occurred"}), 500
@@ -127,7 +128,7 @@ def delete_contact(
         svc.soft_delete_contact(tenant, contact_id)
         return jsonify({"success": True, "message": "Contact deactivated"})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
     except Exception as e:
         logger.error("delete_contact error for %s/%s: %s", tenant, contact_id, e)
         return jsonify({"success": False, "error": "An internal error occurred"}), 500

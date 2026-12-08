@@ -66,7 +66,8 @@ aggregate.)
 - **Fail-fast resource resolution:** table/bucket/queue from an env var with NO default
   (`GOVERNANCE_PROJECTION_TABLE` model); a missing value raises at the first real call.
 - **Tenant isolation:** `tenant_id` partition key from the verified token — never the request body;
-  `LeadingKeys` as in `23`/`35`; no `.scan()` across tenants.
+  pinned in the repository on every read/write, no `.scan()` across tenants. **Structural only** —
+  there is no IAM `LeadingKeys` backstop (see `23` §Tenant keys / `35` rule 5).
 - **Accounts/identity:** `23` + the override-ranking trap in `41`; never hard-code account ids/endpoints.
 
 ## Change-with-tests + real data (non-negotiable)

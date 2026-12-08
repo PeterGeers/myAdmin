@@ -11,7 +11,10 @@ services:
       - ./backend/docker-init:/docker-entrypoint-initdb.d
       - ./docker/mysql/my.cnf:/etc/mysql/conf.d/custom.cnf
     ports:
-      - "3306:3306"
+      # Bind to loopback only: the dev DB must not be reachable from the LAN/WSL host
+      # interfaces (security-assessment-2026-12-08 R11 / task 12). Use
+      # `docker compose exec mysql ...` or a localhost client to connect.
+      - "127.0.0.1:3306:3306"
     networks:
       - myadmin-local
     mem_limit: 2g

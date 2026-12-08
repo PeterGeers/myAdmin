@@ -90,7 +90,7 @@ def check_database_health() -> dict:
             "service": "database",
             "status": "unhealthy",
             "responseTime": response_time,
-            "message": f"Database connection failed: {e!s}",
+            "message": "Database connection failed",
             "lastChecked": datetime.utcnow().isoformat() + "Z",
         }
 
@@ -139,7 +139,7 @@ def check_cognito_health(pool_id: str) -> dict:
             "service": "cognito",
             "status": "unhealthy",
             "responseTime": response_time,
-            "message": f"AWS Cognito error: {e!s}",
+            "message": "AWS Cognito error",
             "lastChecked": datetime.utcnow().isoformat() + "Z",
         }
 
@@ -192,7 +192,7 @@ def check_sns_health() -> dict:
             "service": "sns",
             "status": "unhealthy",
             "responseTime": response_time,
-            "message": f"AWS SNS error: {e!s}",
+            "message": "AWS SNS error",
             "lastChecked": datetime.utcnow().isoformat() + "Z",
         }
 
@@ -250,7 +250,7 @@ def check_openrouter_health() -> dict:
             "service": "openrouter",
             "status": "unhealthy",
             "responseTime": response_time,
-            "message": f"OpenRouter error: {e!s}",
+            "message": "OpenRouter error",
             "lastChecked": datetime.utcnow().isoformat() + "Z",
         }
 
@@ -287,7 +287,7 @@ def get_system_health(user_email, user_roles) -> ResponseReturnValue:
                 "service": "cognito",
                 "status": "unhealthy",
                 "responseTime": 0,
-                "message": f"AWS Cognito error: {e!s}",
+                "message": "AWS Cognito error",
                 "lastChecked": datetime.utcnow().isoformat() + "Z",
             }
 

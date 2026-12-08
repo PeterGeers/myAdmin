@@ -360,12 +360,18 @@ def str_import_payout_wrapper() -> ResponseReturnValue:
 
 
 @cognito_required(required_permissions=["str_create"])
-def str_import_payout_authenticated(user_email, user_roles) -> ResponseReturnValue:
+@tenant_required()
+def str_import_payout_authenticated(
+    user_email, user_roles, tenant, user_tenants
+) -> ResponseReturnValue:
     """
     Import Booking.com Payout CSV to update financial figures
 
     This endpoint processes monthly Payout CSV files from Booking.com
     and updates existing bookings with actual settlement data.
+
+    Tenant-scoped (security-assessment-2026-12-08 R16 / task 17): the update only
+    touches bookings whose ``administration`` is the caller's verified tenant.
     """
 
     try:
@@ -407,7 +413,7 @@ def str_import_payout_authenticated(user_email, user_roles) -> ResponseReturnVal
 
         # Update database with payout data
         str_db = STRDatabase()
-        update_result = str_db.update_from_payout(payout_result.get("updates", []))
+        update_result = str_db.update_from_payout(payout_result.get("updates", []), tenant)
 
         # Clean up temp file
         os.remove(temp_path)
@@ -452,14 +458,15 @@ def str_import_payout_authenticated(user_email, user_roles) -> ResponseReturnVal
 
 @str_bp.route("/api/str/summary", methods=["GET"])
 @cognito_required(required_permissions=["str_read"])
-def str_summary(user_email, user_roles) -> ResponseReturnValue:
-    """Get STR performance summary"""
+@tenant_required()
+def str_summary(user_email, user_roles, tenant, user_tenants) -> ResponseReturnValue:
+    """Get STR performance summary — scoped to the caller's tenant (R17 / task 18)."""
     try:
         start_date = request.args.get("start_date")
         end_date = request.args.get("end_date")
 
         str_db = STRDatabase()
-        summary = str_db.get_str_summary(start_date, end_date)
+        summary = str_db.get_str_summary(start_date, end_date, tenant=tenant)
 
         return jsonify({"success": True, "summary": summary})
 

@@ -7,14 +7,17 @@ booking account validation, and supporting document upload.
 Uses Flask test client with mocked auth decorators and service layer.
 """
 
-import pytest
 import json
-import sys
 import os
-from unittest.mock import Mock, patch, MagicMock
-from flask import Flask
+import sys
 from functools import wraps
 from io import BytesIO
+from unittest.mock import Mock, patch
+
+import pytest
+from flask import Flask
+
+from domain_errors import ValidationError
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
@@ -221,7 +224,7 @@ class TestCreateInvoice:
         assert resp.get_json()['success'] is False
 
     def test_create_invoice_validation_error_returns_400(self, zzp_client, mock_invoice_service):
-        mock_invoice_service.create_invoice.side_effect = ValueError(
+        mock_invoice_service.create_invoice.side_effect = ValidationError(
             "contact_id is required"
         )
         resp = zzp_client.post(
@@ -270,7 +273,7 @@ class TestUpdateInvoice:
         assert resp.get_json()['success'] is False
 
     def test_update_invoice_sent_returns_400(self, zzp_client, mock_invoice_service):
-        mock_invoice_service.update_invoice.side_effect = ValueError(
+        mock_invoice_service.update_invoice.side_effect = ValidationError(
             "Cannot edit a sent invoice"
         )
         resp = zzp_client.put(
@@ -337,7 +340,7 @@ class TestCopyLastInvoice:
         assert data['data']['status'] == 'draft'
 
     def test_copy_last_invoice_no_previous_returns_400(self, zzp_client, mock_invoice_service):
-        mock_invoice_service.copy_last_invoice.side_effect = ValueError(
+        mock_invoice_service.copy_last_invoice.side_effect = ValidationError(
             "No previous invoice found for contact 99"
         )
         resp = zzp_client.post('/api/zzp/invoices/copy-last/99')

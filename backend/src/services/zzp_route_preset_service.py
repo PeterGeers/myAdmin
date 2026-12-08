@@ -21,6 +21,7 @@ import logging
 from typing import Any
 
 from dialect_helpers import dialect
+from domain_errors import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +92,7 @@ class RoutePresetService:
         required = ["from_address", "to_address"]
         for field in required:
             if field not in data or not data[field]:
-                raise ValueError(f"Missing required field: {field}")
+                raise ValidationError(f"Missing required field: {field}")
 
         preset_id = self.db.execute_query(
             """INSERT INTO zzp_route_presets
@@ -125,7 +126,7 @@ class RoutePresetService:
         """
         existing = self.get_preset(tenant, preset_id)
         if not existing:
-            raise ValueError(f"Route preset {preset_id} not found")
+            raise ValidationError(f"Route preset {preset_id} not found")
 
         updatable_fields = [
             "default_category",
@@ -160,7 +161,7 @@ class RoutePresetService:
         """
         existing = self.get_preset(tenant, preset_id)
         if not existing:
-            raise ValueError(f"Route preset {preset_id} not found")
+            raise ValidationError(f"Route preset {preset_id} not found")
 
         self.db.execute_query(
             "DELETE FROM zzp_route_presets WHERE id = %s AND administration = %s",

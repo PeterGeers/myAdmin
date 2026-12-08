@@ -65,6 +65,8 @@ from typing import Any
 
 from flask import jsonify
 
+from domain_errors import DomainError, ValidationError
+
 logger = logging.getLogger(__name__)
 
 # Generic, caller-safe fallback when no specific client message is supplied.
@@ -177,6 +179,65 @@ def error_response(
         log_context=log_context,
     )
     return jsonify(body), status
+
+
+def domain_error_response(
+    exc: DomainError,
+    *,
+    include_success: bool = True,
+) -> tuple[Any, int]:
+    """Answer a deliberate :class:`~domain_errors.DomainError` with its caller-safe text.
+
+    The body is ``{"success": False, "error": exc.message}`` at ``exc.default_status`` — the
+    same shape these routes answered before, except the message comes from an explicit
+    attribute the handler set rather than from ``str(exc)``. That is the whole point: the
+    text is still the caller's, but the *exception's stringification* no longer reaches the
+    response (CodeQL ``py/stack-trace-exposure``).
+
+    No ``error_id`` is emitted: nothing went wrong internally, so there is no server-side
+    event to correlate. Use ``error_response`` for the unexpected-error path instead.
+
+    Args:
+        exc: The caught domain error (already validated as caller-safe at raise time).
+        include_success: Include ``"success": False`` (default) or return the bare
+            ``{"error": ...}`` shape some legacy blueprints serve.
+
+    Returns:
+        ``(flask.Response, status)`` ready to ``return`` from a route handler.
+    """
+    body: dict[str, Any] = {"success": False} if include_success else {}
+    body["error"] = exc.message
+    return jsonify(body), exc.default_status
+
+
+_GENERIC_INVALID_INPUT = "Invalid request parameter"
+
+
+def value_error_response(exc: BaseException) -> tuple[Any, int]:
+    """Answer any caught ``ValueError`` without echoing the exception's text.
+
+    This is the migration shim for the ``except ValueError as ve:
+    return jsonify({"error": str(ve)}), 400`` pattern that produced 60+ of the
+    ``py/stack-trace-exposure`` alerts (security-assessment-2026-12-08 task 8).
+
+    Two cases, one call site:
+
+    * a :class:`~domain_errors.DomainError` (the service was migrated) carries an explicit
+      caller-safe ``message`` — answer with it at its own ``default_status``;
+    * a plain ``ValueError`` (input coercion such as ``int("abc")`` on a path param) has no
+      caller-safe message at all — its stringification is Python internals — so a generic
+      400 is returned instead. That is strictly better than today's behaviour, which showed
+      the client ``invalid literal for int() with base 10: 'abc'``.
+
+    Args:
+        exc: The caught exception (pass the bound name, never ``str(...)``).
+
+    Returns:
+        ``(flask.Response, status)`` ready to ``return`` from a route handler.
+    """
+    if isinstance(exc, DomainError):
+        return domain_error_response(exc)
+    return domain_error_response(ValidationError(_GENERIC_INVALID_INPUT))
 
 
 def handle_route_errors(

@@ -378,9 +378,11 @@ def export_logs_to_csv(user_email, user_roles) -> ResponseReturnValue:
         return response
 
     except Exception as e:
-        logger.error(f"Error exporting audit logs to CSV: {e}")
         return jsonify(
-            {"success": False, "error": "Failed to export logs", "message": str(e)}
+            {
+                "success": False,
+                **error_payload(e, "Failed to export logs", include_success=False),
+            }
         ), 500
 
 
@@ -428,9 +430,11 @@ def cleanup_old_logs(user_email, user_roles) -> ResponseReturnValue:
         ), 200
 
     except Exception as e:
-        logger.error(f"Error cleaning up audit logs: {e}")
         return jsonify(
-            {"success": False, "error": "Failed to cleanup logs", "message": str(e)}
+            {
+                "success": False,
+                **error_payload(e, "Failed to cleanup logs", include_success=False),
+            }
         ), 500
 
 
