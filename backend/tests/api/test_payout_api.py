@@ -1,19 +1,19 @@
 """
 Test suite for Payout CSV import API endpoint
 """
-import pytest
 import os
 import sys
-from io import BytesIO
+
+import pytest
 
 # Add src directory to path for imports
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'src')))
 
-from str_processor import STRProcessor
-from str_database import STRDatabase
-from database import DatabaseManager
 from db_availability import database_available
 
+from database import DatabaseManager
+from str_database import STRDatabase
+from str_processor import STRProcessor
 
 # These tests MUTATE a real database (insert into `bnb`, then DELETE those rows
 # again) and assert against the stored amounts. Mirroring
@@ -24,6 +24,11 @@ from db_availability import database_available
 # Set RUN_LIVE_STR_PAYOUT_TEST=1 against a populated test database to run them
 # (steering 42 / the #database skill).
 _LIVE_DB = os.environ.get("RUN_LIVE_STR_PAYOUT_TEST") == "1" and database_available()
+
+
+# The tenant every fixture row / assertion is scoped to (R16 / task 17: the payout
+# import is tenant-scoped, so the live test must live inside one tenant).
+TEST_TENANT = "test-payout-tenant"
 
 
 @pytest.fixture
@@ -67,6 +72,7 @@ def setup_test_bookings():
             'guestName': 'Test Guest 1',
             'phone': '',
             'reservationCode': '1234567890',
+            'administration': TEST_TENANT,
             'reservationDate': '2025-01-01',
             'status': 'realised',
             'pricePerNight': 101.66,
@@ -92,6 +98,7 @@ def setup_test_bookings():
             'guestName': 'Test Guest 2',
             'phone': '',
             'reservationCode': '9876543210',
+            'administration': TEST_TENANT,
             'reservationDate': '2025-01-05',
             'status': 'realised',
             'pricePerNight': 107.13,
@@ -139,7 +146,7 @@ def test_payout_processing_and_database_update(sample_payout_csv, setup_test_boo
     
     # Update database
     str_db = STRDatabase()
-    update_result = str_db.update_from_payout(payout_result['updates'])
+    update_result = str_db.update_from_payout(payout_result['updates'], TEST_TENANT)
     
     # Verify database update results
     assert update_result['updated'] == 2  # Only 2 found in database
@@ -150,7 +157,7 @@ def test_payout_processing_and_database_update(sample_payout_csv, setup_test_boo
     db = DatabaseManager()
     
     # Check first booking
-    result1 = db.execute_query("SELECT * FROM bnb WHERE reservationCode = '1234567890'")
+    result1 = db.execute_query(f"SELECT * FROM bnb WHERE reservationCode = '1234567890' AND administration = '{TEST_TENANT}'")
     booking1 = result1[0] if result1 else None
     
     assert booking1 is not None
@@ -159,7 +166,7 @@ def test_payout_processing_and_database_update(sample_payout_csv, setup_test_boo
     assert 'PAYOUT_' in booking1['sourceFile']  # Source file updated
     
     # Check second booking
-    result2 = db.execute_query("SELECT * FROM bnb WHERE reservationCode = '9876543210'")
+    result2 = db.execute_query(f"SELECT * FROM bnb WHERE reservationCode = '9876543210' AND administration = '{TEST_TENANT}'")
     booking2 = result2[0] if result2 else None
     
     assert booking2 is not None
@@ -178,12 +185,12 @@ def test_payout_vat_calculation_2025(sample_payout_csv, setup_test_bookings, tmp
     payout_result = str_processor._process_booking_payout(str(csv_file))
     
     str_db = STRDatabase()
-    str_db.update_from_payout(payout_result['updates'])
+    str_db.update_from_payout(payout_result['updates'], TEST_TENANT)
     
     # Verify VAT calculation (9% for 2025)
     db = DatabaseManager()
     
-    result = db.execute_query("SELECT * FROM bnb WHERE reservationCode = '1234567890'")
+    result = db.execute_query(f"SELECT * FROM bnb WHERE reservationCode = '1234567890' AND administration = '{TEST_TENANT}'")
     booking = result[0] if result else None
     
     # VAT should be calculated as: (450 / 109) * 9 = 37.16
@@ -213,6 +220,7 @@ def test_payout_vat_calculation_2026(setup_test_bookings, tmp_path):
         'guestName': 'Test Guest 2026',
         'phone': '',
         'reservationCode': '2026123456',
+            'administration': TEST_TENANT,
         'reservationDate': '2026-01-01',
         'status': 'realised',
         'pricePerNight': 101.66,
@@ -237,10 +245,10 @@ Reservation,2026123456,2026-02-15,2026-02-18,3,450.00,-45.00,-5.00,7.50
     str_processor = STRProcessor()
     payout_result = str_processor._process_booking_payout(str(csv_file))
     
-    str_db.update_from_payout(payout_result['updates'])
+    str_db.update_from_payout(payout_result['updates'], TEST_TENANT)
     
     # Verify VAT calculation (21% for 2026)
-    result = db.execute_query("SELECT * FROM bnb WHERE reservationCode = '2026123456'")
+    result = db.execute_query(f"SELECT * FROM bnb WHERE reservationCode = '2026123456' AND administration = '{TEST_TENANT}'")
     booking = result[0] if result else None
     
     # VAT should be calculated as: (450 / 121) * 21 = 78.10
@@ -259,12 +267,12 @@ def test_payout_tourist_tax_calculation(sample_payout_csv, setup_test_bookings, 
     payout_result = str_processor._process_booking_payout(str(csv_file))
     
     str_db = STRDatabase()
-    str_db.update_from_payout(payout_result['updates'])
+    str_db.update_from_payout(payout_result['updates'], TEST_TENANT)
     
     # Verify tourist tax calculation
     db = DatabaseManager()
     
-    result = db.execute_query("SELECT * FROM bnb WHERE reservationCode = '1234567890'")
+    result = db.execute_query(f"SELECT * FROM bnb WHERE reservationCode = '1234567890' AND administration = '{TEST_TENANT}'")
     booking = result[0] if result else None
     
     # Tourist tax calculation:

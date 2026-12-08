@@ -47,7 +47,7 @@ docs, start at `overall_roadmap.md`; then a folder per roadmap step, `s1-prepare
   operations; multi-tenancy via tenant-context middleware (`administration` key); JWT authentication
   with AWS Cognito; a caching layer.
 - **Module plane (SAM):** layered — handler (thin adapter) → domain service → repository → DynamoDB
-  (`35-sam-module-architecture-sam.md`); tenant scoping by `tenant_id` partition key + IAM
-  `LeadingKeys`.
+  (`35-sam-module-architecture-sam.md`); tenant scoping by the `tenant_id` partition key in the
+  repository (structural only — no IAM `LeadingKeys` backstop).
 - **Frontend:** component composition with custom hooks; Context API for global state; a service
   layer abstracting API calls; comprehensive TypeScript types.

@@ -244,7 +244,10 @@ class TestDuplicateDetectionAPI:
         assert duplicate_info['has_duplicates'] == False
         assert duplicate_info['requires_user_decision'] == False
         assert 'error_message' in duplicate_info
-        assert 'Database connection failed' in duplicate_info['error_message']
+        # Generic, caller-safe message; the raw exception text must NOT reach the
+        # client (steering 30 / CodeQL py/stack-trace-exposure).
+        assert duplicate_info['error_message'] == 'Duplicate check failed'
+        assert 'Database connection failed' not in json.dumps(data)
     
     def test_log_duplicate_decision_continue(self, client, mock_duplicate_checker):
         """Test /api/log-duplicate-decision endpoint with continue decision."""

@@ -13,6 +13,7 @@ These functions manage persistence of patterns.
 They do NOT detect patterns or score/rank them.
 """
 
+import logging
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -20,6 +21,8 @@ from database import DatabaseManager
 from dialect_helpers import dialect
 from pattern_detection import MAJORITY_VOTING_THRESHOLD
 from pattern_scoring import calculate_statistics_from_db_patterns
+
+logger = logging.getLogger(__name__)
 
 
 def build_cache_key(
@@ -509,10 +512,18 @@ def get_incremental_update_stats(
         }
 
     except Exception as e:
+        logger.error(
+            "Could not retrieve incremental update stats for %s",
+            administration,
+            exc_info=e,
+        )
+        # Static, caller-safe message: the requirement is that a stats endpoint degrades
+        # gracefully, not that it reports why. The exception (with stack) is logged above
+        # (security-assessment-2026-12-08 task 16 / py/stack-trace-exposure).
         return {
             "administration": administration,
             "incremental_updates_available": False,
-            "error": f"Could not retrieve incremental update stats: {e}",
+            "error": "Could not retrieve incremental update stats",
         }
 
 
@@ -587,7 +598,14 @@ def get_pattern_storage_stats(
         }
 
     except Exception as e:
+        logger.error(
+            "Could not retrieve storage stats for %s", administration, exc_info=e
+        )
+        # Static, caller-safe message; the exception (with stack) stays server-side
+        # (security-assessment-2026-12-08 task 16 / py/stack-trace-exposure). This value
+        # is what `get_pattern_summary` re-serves as `storage_stats`, so it was reaching
+        # three route responses through one embed.
         return {
-            "error": f"Could not retrieve storage stats: {e}",
+            "error": "Could not retrieve storage stats",
             "database_storage_active": False,
         }

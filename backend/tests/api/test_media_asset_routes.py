@@ -12,8 +12,11 @@ Reference: .kiro/specs/Common/image-asset-management/design.md
 
 import io
 import json
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock
+
+from domain_errors import ValidationError
 
 
 @pytest.fixture
@@ -573,7 +576,7 @@ class TestRetentionSettings:
         """Invalid retention key raises ValueError → 400."""
         with patch("routes.media_asset_routes._get_service") as mock_svc_factory:
             mock_svc = MagicMock()
-            mock_svc.update_retention_settings.side_effect = ValueError(
+            mock_svc.update_retention_settings.side_effect = ValidationError(
                 "Invalid retention key: bogus_key"
             )
             mock_svc_factory.return_value = mock_svc

@@ -46,15 +46,32 @@ class STRDatabase(STRBookingInsertMixin, STRBnbAggregationMixin, DatabaseManager
             return set()
 
     def get_str_summary(
-        self, start_date: str | None = None, end_date: str | None = None
+        self,
+        start_date: str | None = None,
+        end_date: str | None = None,
+        *,
+        tenant: str,
     ) -> dict:
-        """Get STR performance summary from bnb table"""
-        where_clause = ""
-        params = []
+        """Get STR performance summary from bnb table, scoped to ONE tenant.
+
+        ``tenant`` is REQUIRED (security-assessment-2026-12-08 R17 / task 18). The query used to
+        aggregate the whole ``bnb`` table with no tenant predicate, so any holder of ``str_read``
+        for any tenant saw every tenant's booking performance. ``administration`` is the tenant
+        key on ``bnb`` and every other query in this module already scopes by it.
+
+        Args:
+            start_date / end_date: Optional inclusive checkinDate window.
+            tenant: The caller's verified tenant — always applied, never optional. An
+                unscoped aggregate is what this method was fixed *from*.
+        """
+        conditions = ["administration = %s"]
+        params: list = [tenant]
 
         if start_date and end_date:
-            where_clause = "WHERE checkinDate BETWEEN %s AND %s"
-            params = [start_date, end_date]
+            conditions.append("checkinDate BETWEEN %s AND %s")
+            params.extend([start_date, end_date])
+
+        where_clause = "WHERE " + " AND ".join(conditions)
 
         query = f"""
         SELECT 
@@ -557,12 +574,18 @@ class STRDatabase(STRBookingInsertMixin, STRBnbAggregationMixin, DatabaseManager
             print(f"Error applying Stripe enrichments: {e}", flush=True)
             return 0
 
-    def update_from_payout(self, payout_updates: list[dict]) -> dict:
+    def update_from_payout(self, payout_updates: list[dict], tenant: str) -> dict:
         """
         Update existing bookings with Payout CSV data
 
         Args:
             payout_updates: List of update records from Payout CSV processing
+            tenant: the tenant/administration this payout belongs to. REQUIRED — unlike
+                the read helpers (which accept ``None`` and drop the predicate), this is
+                a WRITE path: an unscoped ``UPDATE`` lets one tenant overwrite another
+                tenant's booking financials by supplying that tenant's reservation codes
+                (security-assessment-2026-12-08 R16 / task 17). Both the existence check
+                and the update are scoped by ``administration``.
 
         Returns:
             dict with update results: {
@@ -586,7 +609,7 @@ class STRDatabase(STRBookingInsertMixin, STRBnbAggregationMixin, DatabaseManager
             amountNett = %s,
             pricePerNight = %s,
             sourceFile = %s
-        WHERE reservationCode = %s AND channel = 'booking.com'
+        WHERE reservationCode = %s AND channel = 'booking.com' AND administration = %s
         """
 
         try:
@@ -595,10 +618,11 @@ class STRDatabase(STRBookingInsertMixin, STRBnbAggregationMixin, DatabaseManager
             for update in payout_updates:
                 reservation_code = update.get("reservationCode", "")
 
-                # Check if reservation exists
+                # Check if reservation exists FOR THIS TENANT
                 cursor.execute(
-                    "SELECT id FROM bnb WHERE reservationCode = %s AND channel = 'booking.com'",
-                    (reservation_code,),
+                    "SELECT id FROM bnb WHERE reservationCode = %s "
+                    "AND channel = 'booking.com' AND administration = %s",
+                    (reservation_code, tenant),
                 )
 
                 if not cursor.fetchone():
@@ -615,6 +639,7 @@ class STRDatabase(STRBookingInsertMixin, STRBnbAggregationMixin, DatabaseManager
                     update.get("pricePerNight", 0),
                     update.get("sourceFile", ""),
                     reservation_code,
+                    tenant,
                 )
 
                 cursor.execute(update_query, values)

@@ -3,6 +3,7 @@ Duplicate Detection Routes Blueprint
 Handles duplicate transaction detection and user decision logging
 """
 
+import logging
 from datetime import datetime
 
 from flask import Blueprint, jsonify, request
@@ -12,6 +13,8 @@ from auth.cognito_utils import cognito_required
 from database import DatabaseManager
 from duplicate_checker import DuplicateChecker
 from routes.error_responses import error_payload
+
+logger = logging.getLogger(__name__)
 
 # Create blueprint
 duplicate_detection_bp = Blueprint("duplicate_detection", __name__)
@@ -64,9 +67,14 @@ def check_duplicate(user_email, user_roles) -> ResponseReturnValue:
         return jsonify({"success": True, "duplicateInfo": duplicate_info})
 
     except ValueError as e:
-        return jsonify({"success": False, "error": f"Invalid data format: {e!s}"}), 400
+        # Was `f"Invalid data format: {e!s}"` — a ValueError's text is Python internals.
+        # The generic message keeps the 400 contract (py/stack-trace-exposure).
+        return jsonify(error_payload(e, "Invalid data format")), 400
     except Exception as e:
-        print(f"Duplicate check error: {e}", flush=True)
+        # Graceful degradation: the import continues with a warning. The generic
+        # message keeps the key the frontend reads; the exception goes to the server
+        # log only (steering 30 / py/stack-trace-exposure).
+        logger.error("Duplicate check failed", exc_info=e)
         # Return graceful degradation - allow import to continue with warning
         return jsonify(
             {
@@ -76,7 +84,7 @@ def check_duplicate(user_email, user_roles) -> ResponseReturnValue:
                     "duplicate_count": 0,
                     "existing_transactions": [],
                     "requires_user_decision": False,
-                    "error_message": f"Duplicate check failed: {e!s}",
+                    "error_message": "Duplicate check failed",
                     "checkTimestamp": datetime.now().isoformat(),
                 },
             }
@@ -263,11 +271,12 @@ def handle_duplicate_decision(user_email, user_roles) -> ResponseReturnValue:
                 )
 
             except Exception as db_error:
-                print(f"Database insertion error: {db_error}")
-                result["success"] = False
-                result["message"] = (
-                    f"Decision processed but database insertion failed: {db_error!s}"
+                logger.error(
+                    "Database insertion failed after a duplicate decision",
+                    exc_info=db_error,
                 )
+                result["success"] = False
+                result["message"] = "Decision processed but database insertion failed"
 
         return jsonify(
             {
@@ -282,11 +291,12 @@ def handle_duplicate_decision(user_email, user_roles) -> ResponseReturnValue:
         )
 
     except Exception as e:
-        print(f"Duplicate decision handling error: {e}", flush=True)
         return jsonify(
             {
                 "success": False,
-                "error": f"Error handling duplicate decision: {e!s}",
+                **error_payload(
+                    e, "Error handling duplicate decision", include_success=False
+                ),
                 "timestamp": datetime.now().isoformat(),
             }
         ), 500

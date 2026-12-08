@@ -13,6 +13,7 @@ import json
 import logging
 from typing import Any
 
+from domain_errors import ValidationError
 from services.parameter_code_defaults import CODE_DEFAULTS
 
 logger = logging.getLogger(__name__)
@@ -128,11 +129,11 @@ class ParameterService:
         Encrypts value via CredentialService if is_secret=True.
         """
         if scope not in VALID_SCOPES:
-            raise ValueError(
+            raise ValidationError(
                 f"Invalid scope '{scope}'. Valid scopes: {', '.join(VALID_SCOPES)}"
             )
         if value_type not in VALID_VALUE_TYPES:
-            raise ValueError(
+            raise ValidationError(
                 f"Invalid value_type '{value_type}'. Valid types: {', '.join(VALID_VALUE_TYPES)}"
             )
 
@@ -177,7 +178,7 @@ class ParameterService:
     def delete_param(self, scope: str, scope_id: str, namespace: str, key: str) -> bool:
         """Delete parameter override at specified scope. Invalidates cache."""
         if scope not in VALID_SCOPES:
-            raise ValueError(
+            raise ValidationError(
                 f"Invalid scope '{scope}'. Valid scopes: {', '.join(VALID_SCOPES)}"
             )
 
@@ -424,12 +425,12 @@ class ParameterService:
     def _validate_value_type(value: Any, value_type: str) -> None:
         """Validate that value matches the declared value_type."""
         if value_type == "string" and not isinstance(value, str):
-            raise ValueError(f"Expected string value, got {type(value).__name__}")
+            raise ValidationError(f"Expected string value, got {type(value).__name__}")
         elif value_type == "number" and not isinstance(value, (int, float)):
-            raise ValueError(f"Expected number value, got {type(value).__name__}")
+            raise ValidationError(f"Expected number value, got {type(value).__name__}")
         elif value_type == "boolean" and not isinstance(value, bool):
-            raise ValueError(f"Expected boolean value, got {type(value).__name__}")
+            raise ValidationError(f"Expected boolean value, got {type(value).__name__}")
         elif value_type == "json" and not isinstance(value, (dict, list)):
-            raise ValueError(
+            raise ValidationError(
                 f"Expected json value (dict or list), got {type(value).__name__}"
             )

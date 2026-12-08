@@ -806,7 +806,9 @@ class TestSTRSummary:
             headers=str_auth,
         )
         assert response.status_code == 200
-        mock_db.get_str_summary.assert_called_once_with("2024-01-01", "2024-06-30")
+        mock_db.get_str_summary.assert_called_once_with(
+            "2024-01-01", "2024-06-30", tenant="test-tenant"
+        )
 
     @patch("routes.str_routes.STRDatabase")
     def test_summary_exception(self, mock_db_cls, client, str_auth):

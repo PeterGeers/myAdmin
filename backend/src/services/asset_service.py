@@ -14,6 +14,8 @@ See .kiro/specs/FIN/Data Model/mutaties_ref_fields.md
 import logging
 from decimal import Decimal
 
+from domain_errors import ValidationError
+
 logger = logging.getLogger(__name__)
 
 
@@ -37,7 +39,7 @@ class AssetService:
         # Validate reference_number length (used in TransactionNumber CHAR(50))
         ref_num = data.get("reference_number")
         if ref_num and len(ref_num) > 44:
-            raise ValueError(
+            raise ValidationError(
                 f"reference_number '{ref_num[:20]}...' is too long "
                 f"({len(ref_num)} chars). Maximum is 44 characters."
             )

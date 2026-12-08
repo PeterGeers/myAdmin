@@ -13,6 +13,7 @@ from flask.typing import ResponseReturnValue
 
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
+from routes.error_responses import value_error_response
 from routes.service_accessors import make_db_service_accessor
 from services.module_registry import module_required
 from services.parameter_service import ParameterService
@@ -88,7 +89,7 @@ def create_product(user_email, user_roles, tenant, user_tenants) -> ResponseRetu
         product = svc.create_product(tenant, data, created_by=user_email)
         return jsonify({"success": True, "data": product}), 201
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
     except Exception as e:
         logger.error("create_product error for %s: %s", tenant, e)
         return jsonify({"success": False, "error": "An internal error occurred"}), 500
@@ -110,7 +111,7 @@ def update_product(
         product = svc.update_product(tenant, product_id, data)
         return jsonify({"success": True, "data": product})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
     except Exception as e:
         logger.error("update_product error for %s/%s: %s", tenant, product_id, e)
         return jsonify({"success": False, "error": "An internal error occurred"}), 500
@@ -129,7 +130,7 @@ def delete_product(
         svc.soft_delete_product(tenant, product_id)
         return jsonify({"success": True, "message": "Product deactivated"})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
     except Exception as e:
         logger.error("delete_product error for %s/%s: %s", tenant, product_id, e)
         return jsonify({"success": False, "error": "An internal error occurred"}), 500
@@ -151,7 +152,7 @@ def toggle_product_public(
         product = svc.toggle_public(tenant, product_id, bool(data["is_public"]))
         return jsonify({"success": True, "data": product})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
     except Exception as e:
         logger.error("toggle_product_public error for %s/%s: %s", tenant, product_id, e)
         return jsonify({"success": False, "error": "An internal error occurred"}), 500

@@ -154,15 +154,10 @@ def upload_file_authenticated(
         return jsonify({"success": False, "error": "Invalid file type"}), 400
 
     except Exception as e:
-        print("\n=== UPLOAD ERROR ===", flush=True)
-        print(f"Error type: {type(e).__name__}", flush=True)
-        print(f"Error message: {e!s}", flush=True)
-        import traceback
-
-        print("Full traceback:", flush=True)
-        traceback.print_exc()
-        print("=== END ERROR ===", flush=True)
-        return jsonify({"success": False, "error": f"{type(e).__name__}: {e!s}"}), 500
+        # Generic message + correlation id; the full exception (with stack) is logged
+        # server-side under that id (steering 30 / py/stack-trace-exposure). The old
+        # stdout traceback block is gone — error_response already records it properly.
+        return error_response(e, "Invoice upload failed", status=500)
 
 
 @invoice_bp.route("/api/approve-transactions", methods=["POST"])
@@ -200,7 +195,11 @@ def approve_transactions(
         )
     except ClosedPeriodError as e:
         print(f"Closed period error: {e}", flush=True)
-        return jsonify({"success": False, "error": str(e)}), 400
+        # `str(e)` used to go straight to the client. A DatabaseError's text is internals
+        # (it renders the failing period payload), so the detail belongs in the server log
+        # and the caller gets a clear, caller-safe message at the same 400 (steering 30 /
+        # py/stack-trace-exposure).
+        return error_response(e, "The accounting period is closed", status=400)
     except Exception as e:
         print(f"Approval error: {e}", flush=True)
         return error_response(e, "Invoice request failed", status=500)

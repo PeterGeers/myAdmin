@@ -18,7 +18,7 @@ from flask.typing import ResponseReturnValue
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
 from database import DatabaseManager
-from routes.error_responses import handle_route_errors
+from routes.error_responses import domain_error_response, handle_route_errors
 from routes.service_accessors import make_db_service_accessor
 from services.asset_service import AssetService
 from services.function_guard import function_guard
@@ -92,7 +92,7 @@ def create_asset(user_email, user_roles, tenant, user_tenants) -> ResponseReturn
         result = service.create_asset(administration=tenant, data=data)
         return jsonify(result), 201
     except ValueError as e:
-        return jsonify({"error": str(e)}), 400
+        return domain_error_response(e, include_success=False)
 
 
 @asset_bp.route("/<int:asset_id>", methods=["GET"])

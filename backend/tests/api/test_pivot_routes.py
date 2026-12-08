@@ -12,6 +12,8 @@ from unittest.mock import Mock, patch
 import pytest
 from flask import Flask
 
+from domain_errors import ConflictError, NotFoundError, ValidationError
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 
 
@@ -144,7 +146,7 @@ class TestExecutePivot:
     def test_missing_columns_value_error_returns_400(
         self, pivot_client, mock_pivot_service
     ):
-        mock_pivot_service.execute_pivot.side_effect = ValueError(
+        mock_pivot_service.execute_pivot.side_effect = ValidationError(
             "At least one group column and one aggregate measure are required"
         )
         resp = pivot_client.post(
@@ -158,7 +160,7 @@ class TestExecutePivot:
     def test_disallowed_column_value_error_returns_400(
         self, pivot_client, mock_pivot_service
     ):
-        mock_pivot_service.execute_pivot.side_effect = ValueError(
+        mock_pivot_service.execute_pivot.side_effect = ValidationError(
             "Column 'secret' is not allowed for data source 'vw_mutaties'"
         )
         resp = pivot_client.post(
@@ -225,7 +227,7 @@ class TestColumnDiscovery:
         assert "aggregatable" in data
 
     def test_unknown_source_returns_400(self, pivot_client, mock_pivot_service):
-        mock_pivot_service.get_available_columns.side_effect = ValueError(
+        mock_pivot_service.get_available_columns.side_effect = ValidationError(
             "Unknown data source 'nonexistent'"
         )
         resp = pivot_client.get("/api/pivot/columns/nonexistent")
@@ -296,7 +298,7 @@ class TestModelCRUD:
     def test_save_model_duplicate_name_returns_409(
         self, pivot_client, mock_model_store, valid_definition
     ):
-        mock_model_store.save_model.side_effect = ValueError(
+        mock_model_store.save_model.side_effect = ConflictError(
             "A model with name 'Test Model' already exists"
         )
         resp = pivot_client.post(
@@ -328,7 +330,7 @@ class TestModelCRUD:
     def test_save_model_invalid_definition_returns_400(
         self, pivot_client, mock_model_store
     ):
-        mock_model_store.save_model.side_effect = ValueError(
+        mock_model_store.save_model.side_effect = ValidationError(
             "Invalid model definition: missing required field 'data_source'"
         )
         resp = pivot_client.post(
@@ -366,7 +368,7 @@ class TestModelCRUD:
         assert data["name"] == "My Model"
 
     def test_load_model_not_found_returns_404(self, pivot_client, mock_model_store):
-        mock_model_store.load_model.side_effect = ValueError("Pivot model not found")
+        mock_model_store.load_model.side_effect = NotFoundError("Pivot model not found")
         resp = pivot_client.get("/api/pivot/models/999")
         assert resp.status_code == 404
         assert "not found" in resp.get_json()["error"].lower()
@@ -386,7 +388,7 @@ class TestModelCRUD:
     def test_update_model_not_found_returns_404(
         self, pivot_client, mock_model_store, valid_definition
     ):
-        mock_model_store.update_model.side_effect = ValueError("Pivot model not found")
+        mock_model_store.update_model.side_effect = NotFoundError("Pivot model not found")
         resp = pivot_client.put(
             "/api/pivot/models/1",
             data=json.dumps({"definition": valid_definition}),

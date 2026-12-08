@@ -8,6 +8,7 @@ machine and the dashboard aggregate.
 
 from datetime import datetime, timezone
 
+from domain_errors import ValidationError
 from services.media_asset.base import _maslog
 
 
@@ -466,7 +467,7 @@ class LifecycleMixin:
         """
         invalid_keys = [k for k in updates if k not in self.RETENTION_KEYS]
         if invalid_keys:
-            raise ValueError(
+            raise ValidationError(
                 f"Invalid retention keys: {', '.join(invalid_keys)}. "
                 f"Allowed: {', '.join(self.RETENTION_KEYS)}"
             )
@@ -474,7 +475,7 @@ class LifecycleMixin:
         updated = []
         for key, value in updates.items():
             if not isinstance(value, (int, float)) or value <= 0:
-                raise ValueError(
+                raise ValidationError(
                     f"Invalid value for '{key}': must be a positive integer"
                 )
 

@@ -14,7 +14,7 @@ from flask.typing import ResponseReturnValue
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
 from database import DatabaseManager
-from routes.error_responses import legacy_handle_route_errors
+from routes.error_responses import legacy_handle_route_errors, value_error_response
 from services.module_registry import module_required
 from services.parameter_service import ParameterService
 from services.zzp_route_preset_service import RoutePresetService
@@ -77,7 +77,7 @@ def create_vehicle(user_email, user_roles, tenant, user_tenants) -> ResponseRetu
         vehicle = svc.create_vehicle(tenant, data, created_by=user_email)
         return jsonify({"success": True, "data": vehicle}), 201
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 @zzp_trip_bp.route("/api/zzp/vehicles/<int:vehicle_id>", methods=["PUT"])
@@ -97,7 +97,7 @@ def update_vehicle(
         vehicle = svc.update_vehicle(tenant, vehicle_id, data)
         return jsonify({"success": True, "data": vehicle})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 @zzp_trip_bp.route("/api/zzp/vehicles/<int:vehicle_id>", methods=["DELETE"])
@@ -116,7 +116,7 @@ def deactivate_vehicle(
             {"success": True, "data": {"id": vehicle_id, "is_active": False}}
         )
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 # ── Trip Endpoints (Design §3.2) ───────────────────────────
@@ -160,7 +160,7 @@ def list_trips(user_email, user_roles, tenant, user_tenants) -> ResponseReturnVa
             {"success": True, "data": result["data"], "total": result["total"]}
         )
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 @zzp_trip_bp.route("/api/zzp/trips", methods=["POST"])
@@ -186,7 +186,7 @@ def create_trip(user_email, user_roles, tenant, user_tenants) -> ResponseReturnV
 
         return jsonify(response), 201
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 @zzp_trip_bp.route("/api/zzp/trips/gap-fill", methods=["POST"])
@@ -227,7 +227,7 @@ def create_gap_fill(
         result = svc.create_gap_fill(tenant, data, user_email)
         return jsonify({"success": True, "data": result}), 201
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 @zzp_trip_bp.route("/api/zzp/trips/gaps", methods=["GET"])
@@ -247,7 +247,7 @@ def list_gaps(user_email, user_roles, tenant, user_tenants) -> ResponseReturnVal
         gaps = svc.get_unresolved_gaps(tenant, vehicle_id=vehicle_id)
         return jsonify({"success": True, "data": gaps})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 @zzp_trip_bp.route("/api/zzp/trips/summary", methods=["GET"])
@@ -280,7 +280,7 @@ def get_trip_summary(
         summary = svc.get_summary(tenant, int(vehicle_id), int(year))
         return jsonify({"success": True, "data": summary})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 @zzp_trip_bp.route("/api/zzp/trips/<int:trip_id>", methods=["GET"])
@@ -299,7 +299,7 @@ def get_trip(
             return jsonify({"success": False, "error": "Trip not found"}), 404
         return jsonify({"success": True, "data": trip})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 @zzp_trip_bp.route("/api/zzp/trips/<int:trip_id>", methods=["PUT"])
@@ -331,7 +331,7 @@ def update_trip(
         )
         return jsonify({"success": True, "data": trip})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 @zzp_trip_bp.route("/api/zzp/trips/<int:trip_id>", methods=["DELETE"])
@@ -361,7 +361,7 @@ def cancel_trip(
         svc.cancel_trip(tenant, trip_id, cancel_reason, cancelled_by=user_email)
         return jsonify({"success": True, "data": {"id": trip_id, "is_cancelled": True}})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 @zzp_trip_bp.route("/api/zzp/trips/<int:trip_id>/history", methods=["GET"])
@@ -381,7 +381,7 @@ def get_trip_history(
         history = svc.get_trip_history(tenant, trip_id)
         return jsonify({"success": True, "data": history})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 # ── Route Preset Endpoints (Design §3.5) ──────────────────
@@ -418,7 +418,7 @@ def create_route_preset(
         preset = svc.create_preset(tenant, data)
         return jsonify({"success": True, "data": preset}), 201
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 @zzp_trip_bp.route("/api/zzp/route-presets/<int:preset_id>", methods=["PUT"])
@@ -438,7 +438,7 @@ def update_route_preset(
         preset = svc.update_preset(tenant, preset_id, data)
         return jsonify({"success": True, "data": preset})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 @zzp_trip_bp.route("/api/zzp/route-presets/<int:preset_id>", methods=["DELETE"])
@@ -455,4 +455,4 @@ def delete_route_preset(
         svc.delete_preset(tenant, preset_id)
         return jsonify({"success": True, "data": {"id": preset_id, "deleted": True}})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)

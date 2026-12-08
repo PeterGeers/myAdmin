@@ -73,7 +73,8 @@ the Python output by a shared fixture — two implementations by design, not one
 Rules: SAM authors/owns it (no projection); values-only at Layer 1 (generated CSS goes stale); the
 generator is page-type-agnostic (the page type lives in the caller, and a page type reuses this by
 storing its own `look_and_feel` slice — no generic `Page` entity until a second consumer); tenant
-isolation via `LeadingKeys` + verified identity, `members:admin`-gated.
+isolation via the `tenant_id`-PK repository + verified identity (structural only — there is no IAM
+`LeadingKeys` backstop), `members:admin`-gated.
 **Legacy rows:** pre-existing `config#fields` rows have NO `look_and_feel` parent map, so the FIRST
 authoring write must be a WHOLE-SLICE set/copy (`SET look_and_feel = :snapshot`); later
 single-attribute SETs then work normally.

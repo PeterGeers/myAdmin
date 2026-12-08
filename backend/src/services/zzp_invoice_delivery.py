@@ -17,6 +17,8 @@ from datetime import datetime
 from io import BytesIO
 from typing import Any
 
+from domain_errors import NotFoundError, ValidationError
+
 logger = logging.getLogger(__name__)
 
 
@@ -60,9 +62,9 @@ class ZZPInvoiceDeliveryHelper:
         """
         invoice = get_invoice_fn(tenant, invoice_id)
         if not invoice:
-            raise ValueError(f"Invoice {invoice_id} not found")
+            raise ValidationError(f"Invoice {invoice_id} not found")
         if invoice["status"] != "draft":
-            raise ValueError("Only draft invoices can be sent")
+            raise ValidationError("Only draft invoices can be sent")
 
         is_credit_note = invoice.get("invoice_type") == "credit_note"
 
@@ -236,9 +238,9 @@ class ZZPInvoiceDeliveryHelper:
         """
         invoice = get_invoice_fn(tenant, invoice_id)
         if not invoice:
-            raise ValueError("Invoice not found")
+            raise NotFoundError("Invoice not found")
         if invoice["status"] != "draft":
-            raise ValueError("Only draft invoices can be previewed")
+            raise ValidationError("Only draft invoices can be previewed")
 
         if not self.pdf_generator:
             raise RuntimeError("PDFGeneratorService not configured")
@@ -261,9 +263,9 @@ class ZZPInvoiceDeliveryHelper:
         """
         invoice = get_invoice_fn(tenant, invoice_id)
         if not invoice:
-            raise ValueError("Invoice not found")
+            raise NotFoundError("Invoice not found")
         if invoice["status"] != "draft":
-            raise ValueError("Only draft invoices can be previewed")
+            raise ValidationError("Only draft invoices can be previewed")
 
         if not self.email_service:
             raise RuntimeError("InvoiceEmailService not configured")

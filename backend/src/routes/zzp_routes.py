@@ -17,7 +17,12 @@ from flask.typing import ResponseReturnValue
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
 from database import DatabaseManager
-from routes.error_responses import handle_route_errors, legacy_handle_route_errors
+from domain_errors import DomainError, NotFoundError
+from routes.error_responses import (
+    handle_route_errors,
+    legacy_handle_route_errors,
+    value_error_response,
+)
 from services.module_registry import MODULE_REGISTRY, module_required
 from services.parameter_service import ParameterService
 from services.tax_rate_service import TaxRateService
@@ -269,7 +274,7 @@ def create_invoice(user_email, user_roles, tenant, user_tenants) -> ResponseRetu
         invoice = svc.create_invoice(tenant, data, created_by=user_email)
         return jsonify({"success": True, "data": invoice}), 201
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 @zzp_bp.route("/api/zzp/invoices/<int:invoice_id>", methods=["PUT"])
@@ -289,7 +294,7 @@ def update_invoice(
         invoice = svc.update_invoice(tenant, invoice_id, data)
         return jsonify({"success": True, "data": invoice})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 # ── Invoice from Time Entries (Req 11.5–11.6) ──────────────
@@ -337,7 +342,7 @@ def create_invoice_from_time_entries(
         )
         return jsonify({"success": True, "data": invoice}), 201
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 # ── Send & PDF Endpoints (Req 6, 8, 9) ─────────────────────
@@ -360,7 +365,7 @@ def send_invoice(
             return jsonify(result)
         return jsonify(result), 400
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 @zzp_bp.route("/api/zzp/invoices/<int:invoice_id>/pdf", methods=["GET"])
@@ -423,10 +428,7 @@ def preview_invoice_pdf(
         return response
 
     except ValueError as ve:
-        error_msg = str(ve)
-        if "not found" in error_msg.lower():
-            return jsonify({"success": False, "error": error_msg}), 404
-        return jsonify({"success": False, "error": error_msg}), 400
+        return value_error_response(ve)
     except RuntimeError as re:
         logger.error(
             "preview_invoice_pdf generation error for %s/%s: %s", tenant, invoice_id, re
@@ -462,12 +464,15 @@ def preview_invoice_email(
         )
         # API standard v1.0: a typed missing-email error carries a machine `code`
         # the SPA localizes (`errors.invoice.emailMissing`) — no error-string sniff.
+        # `getattr` rather than an isinstance gate: the contract is "the exception carries a
+        # stable machine code" (InvoiceEmailMissingError documents it as a class constant),
+        # and that constant is never built from exception text.
         code = getattr(ve, "code", None)
         if code:
             return jsonify(
                 {"success": False, "error": "Invoice cannot be emailed", "code": code}
             ), 400
-        if "not found" in str(ve).lower():
+        if isinstance(ve, NotFoundError):
             return jsonify({"success": False, "error": "Invoice not found"}), 404
         return jsonify({"success": False, "error": "Invalid request"}), 400
 
@@ -489,7 +494,7 @@ def create_credit_note(
         credit_note = svc.create_credit_note(tenant, invoice_id, created_by=user_email)
         return jsonify({"success": True, "data": credit_note}), 201
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
 
 
 # ── Payment Check Endpoints (Req 7) ────────────────────────
@@ -655,4 +660,4 @@ def copy_last_invoice(
         invoice = svc.copy_last_invoice(tenant, contact_id, created_by=user_email)
         return jsonify({"success": True, "data": invoice}), 201
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)

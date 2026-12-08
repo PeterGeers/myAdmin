@@ -15,6 +15,7 @@ from flask.typing import ResponseReturnValue
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
 from database import DatabaseManager
+from routes.error_responses import value_error_response
 from services.module_registry import module_required
 from services.parameter_service import ParameterService
 from services.time_tracking_service import TimeTrackingService
@@ -90,7 +91,7 @@ def create_time_entry(
         entry = svc.create_entry(tenant, data, created_by=user_email)
         return jsonify({"success": True, "data": entry}), 201
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
     except Exception as e:
         logger.error("create_time_entry error for %s: %s", tenant, e)
         return jsonify({"success": False, "error": "An internal error occurred"}), 500
@@ -112,7 +113,7 @@ def update_time_entry(
         entry = svc.update_entry(tenant, entry_id, data)
         return jsonify({"success": True, "data": entry})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
     except Exception as e:
         logger.error("update_time_entry error for %s/%s: %s", tenant, entry_id, e)
         return jsonify({"success": False, "error": "An internal error occurred"}), 500
@@ -131,7 +132,7 @@ def delete_time_entry(
         svc.delete_entry(tenant, entry_id)
         return jsonify({"success": True, "message": "Time entry deleted"})
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
     except Exception as e:
         logger.error("delete_time_entry error for %s/%s: %s", tenant, entry_id, e)
         return jsonify({"success": False, "error": "An internal error occurred"}), 500

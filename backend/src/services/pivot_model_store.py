@@ -11,6 +11,8 @@ Reference: .kiro/specs/dynamic-pivot-views/design.md §2 PivotModelStore
 import json
 import logging
 
+from domain_errors import ConflictError, NotFoundError, ValidationError
+
 logger = logging.getLogger(__name__)
 
 # Required top-level fields in a pivot model definition.
@@ -60,7 +62,7 @@ class PivotModelStore:
             fetch=True,
         )
         if existing:
-            raise ValueError(f"A model with name '{name}' already exists")
+            raise ConflictError(f"A model with name '{name}' already exists")
 
         json_def = self.serialize(definition)
         data_source = definition.get("data_source", "")
@@ -102,7 +104,7 @@ class PivotModelStore:
             fetch=True,
         )
         if not existing:
-            raise ValueError("Pivot model not found")
+            raise NotFoundError("Pivot model not found")
 
         json_def = self.serialize(definition)
         data_source = definition.get("data_source", "")
@@ -139,7 +141,7 @@ class PivotModelStore:
             fetch=True,
         )
         if not rows:
-            raise ValueError("Pivot model not found")
+            raise NotFoundError("Pivot model not found")
 
         row = rows[0]
         definition = self.deserialize(row["definition"])
@@ -241,17 +243,17 @@ class PivotModelStore:
             try:
                 definition = json.loads(json_str)
             except (json.JSONDecodeError, TypeError) as e:
-                raise ValueError(f"Invalid JSON in model definition: {e}") from e
+                raise ValidationError("Invalid JSON in model definition") from e
         else:
             # ValueError kept (not TypeError): pivot route handlers catch
             # ValueError to return HTTP 400 for invalid definitions.
-            raise ValueError(  # noqa: TRY004
+            raise ValidationError(
                 f"Expected JSON string or dict, got {type(json_str).__name__}"
             )
 
         if not isinstance(definition, dict):
             # ValueError kept for the HTTP-400 contract (see above).
-            raise ValueError("Model definition must be a JSON object")  # noqa: TRY004
+            raise ValidationError("Model definition must be a JSON object")
 
         # Validate required fields
         PivotModelStore.validate_definition(definition)
@@ -274,25 +276,25 @@ class PivotModelStore:
         if not isinstance(definition, dict):
             # ValueError kept (not TypeError): documented in the method
             # docstring and relied on by pivot route handlers for HTTP 400.
-            raise ValueError("Model definition must be a dict")  # noqa: TRY004
+            raise ValidationError("Model definition must be a dict")
 
         # data_source
         ds = definition.get("data_source")
         if not ds or not isinstance(ds, str):
-            raise ValueError(
+            raise ValidationError(
                 "Invalid model definition: missing required field 'data_source'"
             )
 
         # group_columns
         gc = definition.get("group_columns")
         if not gc or not isinstance(gc, list) or len(gc) == 0:
-            raise ValueError(
+            raise ValidationError(
                 "Invalid model definition: 'group_columns' must be a non-empty list"
             )
 
         # aggregate_measures
         am = definition.get("aggregate_measures")
         if not am or not isinstance(am, list) or len(am) == 0:
-            raise ValueError(
+            raise ValidationError(
                 "Invalid model definition: 'aggregate_measures' must be a non-empty list"
             )

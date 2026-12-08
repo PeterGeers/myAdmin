@@ -4,14 +4,17 @@ API tests for the ZZP invoice delivery endpoints (send + PDF download).
 Uses Flask test client with mocked auth decorators and service layer.
 """
 
-import pytest
 import json
-import sys
 import os
-from unittest.mock import Mock, patch
-from flask import Flask
+import sys
 from functools import wraps
 from io import BytesIO
+from unittest.mock import Mock, patch
+
+import pytest
+from flask import Flask
+
+from domain_errors import ValidationError
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
@@ -58,6 +61,7 @@ def zzp_client(mock_invoice_service):
          patch('auth.tenant_context.tenant_required', side_effect=_passthrough_tenant), \
          patch('services.module_registry.module_required', side_effect=_passthrough_module):
         import importlib
+
         import routes.zzp_routes as zr
         importlib.reload(zr)
         zr._get_invoice_service = lambda: mock_invoice_service
@@ -82,7 +86,7 @@ def test_send_invoice_success_returns_200(zzp_client, mock_invoice_service):
 
 
 def test_send_invoice_not_draft_returns_400(zzp_client, mock_invoice_service):
-    mock_invoice_service.send_invoice.side_effect = ValueError("Only draft invoices can be sent")
+    mock_invoice_service.send_invoice.side_effect = ValidationError("Only draft invoices can be sent")
     resp = zzp_client.post('/api/zzp/invoices/1/send',
                            data=json.dumps({}),
                            content_type='application/json')
@@ -101,7 +105,7 @@ def test_send_invoice_email_failure_returns_400(zzp_client, mock_invoice_service
 
 
 def test_send_invoice_not_found_returns_400(zzp_client, mock_invoice_service):
-    mock_invoice_service.send_invoice.side_effect = ValueError("Invoice 999 not found")
+    mock_invoice_service.send_invoice.side_effect = ValidationError("Invoice 999 not found")
     resp = zzp_client.post('/api/zzp/invoices/999/send',
                            data=json.dumps({}),
                            content_type='application/json')

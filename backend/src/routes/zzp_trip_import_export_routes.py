@@ -16,6 +16,7 @@ from flask.typing import ResponseReturnValue
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
 from database import DatabaseManager
+from routes.error_responses import error_response, value_error_response
 from services.module_registry import module_required
 from services.parameter_service import ParameterService
 from services.zzp_trip_export_service import TripExportService
@@ -126,10 +127,10 @@ def export_trips(user_email, user_roles, tenant, user_tenants) -> ResponseReturn
         response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
         return response
     except ValueError as ve:
-        return jsonify({"success": False, "error": str(ve)}), 400
+        return value_error_response(ve)
     except RuntimeError as re:
         logger.error("export_trips runtime error for %s: %s", tenant, re)
-        return jsonify({"success": False, "error": str(re)}), 500
+        return error_response(re, "Export failed", status=500)
     except Exception as e:
         logger.error("export_trips error for %s: %s", tenant, e)
         return jsonify({"success": False, "error": "An internal error occurred"}), 500

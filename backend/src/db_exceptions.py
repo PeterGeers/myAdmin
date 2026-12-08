@@ -51,4 +51,6 @@ class ClosedPeriodError(DatabaseError):
                 f"Batch rejected — no transactions were saved."
             )
         super().__init__(message)
+        # Explicit caller-safe text: routes answer with this, never with str(exc).
+        self.message = message
         self.offending_transactions = offending_transactions

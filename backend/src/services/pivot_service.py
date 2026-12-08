@@ -13,6 +13,7 @@ import re
 from typing import Any
 
 from dialect_helpers import dialect
+from domain_errors import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -250,7 +251,7 @@ class AllowedColumnsRegistry:
         ensure_registry()
         system_cols = SYSTEM_ALLOWED_COLUMNS.get(data_source)
         if system_cols is None:
-            raise ValueError(f"Unknown data source '{data_source}'")
+            raise ValidationError(f"Unknown data source '{data_source}'")
 
         type_map = COLUMN_TYPE_MAP.get(data_source, {})
 
@@ -306,21 +307,21 @@ class AllowedColumnsRegistry:
 
         for col in group_columns:
             if col not in allowed_g:
-                raise ValueError(
+                raise ValidationError(
                     f"Column '{col}' is not allowed for data source '{data_source}'"
                 )
         for col in aggregate_columns:
             if col != "*" and col not in allowed_a:
-                raise ValueError(
+                raise ValidationError(
                     f"Column '{col}' is not allowed for data source '{data_source}'"
                 )
         if column_pivot and column_pivot not in allowed_g:
-            raise ValueError(
+            raise ValidationError(
                 f"Column '{column_pivot}' is not allowed for data source '{data_source}'"
             )
         for col in column_nest_levels or []:
             if col not in allowed_g:
-                raise ValueError(
+                raise ValidationError(
                     f"Column '{col}' is not allowed for data source '{data_source}'"
                 )
 

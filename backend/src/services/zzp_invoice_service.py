@@ -15,6 +15,7 @@ from io import BytesIO
 from typing import Any, ClassVar
 
 from dialect_helpers import dialect
+from domain_errors import NotFoundError, ValidationError
 from services.field_config_mixin import FieldConfigMixin
 from services.zzp_invoice_delivery import ZZPInvoiceDeliveryHelper
 from services.zzp_invoice_factory import ZZPInvoiceFactoryHelper
@@ -164,13 +165,13 @@ class ZZPInvoiceService(FieldConfigMixin):
             (data["contact_id"], tenant),
         )
         if not contact:
-            raise ValueError(
+            raise NotFoundError(
                 f"Contact {data['contact_id']} not found for tenant {tenant}"
             )
 
         invoice_date_str = data.get("invoice_date", "")
         if not invoice_date_str:
-            raise ValueError("invoice_date is required")
+            raise ValidationError("invoice_date is required")
         invoice_date = (
             date.fromisoformat(invoice_date_str)
             if isinstance(invoice_date_str, str)
@@ -229,9 +230,9 @@ class ZZPInvoiceService(FieldConfigMixin):
         """Update a draft invoice. Sent invoices cannot be modified."""
         existing = self._get_invoice_raw(tenant, invoice_id)
         if not existing:
-            raise ValueError(f"Invoice {invoice_id} not found for tenant {tenant}")
+            raise NotFoundError(f"Invoice {invoice_id} not found for tenant {tenant}")
         if existing["status"] != "draft":
-            raise ValueError(
+            raise ValidationError(
                 f"Only draft invoices can be edited (current status: {existing['status']})"
             )
 

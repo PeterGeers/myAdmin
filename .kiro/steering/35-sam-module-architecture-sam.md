@@ -36,7 +36,7 @@ DynamoDB        persistence + integrity (keys/GSIs, conditional writes, transact
 | Form validation | ✅ (immediate) | ✅ (**authoritative**) | |
 | **Business rules**, price/calculation/workflow/orchestration | | ✅ | |
 | **Authorization** (entitlement, roles) | | ✅ | ✅ (supporting conditions) |
-| **Tenant access / scoping** | | ✅ (context) | ✅ (`tenant_id` + `LeadingKeys`) |
+| **Tenant access / scoping** | | ✅ (context) | ✅ (`tenant_id` PK — structural only: no IAM `LeadingKeys` backstop) |
 | Data integrity / uniqueness / atomicity | | | ✅ (conditional writes, transactions) |
 | Relationships / access patterns; keys/GSIs; persistence | | ✅ (repository) | ✅ |
 
@@ -50,8 +50,22 @@ DynamoDB        persistence + integrity (keys/GSIs, conditional writes, transact
    No domain logic, no direct DynamoDB access.
 4. **The domain/application service is storage-agnostic** — calls the repository through an
    interface, builds no HTTP responses. Reused app logic lands here.
-5. **The repository is the only DynamoDB touch-point** and enforces tenant scoping (`tenant_id` PK +
-   IAM `dynamodb:LeadingKeys`), so upper layers cannot cross tenants by mistake.
+5. **The repository is the only DynamoDB touch-point** and enforces tenant scoping (`tenant_id`
+   partition key pinned on every read/write, no `.scan()`), so upper layers cannot cross tenants by
+   mistake.
+   **Isolation here is STRUCTURAL ONLY today — there is NO `dynamodb:LeadingKeys` backstop.**
+   The deployed Lambda is a single shared principal, so a `LeadingKeys` condition on
+   `${aws:PrincipalTag/tenant_id}` resolves to nothing (it would deny every call). The policy is a
+   documented but **UNDEPLOYED** plan:
+   `sam/members/repository/table_design.py:254 LEADING_KEYS_IAM_POLICY_PLAN`. Do not cite
+   `LeadingKeys` as an existing control anywhere. What *is* enforced:
+   - `sam/tests/test_members_repository_tenant_invariant.py` (every read/write pins the partition
+     key, no `.scan()`), and
+   - `sam/tests/test_handler_repository_boundary.py` (AST scan: no `boto3`/DynamoDB outside a
+     declared data-access layer, over the whole `sam/` plane).
+   Deploying the IAM plan needs per-request session tagging — a live-IAM change, deliberately
+   deferred. Decision + revisit point:
+   `.kiro/specs/Common/Security/security-assessment-2026-12-08/` (task 5 / R2).
 5a. **A module's data is NEVER persisted via another plane's storage endpoint** — not even to reuse a
    table. Feature/config data (saved sets, views, preferences) lives in its OWN repository + table
    (`tenant_id`) behind its OWN Lambda, never via Flask/MySQL (e.g. `pivot_models`): that crosses the
@@ -78,7 +92,8 @@ which `APP_ENV` is DERIVED (`StageToAppEnv`). Stack names / `samconfig.toml` / `
   claims/groups + `has_capability`) is adopted ONCE — never re-implemented per route.
 - **Fixed ⊕ variable fields in the domain layer:** base registry ⊕ per-tenant overlay, served as a
   resolved config to a presentation-only React frontend → `38-sam-module-field-config.md`.
-- **Tenancy in the repository/data layer:** `tenant_id` PK + `LeadingKeys`, one place.
+- **Tenancy in the repository/data layer:** `tenant_id` PK, one place — structural only, the IAM
+  `LeadingKeys` backstop is an **undeployed** plan (rule 5).
 - **Public (unauthenticated) intake is a fenced exception** → `44-sam-public-intake.md`.
 
 ## Why generic + shared capabilities

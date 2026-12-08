@@ -12,6 +12,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Least privilege: every job here only reads the repo (checkout + a stdlib script).
+# Declared once at workflow level so both jobs inherit it and a NEW job cannot
+# re-introduce the default-permissive token (CodeQL actions/missing-workflow-permissions;
+# security-assessment-2026-12-08 R10 / task 11).
+permissions:
+  contents: read
+
 jobs:
   fallback-lint:
     name: MASKING fallback guard-rail

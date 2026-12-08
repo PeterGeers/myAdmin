@@ -26,7 +26,8 @@ from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_admin_required, tenant_required
 from database import DatabaseManager
 from dialect_helpers import dialect
-from routes.error_responses import error_payload
+from domain_errors import ValidationError
+from routes.error_responses import domain_error_response, error_payload
 
 # Initialize logger
 logger = logging.getLogger(__name__)
@@ -70,12 +71,12 @@ def has_fin_module(tenant: str) -> bool:
 def validate_account_number(account: str) -> str:
     """Validate and clean an account number."""
     if account is None:
-        raise ValueError("Account number is required")
+        raise ValidationError("Account number is required")
 
     cleaned = account.strip()
 
     if not cleaned:
-        raise ValueError("Account number is required")
+        raise ValidationError("Account number is required")
 
     return cleaned
 
@@ -83,12 +84,12 @@ def validate_account_number(account: str) -> str:
 def validate_account_name(name: str) -> str:
     """Validate and clean an account name."""
     if name is None:
-        raise ValueError("Account name is required")
+        raise ValidationError("Account name is required")
 
     cleaned = name.strip()
 
     if not cleaned:
-        raise ValueError("Account name is required")
+        raise ValidationError("Account name is required")
 
     return cleaned
 
@@ -378,7 +379,7 @@ def create_account(user_email, user_roles, tenant) -> ResponseReturnValue:
             account = validate_account_number(data.get("account", ""))
             account_name = validate_account_name(data.get("accountName", ""))
         except ValueError as e:
-            return jsonify({"error": str(e)}), 400
+            return domain_error_response(e, include_success=False)
 
         # Optional fields
         account_lookup = data.get("accountLookup", "").strip()
@@ -582,7 +583,7 @@ def update_account(user_email, user_roles, account, tenant) -> ResponseReturnVal
             try:
                 account_name = validate_account_name(account_name)
             except ValueError as e:
-                return jsonify({"error": str(e)}), 400
+                return domain_error_response(e, include_success=False)
 
         # Update account
         update_query = """

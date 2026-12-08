@@ -338,6 +338,30 @@ class TestCleanupOldLogs:
         data = json.loads(response.data)
         assert data["success"] is False
 
+    @patch("audit_routes.get_audit_logger")
+    def test_cleanup_internal_error_returns_generic_envelope(
+        self, mock_get_logger, client, mock_auth_sysadmin
+    ):
+        """A caught exception returns a generic message + error_id, never the raw text.
+
+        security-assessment-2026-12-08 task 3: the exception text used to be echoed
+        in a ``message`` key (CodeQL py/stack-trace-exposure).
+        """
+        mock_get_logger.side_effect = Exception("secret-internal-table-name")
+
+        response = client.post(
+            "/api/audit/cleanup",
+            headers=mock_auth_sysadmin,
+            json={"retention_days": 365},
+        )
+
+        assert response.status_code == 500
+        body = json.loads(response.data)
+        assert body["success"] is False
+        assert body["error"] == "Failed to cleanup logs"
+        assert "secret-internal-table-name" not in json.dumps(body)
+        assert "error_id" in body
+
 
 # ============================================================================
 # Health Check Tests
@@ -483,3 +507,25 @@ class TestExportLogsToCsv:
         assert response.status_code == 500
         data = json.loads(response.data)
         assert data["success"] is False
+
+    @patch("audit_routes.get_audit_logger")
+    def test_export_csv_internal_error_returns_generic_envelope(
+        self, mock_get_logger, client, mock_auth_sysadmin
+    ):
+        """A caught exception returns a generic message + error_id, never the raw text.
+
+        security-assessment-2026-12-08 task 3: the exception text used to be echoed
+        in a ``message`` key (CodeQL py/stack-trace-exposure).
+        """
+        mock_logger = MagicMock()
+        mock_get_logger.return_value = mock_logger
+        mock_logger.export_logs_to_csv.side_effect = Exception("secret-internal-table-name")
+
+        response = client.get("/api/audit/export/csv", headers=mock_auth_sysadmin)
+
+        assert response.status_code == 500
+        body = json.loads(response.data)
+        assert body["success"] is False
+        assert body["error"] == "Failed to export logs"
+        assert "secret-internal-table-name" not in json.dumps(body)
+        assert "error_id" in body

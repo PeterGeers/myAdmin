@@ -23,6 +23,8 @@ from functools import wraps
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
+from domain_errors import NotFoundError, ValidationError
+
 # ── Constants ───────────────────────────────────────────────
 
 TENANT_A = 'TenantAlpha'
@@ -318,7 +320,7 @@ class TestTenantIsolation:
             return None
 
         svc.get_invoice = Mock(side_effect=get_invoice)
-        svc.preview_invoice = Mock(side_effect=ValueError("Invoice not found"))
+        svc.preview_invoice = Mock(side_effect=NotFoundError("Invoice not found"))
 
         app = _create_app(TENANT_B, svc)
         client = app.test_client()
@@ -340,7 +342,7 @@ class TestTenantIsolation:
             return None
 
         svc.get_invoice = Mock(side_effect=get_invoice)
-        svc.get_email_preview = Mock(side_effect=ValueError("Invoice not found"))
+        svc.get_email_preview = Mock(side_effect=NotFoundError("Invoice not found"))
 
         app = _create_app(TENANT_B, svc)
         client = app.test_client()
@@ -437,7 +439,7 @@ class TestNonDraftRejection:
         svc = Mock()
         svc.get_invoice = Mock(return_value=non_draft_invoice)
         svc.preview_invoice = Mock(
-            side_effect=ValueError("Only draft invoices can be previewed")
+            side_effect=ValidationError("Only draft invoices can be previewed")
         )
 
         app = _create_app(TENANT_A, svc)
@@ -464,7 +466,7 @@ class TestNonDraftRejection:
         svc = Mock()
         svc.get_invoice = Mock(return_value=non_draft_invoice)
         svc.get_email_preview = Mock(
-            side_effect=ValueError("Only draft invoices can be previewed")
+            side_effect=ValidationError("Only draft invoices can be previewed")
         )
 
         app = _create_app(TENANT_A, svc)

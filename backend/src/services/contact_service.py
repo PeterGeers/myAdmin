@@ -12,6 +12,7 @@ import re
 from typing import ClassVar
 
 from services.field_config_mixin import FieldConfigMixin
+from domain_errors import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +129,7 @@ class ContactService(FieldConfigMixin):
         """Update an existing contact."""
         existing = self.get_contact(tenant, contact_id)
         if not existing:
-            raise ValueError(f"Contact {contact_id} not found")
+            raise ValidationError(f"Contact {contact_id} not found")
 
         if "client_id" in data and data["client_id"] != existing["client_id"]:
             self._sanitize_client_id(data["client_id"])
@@ -180,10 +181,10 @@ class ContactService(FieldConfigMixin):
         """Soft-delete (deactivate) a contact if not referenced by invoices."""
         existing = self.get_contact(tenant, contact_id)
         if not existing:
-            raise ValueError(f"Contact {contact_id} not found")
+            raise ValidationError(f"Contact {contact_id} not found")
 
         if self._check_contact_in_use(contact_id):
-            raise ValueError("Cannot delete contact: referenced by existing invoices")
+            raise ValidationError("Cannot delete contact: referenced by existing invoices")
 
         self.db.execute_query(
             "UPDATE contacts SET is_active = FALSE WHERE id = %s AND administration = %s",
@@ -238,14 +239,14 @@ class ContactService(FieldConfigMixin):
     def _validate_contact_type(self, tenant: str, contact_type: str) -> None:
         valid = self.get_contact_types(tenant)
         if contact_type not in valid:
-            raise ValueError(
+            raise ValidationError(
                 f"Invalid contact_type '{contact_type}'. Must be one of: {', '.join(valid)}"
             )
 
     @staticmethod
     def _sanitize_client_id(client_id: str) -> None:
         if not client_id or not CLIENT_ID_PATTERN.match(client_id):
-            raise ValueError(
+            raise ValidationError(
                 "client_id must be 1-20 alphanumeric characters, hyphens, or underscores"
             )
 
@@ -259,7 +260,7 @@ class ContactService(FieldConfigMixin):
             params.append(exclude_id)
         rows = self.db.execute_query(query, tuple(params))
         if rows:
-            raise ValueError(f"client_id '{client_id}' already exists for this tenant")
+            raise ValidationError(f"client_id '{client_id}' already exists for this tenant")
 
     def _check_contact_in_use(self, contact_id: int) -> bool:
         rows = self.db.execute_query(
@@ -279,9 +280,9 @@ class ContactService(FieldConfigMixin):
     def _validate_email(email: str) -> None:
         """Validate email format. Raises ValueError if invalid."""
         if not email or not email.strip():
-            raise ValueError("Email address cannot be empty")
+            raise ValidationError("Email address cannot be empty")
         if not EMAIL_PATTERN.match(email.strip()):
-            raise ValueError(f"Invalid email address: '{email}'")
+            raise ValidationError(f"Invalid email address: '{email}'")
 
     def _save_emails(self, contact_id: int, emails: list[dict], tenant: str) -> None:
         for em in emails:

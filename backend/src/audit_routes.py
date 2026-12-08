@@ -98,19 +98,11 @@ def get_audit_logs(user_email, user_roles) -> ResponseReturnValue:
 
     except ValueError as e:
         logger.error(f"Invalid parameter in audit logs request: {e}")
-        return jsonify(
-            {"success": False, "error": "Invalid parameter value", "message": str(e)}
-        ), 400
+        return jsonify(error_payload(e, "Invalid parameter value")), 400
 
     except Exception as e:
         logger.error(f"Error retrieving audit logs: {e}")
-        return jsonify(
-            {
-                "success": False,
-                "error": "Failed to retrieve audit logs",
-                "message": str(e),
-            }
-        ), 500
+        return jsonify(error_payload(e, "Failed to retrieve audit logs")), 500
 
 
 @audit_bp.route("/logs/count", methods=["GET"])
@@ -153,9 +145,7 @@ def get_audit_log_count(user_email, user_roles) -> ResponseReturnValue:
 
     except Exception as e:
         logger.error(f"Error getting audit log count: {e}")
-        return jsonify(
-            {"success": False, "error": "Failed to get count", "message": str(e)}
-        ), 500
+        return jsonify(error_payload(e, "Failed to get count")), 500
 
 
 @audit_bp.route("/reports/compliance", methods=["GET"])
@@ -199,9 +189,7 @@ def generate_compliance_report(user_email, user_roles) -> ResponseReturnValue:
 
     except Exception as e:
         logger.error(f"Error generating compliance report: {e}")
-        return jsonify(
-            {"success": False, "error": "Failed to generate report", "message": str(e)}
-        ), 500
+        return jsonify(error_payload(e, "Failed to generate report")), 500
 
 
 @audit_bp.route("/reports/user/<user_id>", methods=["GET"])
@@ -235,13 +223,7 @@ def get_user_activity_report(user_id, user_email, user_roles) -> ResponseReturnV
 
     except Exception as e:
         logger.error(f"Error generating user activity report: {e}")
-        return jsonify(
-            {
-                "success": False,
-                "error": "Failed to generate user report",
-                "message": str(e),
-            }
-        ), 500
+        return jsonify(error_payload(e, "Failed to generate user report")), 500
 
 
 @audit_bp.route("/transaction-trail", methods=["GET"])
@@ -309,9 +291,7 @@ def get_transaction_audit_trail(user_email, user_roles) -> ResponseReturnValue:
 
     except Exception as e:
         logger.error(f"Error getting transaction audit trail: {e}")
-        return jsonify(
-            {"success": False, "error": "Failed to get audit trail", "message": str(e)}
-        ), 500
+        return jsonify(error_payload(e, "Failed to get audit trail")), 500
 
 
 @audit_bp.route("/export/csv", methods=["GET"])
@@ -378,9 +358,11 @@ def export_logs_to_csv(user_email, user_roles) -> ResponseReturnValue:
         return response
 
     except Exception as e:
-        logger.error(f"Error exporting audit logs to CSV: {e}")
         return jsonify(
-            {"success": False, "error": "Failed to export logs", "message": str(e)}
+            {
+                "success": False,
+                **error_payload(e, "Failed to export logs", include_success=False),
+            }
         ), 500
 
 
@@ -428,9 +410,11 @@ def cleanup_old_logs(user_email, user_roles) -> ResponseReturnValue:
         ), 200
 
     except Exception as e:
-        logger.error(f"Error cleaning up audit logs: {e}")
         return jsonify(
-            {"success": False, "error": "Failed to cleanup logs", "message": str(e)}
+            {
+                "success": False,
+                **error_payload(e, "Failed to cleanup logs", include_success=False),
+            }
         ), 500
 
 

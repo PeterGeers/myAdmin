@@ -10,6 +10,7 @@ Reference: .kiro/specs/code-quality-fixes-2026-06/tasks.md
 import pytest
 import json
 from unittest.mock import patch, MagicMock
+from domain_errors import ValidationError
 
 
 @pytest.fixture
@@ -271,7 +272,7 @@ class TestCreateContact:
         """ValueError from service returns 400."""
         mock_service = MagicMock()
         mock_get_service.return_value = mock_service
-        mock_service.create_contact.side_effect = ValueError(
+        mock_service.create_contact.side_effect = ValidationError(
             "client_id already exists"
         )
 
@@ -355,7 +356,7 @@ class TestUpdateContact:
         """ValueError from service returns 400."""
         mock_service = MagicMock()
         mock_get_service.return_value = mock_service
-        mock_service.update_contact.side_effect = ValueError("Invalid data")
+        mock_service.update_contact.side_effect = ValidationError("Invalid data")
 
         response = client.put(
             '/api/contacts/1',
@@ -414,7 +415,7 @@ class TestDeleteContact:
         """Deleting contact in use returns 400."""
         mock_service = MagicMock()
         mock_get_service.return_value = mock_service
-        mock_service.soft_delete_contact.side_effect = ValueError(
+        mock_service.soft_delete_contact.side_effect = ValidationError(
             "referenced by existing invoices"
         )
 
