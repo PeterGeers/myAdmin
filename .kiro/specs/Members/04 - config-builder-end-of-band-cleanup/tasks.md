@@ -154,7 +154,7 @@ Req 8, Phase 6 ↔ Req 9. Every destructive task names its requirement clauses f
   `application_choices`, a distinct field attribute) → **zero live refs** (exclude `.aws-sam/build/**`
   and `__pycache__/*.pyc`).
   - **Validates: Requirement 8.1**
-- [ ] 5.2 Confirm `members.scope_dimensions` retained (grant validators / picker) and the retired
+- [ ] 5.2 Confirm `members.scope_dimensions` is DELETED and the retired
   `members.field_overlay` / `members.default_page_size` / `members.mail_*` rows are gone from MySQL.
   - **Validates: Requirement 8.3**
 - [ ] 5.3 Confirm `.aws-sam/build/**` vendored copies were REGENERATED (SAM build), never hand-edited.
