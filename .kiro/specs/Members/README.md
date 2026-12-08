@@ -8,6 +8,7 @@ serving), the application app, and member analytics. Numbered prefixes indicate 
 
 | Spec | Status | Description | Link |
 | --- | --- | --- | --- |
+| 04 - config-builder-end-of-band-cleanup | **Draft — GATED** | End-of-band removal of the near-dead Flask `config#*` projection builders + their spent migrations/tests, choices fallback, and now-moot authorship guard. Blocked on spec-02 Task 8 PROD promotion. | [04 - config-builder-end-of-band-cleanup](04%20-%20config-builder-end-of-band-cleanup) |
 | 01 - members-config-projection-and-cleanup | Complete *(done)* | Members config projection and cleanup. | [_archive/01 - members-config-projection-and-cleanup](_archive/01%20-%20members-config-projection-and-cleanup) |
 | 02 - members-config-sam-owned-write-path | Complete *(done)* | SAM-owned write path for members config. | [_archive/02 - members-config-sam-owned-write-path](_archive/02%20-%20members-config-sam-owned-write-path) |
 | 03 - config-fields-foolproof-crud | Complete *(done)* | Foolproof CRUD for config fields. | [_archive/03 - config-fields-foolproof-crud](_archive/03%20-%20config-fields-foolproof-crud) |
@@ -35,4 +36,5 @@ serving), the application app, and member analytics. Numbered prefixes indicate 
 
 Active-vs-completed placement and archiving follow steering
 [`40-spec-workflow.md`](../../steering/40-spec-workflow.md) §"Spec tree, areas and status".
-All specs in this area are archived under `_archive/`; the tree index is [`.kiro/specs/README.md`](../README.md).
+Spec `04` is the one active spec here (indexed above); every earlier spec is archived under
+`_archive/`. The tree index is [`.kiro/specs/README.md`](../README.md).
