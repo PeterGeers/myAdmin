@@ -5,7 +5,7 @@
 - Relates to: ADR 0003 (myAdmin is a platform; base modules are SAM apps — this is the
   governance-projection config for the Members module), ADR 0008 (public intake reads the same
   `config#fields` Flat_View it fences). Introduced by the config-fields foolproof-CRUD spec.
-  Spec: `.kiro/specs/Members/03 - config-fields-foolproof-crud/`
+  Spec: `.kiro/specs/Members/_archive/03 - config-fields-foolproof-crud/`
   (`requirements.md` R1/R2/R4/R6/R7/R9/R11, `design.md` §Overview/§Components/§Key decisions
   D1–D5). The **why** this spec exists: `.kiro/specs/Members/root-cause-analysis.md`.
 
@@ -115,7 +115,7 @@ Concretely:
 - **Why this exists:** `.kiro/specs/Members/root-cause-analysis.md` — the
   partial-overlay-overwrites-full-record defect, proven three times; this ADR records the
   structural fix (Change-Op + merge-onto-resolved + path `update_item`).
-- **Spec:** `.kiro/specs/Members/03 - config-fields-foolproof-crud/` —
+- **Spec:** `.kiro/specs/Members/_archive/03 - config-fields-foolproof-crud/` —
   `requirements.md` (R1/R2/R4/R6 structural correctness, R7 inline-vs-separate, R9 E2E invariant,
   R11 mechanical enforcement, R10 this ADR); `design.md` §Overview, §Components (C1–C6),
   §Key decisions D1 (Change-Op not whole-object), D2 (resolve to validate+place, then one path
