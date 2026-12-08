@@ -1391,7 +1391,7 @@ def test_sync_administration_malformed_c2_item_aborts_before_any_write(
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════════
-# pivot-output-actions Task 0.4 — build_config_mail_row (the config#mail gate row).
+# pivot-output-actions Task 0.4 — the config#mail gate row (builder retired, Members/04).
 #
 # Feature: pivot-output-actions, R0 / design §6.3 (the mail-enabled gate, cross-plane READ).
 # Validates: Requirements R0.

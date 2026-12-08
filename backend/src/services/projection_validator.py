@@ -177,7 +177,7 @@ def _validate_required_attributes(item: ProjectionItem) -> None:
 
 
 # The required attribute SHAPE of each ``config#<id>`` sub-config — the exact
-# structure the builders in ``_projection_config_builders.py`` always produce and
+# structure the config builders produced before they were retired (Members/04) and
 # the SAM read side consumes. A build that cannot produce this shape is malformed
 # and must be REJECTED (R1.4), not written or silently skipped. Each entry maps an
 # attribute name to the Python type(s) it must be:

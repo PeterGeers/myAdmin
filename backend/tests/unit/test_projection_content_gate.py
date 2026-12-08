@@ -185,14 +185,11 @@ def _snapshot(table):
 # `overrides["membership.status"]` vocabulary contains `died`, exactly as
 # `gender` values already do." Validates: Requirement 1.8.
 #
-# The POINT of P4 vs the task-1.1 wedge test: P4 verifies the BUILDER output
-# directly (`build_config_fields_row` maps the authored overlay's
-# `membership.status` choices — incl. `died` — into `overrides["membership.status"]`,
-# parallel to how the authored `gender` values flow into
-# `overrides["personal.gender"]`). This is about the BUILT ROW'S CONTENT, NOT the
-# write-gate wedge — so P4 PASSES on current (unfixed) code (the builder already
-# produces the correct content; it's the WRITE that wedges). If it does NOT pass,
-# do not weaken it — investigate and report.
+# The POINT of P4 vs the task-1.1 wedge test: P4 verifies the WRITTEN ROW output
+# directly (the authored overlay's `membership.status` choices — incl. `died` — map
+# into `overrides["membership.status"]`, parallel to how the authored `gender` values
+# flow into `overrides["personal.gender"]`). This is about the ROW'S CONTENT, NOT the
+# write-gate wedge. (The former Flask fields builder is retired — Members/04.)
 #
 # To show the "same as gender" parallel faithfully, the overlay authors BOTH a
 # `personal.gender` override and a `membership.status` override (incl. `died`) as
