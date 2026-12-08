@@ -65,11 +65,12 @@ _BACKEND_SRC = os.path.join(_REPO_ROOT, "backend", "src")
 if _BACKEND_SRC not in sys.path:
     sys.path.insert(0, _BACKEND_SRC)
 
+from services import projection_schema as schema
+
 from sam.members.domain.calculated_fields import CALCULATED_FIELDS
 from sam.members.domain.field_resolver import TenantOverlay
 from sam.members.domain.fixed_fields import FIXED_FIELDS, FieldType
 from sam.members.repository.projection_config_reader import MembersProjectionReader
-from services import projection_schema as schema
 
 # The canonical keys a variable overlay field may NOT collide with. The resolver rejects a
 # variable key that collides with a fixed OR a calculated field key (field_resolver
@@ -425,6 +426,7 @@ def _overlay_from_dimensions(dimensions: list[dict]) -> dict:
 # ═══════════════════════════════════════════════════════════════════════════════════════
 
 import services.projection_schema as _schema
+
 from sam.members.domain.calculated_fields import CALCULATED_FIELDS
 from sam.members.domain.field_resolver import (
     FieldResolver,

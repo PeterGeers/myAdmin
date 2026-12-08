@@ -72,6 +72,14 @@ if _BACKEND_SRC not in sys.path:
     sys.path.insert(0, _BACKEND_SRC)
 
 # ── Flask/MySQL plane (real code) ─────────────────────────────────────────────────────
+from services import projection_schema as schema
+from services.module_registry import MODULE_REGISTRY
+from services.projection_sync import (
+    ProjectionSync,
+    TenantSource,
+)
+from services.user_tenant_scope_service import UserTenantScopeService
+
 from sam.members.domain.config_write_version import next_write_stamp
 
 # ── SAM plane (real code) ──────────────────────────────────────────────────────────────
@@ -85,13 +93,6 @@ from sam.members.repository.projection_config_write_repository import (
 
 # ── Fixtures for both planes' in-memory fakes ──────────────────────────────────────────
 from sam.tests.test_membership_service_reads import FakeMembersRepository
-from services import projection_schema as schema
-from services.module_registry import MODULE_REGISTRY
-from services.projection_sync import (
-    ProjectionSync,
-    TenantSource,
-)
-from services.user_tenant_scope_service import UserTenantScopeService
 
 TENANT = "h-dcn"
 MODULE = "MEMBERS"
