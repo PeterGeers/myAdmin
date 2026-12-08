@@ -47,7 +47,7 @@ path carelessly would break invoices/landing pages. Scope it deliberately; land 
 consuming the single `branding` source so the application form is already aligned.
 
 ## Relates to
-- `.kiro/specs/Members/13 - application-form-rendering-polish/` R5 (consumes the single source).
+- `.kiro/specs/Members/_archive/13 - application-form-rendering-polish/` R5 (consumes the single source).
 - `services/logo_resolver.py`, `landing_page_publish_service.py`, `parameter_schema.py`
   (`str_/zzp_branding`), the landing-page image upload (`image_endpoints.py`).
 - The S3 bucket split (shared vs public-pages) in `infrastructure/` — the serving caveat.

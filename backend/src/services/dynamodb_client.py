@@ -59,6 +59,33 @@ REGION_ENV_VAR = "AWS_REGION"
 # Unset => use the ambient default chain (local emulator / single-account dev).
 PROJECTION_AWS_PROFILE_ENV_VAR = "GOVERNANCE_PROJECTION_AWS_PROFILE"
 
+# OPTIONAL projection-only STATIC credentials — the headed-key equivalent of the
+# profile var above. On hosts with no ``~/.aws`` profile file to resolve (e.g. a
+# Railway/Render container whose process-default keys belong to the IDENTITY
+# account, needed for Cognito), the data-account (``governance_projection``) client
+# cannot use ``GOVERNANCE_PROJECTION_AWS_PROFILE``. These vars let the projection
+# client authenticate as the DATA account while every other client (Cognito, ...)
+# keeps the ambient identity credentials — the same scoping intent as the profile
+# var, but supplyable via plain env vars. Set BOTH the key id and the secret; the
+# session token is only needed for temporary (STS) credentials. Unset by default,
+# so the ambient/profile behaviour is byte-for-byte unchanged.
+PROJECTION_ACCESS_KEY_ENV_VAR = "GOVERNANCE_PROJECTION_AWS_ACCESS_KEY_ID"
+PROJECTION_SECRET_KEY_ENV_VAR = "GOVERNANCE_PROJECTION_AWS_SECRET_ACCESS_KEY"
+PROJECTION_SESSION_TOKEN_ENV_VAR = "GOVERNANCE_PROJECTION_AWS_SESSION_TOKEN"
+
+# OPTIONAL projection-only ROLE to assume with the ambient (identity) credentials.
+# Use on hosts that cannot mount a ``~/.aws`` profile file (Railway/Render) but
+# where the ambient identity is allowed to ``sts:AssumeRole`` into the DATA-account
+# role that owns the projection table (``NonprofitDeployRole``). The projection
+# client then authenticates as that role with REFRESHABLE temporary credentials
+# (auto-renewed, so a long-lived holder never wedges on expired tokens), while
+# every other client keeps the ambient identity creds. Unset by default -> the
+# ambient/profile behaviour is unchanged.
+PROJECTION_ROLE_ARN_ENV_VAR = "GOVERNANCE_PROJECTION_AWS_ROLE_ARN"
+
+#: Role session name used when assuming the projection role (literal, no secrets).
+_ROLE_SESSION_NAME = "myadmin-governance-projection"
+
 
 class DynamoDBConfigError(RuntimeError):
     """A required DynamoDB projection env var is missing or blank.
@@ -94,6 +121,19 @@ def require_env(name: str) -> str:
     return value.strip()
 
 
+def _optional_env(name: str) -> str | None:
+    """Return an optional env var's stripped value, or ``None`` when unset/blank.
+
+    Unlike :func:`require_env`, this never raises: an unset optional var simply
+    leaves the corresponding behaviour at its default (ambient credential chain /
+    named profile). A blank value is treated as unset.
+    """
+    value = os.environ.get(name)
+    if value is None or value.strip() == "":
+        return None
+    return value.strip()
+
+
 def get_endpoint_url() -> str | None:
     """Return the DynamoDB endpoint override, or ``None`` when unset.
 
@@ -111,6 +151,49 @@ def get_endpoint_url() -> str | None:
     return value.strip()
 
 
+def _assume_role_credentials(role_arn: str, region: str) -> dict[str, str]:
+    """Assume ``role_arn`` with the ambient creds; return refresh metadata.
+
+    Issues one ``sts:AssumeRole`` and returns the
+    :class:`botocore.credentials.RefreshableCredentials` metadata shape
+    (``access_key`` / ``secret_key`` / ``token`` / ``expiry_time``). The ambient
+    (identity) credential chain supplies the base identity — the exact mechanism the
+    local ``nonprofit-deploy`` profile uses (``source_profile`` + ``role_arn``).
+    """
+    import botocore.session
+
+    sts = botocore.session.get_session().create_client("sts", region_name=region)
+    creds = sts.assume_role(RoleArn=role_arn, RoleSessionName=_ROLE_SESSION_NAME)[
+        "Credentials"
+    ]
+    return {
+        "access_key": creds["AccessKeyId"],
+        "secret_key": creds["SecretAccessKey"],
+        "token": creds["SessionToken"],
+        "expiry_time": creds["Expiration"].isoformat(),
+    }
+
+
+def _assume_role_session(role_arn: str, region: str):
+    """Return a boto3 Session that assumes ``role_arn`` with auto-refresh.
+
+    Uses :class:`botocore.credentials.RefreshableCredentials`, so a long-lived
+    holder (the process-wide ``ProjectionSync``) keeps re-assuming the role before
+    the temporary credentials expire — no stale-credential wedge after ~1 hour.
+    """
+    import botocore.session
+    from botocore.credentials import RefreshableCredentials
+
+    refreshable = RefreshableCredentials.create_from_metadata(
+        metadata=_assume_role_credentials(role_arn, region),
+        refresh_using=lambda: _assume_role_credentials(role_arn, region),
+        method="sts-assume-role",
+    )
+    scoped = botocore.session.get_session()
+    scoped._credentials = refreshable
+    return boto3.Session(botocore_session=scoped)
+
+
 def get_dynamodb_resource(*, region: str | None = None):
     """Build a boto3 DynamoDB *resource* for the projection.
 
@@ -118,6 +201,30 @@ def get_dynamodb_resource(*, region: str | None = None):
     ``AWS_ENDPOINT_URL_DYNAMODB`` is set; otherwise talks to real AWS via the
     normal boto3 resolution. The region is required (via env) unless passed
     explicitly.
+
+    **Data-account credential scoping (two-account deployments).** The governance
+    projection table lives in the DATA account while other clients in the same
+    process (Cognito user-pool admin) live in the IDENTITY account. The projection
+    client can authenticate separately, in this precedence order, applied on the
+    REAL-AWS path only (endpoint override UNSET):
+
+    1. ``GOVERNANCE_PROJECTION_AWS_ACCESS_KEY_ID`` +
+       ``GOVERNANCE_PROJECTION_AWS_SECRET_ACCESS_KEY`` (+ optional
+       ``GOVERNANCE_PROJECTION_AWS_SESSION_TOKEN``) — dedicated **static** keys.
+    2. ``GOVERNANCE_PROJECTION_AWS_ROLE_ARN`` — assume that role with the ambient
+       (identity) credentials and use REFRESHABLE temporary creds. This is the
+       Railway/Render path (it is the static-key-free twin of the local
+       ``nonprofit-deploy`` profile, which is itself a role assumption); the
+       caller must be allowed to ``sts:AssumeRole`` on it.
+    3. ``GOVERNANCE_PROJECTION_AWS_PROFILE`` — a named boto3 profile resolved from a
+       mounted ``~/.aws`` (the local Docker TEST design).
+    4. Otherwise the ambient credential chain (unchanged default).
+       Precedence is static keys > role ARN > profile > ambient.
+
+    Setting only one half of the static pair is a misconfiguration and raises
+    :class:`DynamoDBConfigError` rather than silently falling back to (wrong-account)
+    ambient creds. When the local endpoint override is set, the emulator's dummy
+    credentials are used and the scoping vars are ignored.
 
     Args:
         region: Optional region override. If omitted, ``AWS_REGION`` is required.
@@ -137,14 +244,50 @@ def get_dynamodb_resource(*, region: str | None = None):
     # projection targets the data account while the rest of the process (Cognito,
     # etc.) keeps the identity-account default credentials. When unset, use the
     # default session (ambient chain) exactly as before.
-    projection_profile = os.environ.get(PROJECTION_AWS_PROFILE_ENV_VAR, "").strip()
-    session = (
-        boto3.Session(profile_name=projection_profile)
-        if projection_profile and endpoint_url is None
-        else boto3
+    projection_profile = _optional_env(PROJECTION_AWS_PROFILE_ENV_VAR)
+    projection_access_key = _optional_env(PROJECTION_ACCESS_KEY_ENV_VAR)
+    projection_secret_key = _optional_env(PROJECTION_SECRET_KEY_ENV_VAR)
+    projection_session_token = _optional_env(PROJECTION_SESSION_TOKEN_ENV_VAR)
+    projection_role_arn = _optional_env(PROJECTION_ROLE_ARN_ENV_VAR)
+
+    # A half-configured static pair is ambiguous: fail fast instead of silently
+    # falling back to the (wrong-account) ambient creds.
+    if (projection_access_key is None) != (projection_secret_key is None):
+        raise DynamoDBConfigError(
+            "Set BOTH GOVERNANCE_PROJECTION_AWS_ACCESS_KEY_ID and "
+            "GOVERNANCE_PROJECTION_AWS_SECRET_ACCESS_KEY (or neither) — a partial "
+            "static projection credential pair is ambiguous and must not fall back "
+            "to the ambient credential chain (S3 R4.1)."
+        )
+
+    # Dedicated static keys apply only to the real-AWS path and take precedence
+    # over a named profile (a profile is unresolvable on hosts without ~/.aws).
+    use_static_creds = (
+        endpoint_url is None
+        and projection_access_key is not None
+        and projection_secret_key is not None
     )
 
+    # Dedicated static keys win over a role, which wins over a named profile; the
+    # ambient chain is the fallback. All scoping is real-AWS only.
+    use_role = (
+        endpoint_url is None
+        and not use_static_creds
+        and projection_role_arn is not None
+    )
+    if use_role:
+        session = _assume_role_session(projection_role_arn, resolved_region)
+    elif projection_profile and endpoint_url is None and not use_static_creds:
+        session = boto3.Session(profile_name=projection_profile)
+    else:
+        session = boto3
+
     kwargs = {"region_name": resolved_region}
+    if use_static_creds:
+        kwargs["aws_access_key_id"] = projection_access_key
+        kwargs["aws_secret_access_key"] = projection_secret_key
+        if projection_session_token is not None:
+            kwargs["aws_session_token"] = projection_session_token
     if endpoint_url is not None:
         # Local / offline path: talk to the dynamodb-local container. Dummy
         # credentials keep boto3 happy against the emulator; when unset boto3
