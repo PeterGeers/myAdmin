@@ -7,6 +7,8 @@ including validation, audit logging, file cleanup, and error management.
 Internal helpers (validation, retry logic, enhanced processing) are in pdf_decision_helpers.py.
 """
 
+import logging
+
 from pdf_decision_helpers import (
     create_error_response,
     handle_cancel_decision_enhanced,
@@ -15,6 +17,8 @@ from pdf_decision_helpers import (
     log_duplicate_decision_with_retry,
     validate_duplicate_decision_inputs,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def handle_duplicate_decision(
@@ -168,13 +172,17 @@ def handle_continue_decision(
         }
 
     except Exception as e:
-        print(f"Error in continue decision handling: {e}")
+        # `print` kept the detail on the server; the returned `message` used to carry
+        # `{e!s}` all the way to the HTTP response via the route's `result["message"]`
+        # (py/stack-trace-exposure, duplicate_detection_routes:70/280). The caller gets a
+        # static, caller-safe message; the traceback stays server-side.
+        logger.error("Continue decision handling failed", exc_info=e)
         return {
             "success": False,
             "action_taken": "continue_error",
             "transactions": [],
             "cleanup_performed": False,
-            "message": f"Error processing continue decision: {e!s}",
+            "message": "Error processing continue decision",
         }
 
 

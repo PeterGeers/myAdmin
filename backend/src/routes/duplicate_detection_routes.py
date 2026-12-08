@@ -67,7 +67,9 @@ def check_duplicate(user_email, user_roles) -> ResponseReturnValue:
         return jsonify({"success": True, "duplicateInfo": duplicate_info})
 
     except ValueError as e:
-        return jsonify({"success": False, "error": f"Invalid data format: {e!s}"}), 400
+        # Was `f"Invalid data format: {e!s}"` — a ValueError's text is Python internals.
+        # The generic message keeps the 400 contract (py/stack-trace-exposure).
+        return jsonify(error_payload(e, "Invalid data format")), 400
     except Exception as e:
         # Graceful degradation: the import continues with a warning. The generic
         # message keeps the key the frontend reads; the exception goes to the server

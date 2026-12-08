@@ -195,7 +195,11 @@ def approve_transactions(
         )
     except ClosedPeriodError as e:
         print(f"Closed period error: {e}", flush=True)
-        return jsonify({"success": False, "error": str(e)}), 400
+        # `str(e)` used to go straight to the client. A DatabaseError's text is internals
+        # (it renders the failing period payload), so the detail belongs in the server log
+        # and the caller gets a clear, caller-safe message at the same 400 (steering 30 /
+        # py/stack-trace-exposure).
+        return error_response(e, "The accounting period is closed", status=400)
     except Exception as e:
         print(f"Approval error: {e}", flush=True)
         return error_response(e, "Invoice request failed", status=500)
