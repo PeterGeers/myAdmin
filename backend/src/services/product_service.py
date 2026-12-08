@@ -12,6 +12,7 @@ from datetime import date
 from typing import ClassVar
 
 from services.field_config_mixin import FieldConfigMixin
+from domain_errors import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +95,7 @@ class ProductService(FieldConfigMixin):
         """Update an existing product. Re-validates changed fields."""
         existing = self.get_product(tenant, product_id)
         if not existing:
-            raise ValueError(f"Product {product_id} not found")
+            raise ValidationError(f"Product {product_id} not found")
 
         if "product_code" in data and data["product_code"] != existing["product_code"]:
             self._check_product_code_unique(
@@ -152,7 +153,7 @@ class ProductService(FieldConfigMixin):
         """
         existing = self.get_product(tenant, product_id)
         if not existing:
-            raise ValueError(f"Product {product_id} not found")
+            raise ValidationError(f"Product {product_id} not found")
 
         self.db.execute_query(
             "UPDATE products SET is_public = %s WHERE id = %s AND administration = %s",
@@ -166,10 +167,10 @@ class ProductService(FieldConfigMixin):
         """Deactivate a product if it is not referenced by any invoice line."""
         existing = self.get_product(tenant, product_id)
         if not existing:
-            raise ValueError(f"Product {product_id} not found")
+            raise ValidationError(f"Product {product_id} not found")
 
         if self._check_product_in_use(tenant, product_id):
-            raise ValueError(
+            raise ValidationError(
                 "Cannot delete product: referenced by existing invoice lines"
             )
 
@@ -201,7 +202,7 @@ class ProductService(FieldConfigMixin):
 
     def _validate_vat_code(self, tenant: str, vat_code: str) -> None:
         if vat_code not in ALLOWED_VAT_CODES:
-            raise ValueError(
+            raise ValidationError(
                 f"Invalid vat_code '{vat_code}'. Must be one of: {', '.join(sorted(ALLOWED_VAT_CODES))}"
             )
         if self.tax_rate_service:
@@ -212,14 +213,14 @@ class ProductService(FieldConfigMixin):
                 date.today(),
             )
             if rate is None:
-                raise ValueError(
+                raise ValidationError(
                     f"No BTW rate found for code '{vat_code}' in tenant's tax configuration"
                 )
 
     def _validate_product_type(self, tenant: str, product_type: str) -> None:
         valid = self.get_product_types(tenant)
         if product_type not in valid:
-            raise ValueError(
+            raise ValidationError(
                 f"Invalid product_type '{product_type}'. Must be one of: {', '.join(valid)}"
             )
 
@@ -235,7 +236,7 @@ class ProductService(FieldConfigMixin):
             params.append(exclude_id)
         rows = self.db.execute_query(query, tuple(params))
         if rows:
-            raise ValueError(
+            raise ValidationError(
                 f"product_code '{product_code}' already exists for this tenant"
             )
 

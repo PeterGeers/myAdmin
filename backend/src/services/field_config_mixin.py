@@ -13,6 +13,7 @@ Reference: .kiro/specs/zzp-module/design.md §2 (Field Visibility & Validation)
 
 import logging
 from typing import Any, ClassVar
+from domain_errors import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +62,7 @@ class FieldConfigMixin:
             f for f, level in config.items() if level == "required" and not data.get(f)
         ]
         if missing:
-            raise ValueError(f"Required fields missing: {', '.join(missing)}")
+            raise ValidationError(f"Required fields missing: {', '.join(missing)}")
 
     def strip_hidden_fields(self, tenant: str, data: dict[str, Any]) -> dict[str, Any]:
         """Remove hidden fields from response data."""

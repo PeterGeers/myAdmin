@@ -464,7 +464,10 @@ def preview_invoice_email(
         )
         # API standard v1.0: a typed missing-email error carries a machine `code`
         # the SPA localizes (`errors.invoice.emailMissing`) — no error-string sniff.
-        code = ve.code if isinstance(ve, DomainError) else None
+        # `getattr` rather than an isinstance gate: the contract is "the exception carries a
+        # stable machine code" (InvoiceEmailMissingError documents it as a class constant),
+        # and that constant is never built from exception text.
+        code = getattr(ve, "code", None)
         if code:
             return jsonify(
                 {"success": False, "error": "Invoice cannot be emailed", "code": code}

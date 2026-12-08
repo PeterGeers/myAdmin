@@ -18,6 +18,7 @@ from io import BytesIO
 from unittest.mock import Mock, patch
 from flask import Flask
 from functools import wraps
+from domain_errors import NotFoundError, ValidationError
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
@@ -110,7 +111,7 @@ def test_preview_non_draft_invoice_returns_400(preview_client, mock_invoice_serv
         'invoice_number': 'INV-2024-001',
         'status': 'sent',
     }
-    mock_invoice_service.preview_invoice.side_effect = ValueError(
+    mock_invoice_service.preview_invoice.side_effect = ValidationError(
         "Only draft invoices can be previewed"
     )
 
@@ -143,7 +144,7 @@ def test_preview_invoice_not_found_via_valueerror_returns_404(preview_client, mo
         'invoice_number': 'INV-2024-001',
         'status': 'draft',
     }
-    mock_invoice_service.preview_invoice.side_effect = ValueError("Invoice not found")
+    mock_invoice_service.preview_invoice.side_effect = NotFoundError("Invoice not found")
 
     resp = preview_client.get('/api/zzp/invoices/1/preview')
 
@@ -459,7 +460,7 @@ def test_email_preview_not_found_returns_404(preview_client, mock_invoice_servic
 
     Requirements: 8.8
     """
-    mock_invoice_service.get_email_preview.side_effect = ValueError("Invoice not found")
+    mock_invoice_service.get_email_preview.side_effect = NotFoundError("Invoice not found")
 
     resp = preview_client.get('/api/zzp/invoices/999/email-preview')
 

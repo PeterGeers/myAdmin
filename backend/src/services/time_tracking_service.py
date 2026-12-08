@@ -13,6 +13,7 @@ from typing import ClassVar
 
 from dialect_helpers import dialect
 from services.field_config_mixin import FieldConfigMixin
+from domain_errors import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -76,9 +77,9 @@ class TimeTrackingService(FieldConfigMixin):
         """Update a time entry. Only allowed if not yet billed."""
         existing = self.get_entry(tenant, entry_id)
         if not existing:
-            raise ValueError(f"Time entry {entry_id} not found")
+            raise ValidationError(f"Time entry {entry_id} not found")
         if existing.get("is_billed"):
-            raise ValueError("Cannot edit a billed time entry")
+            raise ValidationError("Cannot edit a billed time entry")
 
         if "contact_id" in data:
             self._validate_contact(tenant, data["contact_id"])
@@ -115,9 +116,9 @@ class TimeTrackingService(FieldConfigMixin):
         """Delete a time entry. Only allowed if not yet billed."""
         existing = self.get_entry(tenant, entry_id)
         if not existing:
-            raise ValueError(f"Time entry {entry_id} not found")
+            raise ValidationError(f"Time entry {entry_id} not found")
         if existing.get("is_billed"):
-            raise ValueError("Cannot delete a billed time entry")
+            raise ValidationError("Cannot delete a billed time entry")
         self.db.execute_query(
             "DELETE FROM time_entries WHERE id = %s AND administration = %s",
             (entry_id, tenant),
@@ -277,7 +278,7 @@ class TimeTrackingService(FieldConfigMixin):
             (contact_id, tenant),
         )
         if not rows:
-            raise ValueError(f"Contact {contact_id} not found")
+            raise ValidationError(f"Contact {contact_id} not found")
 
     def _validate_product(self, tenant, product_id):
         rows = self.db.execute_query(
@@ -285,4 +286,4 @@ class TimeTrackingService(FieldConfigMixin):
             (product_id, tenant),
         )
         if not rows:
-            raise ValueError(f"Product {product_id} not found")
+            raise ValidationError(f"Product {product_id} not found")
