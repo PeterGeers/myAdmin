@@ -7,7 +7,7 @@ the value is stored, so a bad config never corrupts the projected tenant config:
 
 - **``members.field_overlay``** — reuses the SAM-domain ``FieldResolver._reject_invalid_overlay``
   semantics (fail-fast): reject an override of an unknown field key, a variable field colliding
-  with a fixed/calculated key, an enum variable field with no choices, and — the s5c addition
+  with a fixed/calculated key, an enum variable field with no options, and — the s5c addition
   (R4.9) — any ``functional_group`` (on a fixed override or a variable field) that is not present
   in the tenant's ``functional_groups`` catalog. It also rejects loosening a platform-required
   fixed field (optional-only tightening).

@@ -102,7 +102,7 @@ def _content_key(dynamo_item: Mapping[str, Any]) -> str:
 # row (an equal/lower incoming version blocking a real content change). The former
 # ``attribute_not_exists(#v) OR #v < :incoming`` guard was therefore removed.
 
-# The parameter namespace carrying the Members tenant-scope config the C2 builders
-# read. Mirrors ``_projection_config_builders._MEMBERS_PARAM_NAMESPACE`` (kept local
-# so the facade does not import a private name): used to evict this tenant's cached
-# members config before a build so the sync reads a non-stale source (R1.1, A2).
+# The parameter namespace carrying the Members tenant-scope config. Kept local (the
+# former shared config-builder module is retired — Members/04): used to evict this
+# tenant's cached members config before a build so the sync reads a non-stale source
+# (R1.1, A2).

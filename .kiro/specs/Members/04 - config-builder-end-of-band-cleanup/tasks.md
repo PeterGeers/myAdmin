@@ -3,8 +3,10 @@
 ## Overview
 
 Deletion/consolidation tasks that remove the near-dead Flask `config#*` projection builders and
-their residue left by spec-02. **Status: Draft — GATED.** No task below may start until Phase 0
-confirms the spec-02 per-record gate is open. Effort: **S** ≤ 30 min / **M** ≤ 2 h / **L** > 2 h.
+their residue left by spec-02. **Status: In Progress** — code teardown landed in PR #327 (builders,
+facade chain, migrations, guard, builder tests, `choices` residue removed; helpers relocated; SAM
+tests rewired). Operational PROD data cleanup (`--delete-mysql`) + `test → main` promotion pending.
+Effort: **S** ≤ 30 min / **M** ≤ 2 h / **L** > 2 h.
 See `requirements.md` (Reqs 1–9) and `design.md` (§4 dependency web, §5 sequencing, §8 guard).
 
 Task mapping: Phase 1 ↔ Req 2, Phase 2 ↔ Req 3, Phase 3 ↔ Req 4, Phase 4 ↔ Req 5.3/6/7, Phase 5 ↔
@@ -12,17 +14,17 @@ Req 8, Phase 6 ↔ Req 9. Every destructive task names its requirement clauses f
 
 ## Phase 0 — Gate verification (BLOCKING; no code changes)
 
-- [ ] 0.1 Confirm spec-02 **Task 8.3** (`test → main` production promotion) is complete — read
+- [x] 0.1 Confirm spec-02 **Task 8.3** (`test → main` production promotion) is complete — read
   `Members/_archive/02.../tasks.md`; if `8.3` is still `[ ]`, STOP the whole spec.
   - **Validates: Requirement 1.1**
-- [ ] 0.2 Confirm, per record, that the SAM write path is **read-back-verified in PROD**: `fields`
+- [x] 0.2 Confirm, per record, that the SAM write path is **read-back-verified in PROD**: `fields`
   (spec-02 `1.12`), `scope` (`3.4` PROD run), `mail` (`5.5` PROD verify). A record not yet
   PROD-verified may NOT have its builder deleted this cycle — leave that phase unchecked.
   - **Validates: Requirement 1.2, 1.4**
-- [ ] 0.3 Obtain explicit user go-ahead for each record's irreversible operational delete
+- [x] 0.3 Obtain explicit user go-ahead for each record's irreversible operational delete
   (`--delete-mysql --i-have-prod-verified`) before running it — the rollback net is spent there.
   - **Validates: Requirement 1.3**
-- [ ] 0.4 Read `design.md` §6 (choices split) and §7 (helper relocation) and decide **D-3** (guard
+- [x] 0.4 Read `design.md` §6 (choices split) and §7 (helper relocation) and decide **D-3** (guard
   delete vs retarget) and **D-4** (roundtrip rewiring boundary) before touching code.
   - **Validates: Requirement 1.5, 7.3**
 
@@ -33,59 +35,58 @@ Req 8, Phase 6 ↔ Req 9. Every destructive task names its requirement clauses f
   → writes/verifies `config#fields` in PROD and deletes the migrated `members.field_overlay` +
   retired `members.default_page_size` MySQL rows.
   - **Validates: Requirements 1.3, 2.2, 8.3**
-- [ ] 1.2 Remove the fields import block + `__all__` entries for `build_config_fields_row` and its
+- [x] 1.2 Remove the fields import block + `__all__` entries for `build_config_fields_row` and its
   fields-only helpers from `backend/src/services/_projection_config_builders.py` and the
   import/re-export from `backend/src/services/projection_sync.py`; then DELETE the now-unimported
   `backend/src/services/_projection_fields_builder.py`.
   - **Validates: Requirement 2.1, 6.2 (fields piece)**
-- [ ] 1.3 Remove the fields-local `choices` carriage: `"choices"` in `_OVERLAY_FIELD_DEFAULTS` /
+- [x] 1.3 Remove the fields-local `choices` carriage: `"choices"` in `_OVERLAY_FIELD_DEFAULTS` /
   `_FIXED_OVERRIDE_FIELDS` and the choices-derive in `_map_fixed_override` (deleted with the module
   in 1.2 — record the confirmation). Leave the SHARED `_enum_values_from_field` fallback for Phase 4.
   - **Validates: Requirement 5.1**
-- [ ] 1.4 Remove the `or _collect(spec.get("choices"))` read fallback in
+- [x] 1.4 Remove the `or _collect(spec.get("choices"))` read fallback in
   `backend/src/services/_members_config_fields.py` (`_field_enum_values`) — vocabulary becomes
   `options`-only; keep the `application_choices ⊆ options` subset validation and reword the
   "no choices" strings to "options".
   - **Validates: Requirements 5.2, 5.4**
-- [ ] 1.5 DELETE `backend/scripts/migrate_config_fields_to_sam.py` and
+- [x] 1.5 DELETE `backend/scripts/migrate_config_fields_to_sam.py` and
   `backend/tests/unit/test_migrate_config_fields_to_sam.py`.
   - **Validates: Requirement 2.2**
-- [ ] 1.6 DELETE the builder-only tests: the `test_build_config_fields_row_*` block in
+- [x] 1.6 DELETE the builder-only tests: the `test_build_config_fields_row_*` block in
   `backend/tests/unit/test_projection_sync.py`, the `config#fields` cases in
   `test_projection_content_gate.py`, and the `config#fields` legs of
   `test_members_label_fold_roundtrip.py`. Keep the `scopegrant#` / split-ownership-survival tests.
   Rewire the `config#fields` legs of `sam/tests/test_config_roundtrip_props.py` to author via
   `MembersConfigWriteRepository.put_config` (per D-4; if shared with scope legs, defer to Phase 2).
   - **Validates: Requirement 2.3, 3.3**
-- [ ] 1.7 `grep -rn 'build_config_fields_row\|field_overlay\|default_page_size' backend/` (excluding
+- [x] 1.7 `grep -rn 'build_config_fields_row\|field_overlay\|default_page_size' backend/` (excluding
   `.aws-sam/build`, `__pycache__`) → zero live refs; then run
   `cd backend && source .venv/bin/activate && pytest tests/unit/test_projection_sync.py tests/unit/test_projection_content_gate.py tests/unit/test_members_label_fold_roundtrip.py -q` green.
   - **Validates: Requirements 2.5, 8.2**
 
 ## Phase 2 — `config#scope` builder removal + SAM-test rewire
 
-- [ ] 2.1 (operational, after 0.3) Run the PROD scope migration
-  `python backend/scripts/migrate_config_scope_to_sam.py --write --prod` (optionally `--seed-mirror`)
-  → read-back verifies `config#scope` per tenant. Confirm the PROD read-back; do NOT delete
-  `members.scope_dimensions`.
+- [ ] 2.1 (operational, after 0.3) Confirm `config#scope` is PROD-verified, then DELETE the orphaned
+  `members.scope_dimensions` parameter row (full teardown — the Option-B mirror is retired; nothing
+  reads it). `members.field_overlay` stays until the fields delete (1.1).
   - **Validates: Requirements 1.2, 3.4, 8.3**
-- [ ] 2.2 Remove the scope import block + `__all__` entries for `build_config_scope_row` and its
+- [x] 2.2 Remove the scope import block + `__all__` entries for `build_config_scope_row` and its
   scope-only helpers from the facade and `projection_sync.py`; DELETE the now-unimported
   `backend/src/services/_projection_scope_builder.py`.
   - **Validates: Requirement 3.1**
-- [ ] 2.3 DELETE `backend/scripts/migrate_config_scope_to_sam.py` and
+- [x] 2.3 DELETE `backend/scripts/migrate_config_scope_to_sam.py` and
   `backend/tests/unit/test_migrate_config_scope_to_sam.py`.
   - **Validates: Requirement 3.2**
-- [ ] 2.4 DELETE the `test_build_config_scope_row_*` block in `test_projection_sync.py` and the
+- [x] 2.4 DELETE the `test_build_config_scope_row_*` block in `test_projection_sync.py` and the
   direct `backend/tests/unit/test_projection_scope_builder_rows.py`.
   - **Validates: Requirement 3.3**
-- [ ] 2.5 REWIRE `sam/tests/test_scope_e2e.py` and the scope legs of
+- [x] 2.5 REWIRE `sam/tests/test_scope_e2e.py` and the scope legs of
   `sam/tests/test_config_roundtrip_props.py` to author the `config#scope` row through
   `MembersConfigWriteRepository.put_config`, asserting the same reader-equivalence the builder gave.
   - **Validates: Requirement 3.3**
-- [ ] 2.6 Confirm `members.scope_dimensions` PARAM is untouched (frontend mirror for grant validators).
+- [ ] 2.6 Confirm `members.scope_dimensions` is DELETED (the Option-B mirror is retired; nothing reads it).
   - **Validates: Requirement 3.4**
-- [ ] 2.7 Run the affected backend + SAM scope suites green (scopegrant/scope-e2e/roundtrip).
+- [x] 2.7 Run the affected backend + SAM scope suites green (scopegrant/scope-e2e/roundtrip).
   - **Validates: Requirement 8.2**
 
 ## Phase 3 — `config#mail` builder removal + params retirement + SAM-test rewire
@@ -96,53 +97,53 @@ Req 8, Phase 6 ↔ Req 9. Every destructive task names its requirement clauses f
   `mail_local_part` / `mail_certified` / `application_consent_notice` params.
   (`mail_reply_to_default` is SAM-only net-new — nothing to retire.)
   - **Validates: Requirements 1.3, 4.3, 8.3**
-- [ ] 3.2 Remove the mail import block + `__all__` entries for `build_config_mail_row` and its
+- [x] 3.2 Remove the mail import block + `__all__` entries for `build_config_mail_row` and its
   mail-only helpers from the facade and `projection_sync.py`; DELETE the now-unimported
   `backend/src/services/_projection_mail_builder.py`.
   - **Validates: Requirement 4.1**
-- [ ] 3.3 DELETE `backend/scripts/migrate_config_mail_to_sam.py` and
+- [x] 3.3 DELETE `backend/scripts/migrate_config_mail_to_sam.py` and
   `backend/tests/unit/test_migrate_config_mail_to_sam.py`.
   - **Validates: Requirement 4.2**
-- [ ] 3.4 DELETE the `test_build_config_mail_row_*` block in
+- [x] 3.4 DELETE the `test_build_config_mail_row_*` block in
   `backend/tests/unit/test_projection_sync.py`.
   - **Validates: Requirement 4.4**
-- [ ] 3.5 REWIRE the `config#mail` fixtures in `sam/tests/test_members_projection_reader.py` and
+- [x] 3.5 REWIRE the `config#mail` fixtures in `sam/tests/test_members_projection_reader.py` and
   `sam/tests/test_config_write_service.py` off `build_config_mail_row` to the SAM write shape; update
   the stale "shape `build_config_mail_row` produces" comments in
   `test_published_form_submit_round2/3_bug_condition.py` and the SAM domain docstrings
   (`_config_write_shaping.py`, `_config_write_validation.py`, `_mail_config_reader.py`).
   - **Validates: Requirement 4.4**
-- [ ] 3.6 Run the affected backend + SAM reader/write-service suites green.
+- [x] 3.6 Run the affected backend + SAM reader/write-service suites green.
   - **Validates: Requirement 8.2**
 
 ## Phase 4 — helper relocation, facade-chain deletion, guard retirement
 
-- [ ] 4.1 **Relocate before delete:** move `_SCOPE_VERSION_FIELDS` + `_scope_config_version` from
+- [x] 4.1 **Relocate before delete:** move `_SCOPE_VERSION_FIELDS` + `_scope_config_version` from
   `backend/src/services/_projection_config_common.py` to `backend/src/services/projection_builder.py`
   (module-level), and re-point `backend/src/services/_projection_scopegrant.py` to import it from
   `services.projection_builder`. Run the `scopegrant#` suites — the KEPT path must stay green.
   - **Validates: Requirement 6.1**
-- [ ] 4.2 Remove the SHARED `or _collect_values(spec.get("choices"))` fallback from
+- [x] 4.2 Remove the SHARED `or _collect_values(spec.get("choices"))` fallback from
   `_enum_values_from_field` in `_projection_config_common.py` (both consumers gone by now); keep
   `options`-only extraction.
   - **Validates: Requirements 5.3, 5.4**
-- [ ] 4.3 DELETE the now-empty facade shell `backend/src/services/_projection_config_builders.py` and
+- [x] 4.3 DELETE the now-empty facade shell `backend/src/services/_projection_config_builders.py` and
   `_projection_config_common.py`; reword `projection_sync.py`'s docstring split-ownership authorship
   note to the end-state (builders gone, not "kept for tests/migrations").
   - **Validates: Requirement 6.2**
-- [ ] 4.4 Update stale docstring/comment references to deleted symbols in still-live modules:
+- [x] 4.4 Update stale docstring/comment references to deleted symbols in still-live modules:
   `_projection_diff.py`, `projection_validator.py`, `_members_config_fields.py`,
   `_members_config_labels.py`, `sam/members/domain/config_write_version.py`.
   - **Validates: Requirement 6.3**
-- [ ] 4.5 Decide **D-3** and act: (default) DELETE `backend/scripts/check_projection_config_authorship.py`
+- [x] 4.5 Decide **D-3** and act: (default) DELETE `backend/scripts/check_projection_config_authorship.py`
   + `backend/tests/unit/test_check_projection_config_authorship.py` — OR re-target the guard to forbid
   any new `config#*` writer under `backend/src` (record the chosen option in the commit).
   - **Validates: Requirements 7.1, 7.3**
-- [ ] 4.6 (CI/CD) De-wire the guard from `.github/workflows/pr-gate.yml`,
+- [x] 4.6 (CI/CD) De-wire the guard from `.github/workflows/pr-gate.yml`,
   `backend-code-quality.yml`, `full-test-suite.yml` (and any pre-commit hook that invokes it) in the
   same change; confirm the YAML parses.
   - **Validates: Requirements 7.2, 9.3**
-- [ ] 4.7 Run the full affected suites on BOTH planes + `ruff check` / `ruff format --check` clean.
+- [x] 4.7 Run the full affected suites on BOTH planes + `ruff check` / `ruff format --check` clean.
   - **Validates: Requirements 6.2, 8.2**
 
 ## Phase 5 — Verify-no-residue (all planes)
@@ -153,7 +154,7 @@ Req 8, Phase 6 ↔ Req 9. Every destructive task names its requirement clauses f
   `application_choices`, a distinct field attribute) → **zero live refs** (exclude `.aws-sam/build/**`
   and `__pycache__/*.pyc`).
   - **Validates: Requirement 8.1**
-- [ ] 5.2 Confirm `members.scope_dimensions` retained (grant validators / picker) and the retired
+- [ ] 5.2 Confirm `members.scope_dimensions` is DELETED and the retired
   `members.field_overlay` / `members.default_page_size` / `members.mail_*` rows are gone from MySQL.
   - **Validates: Requirement 8.3**
 - [ ] 5.3 Confirm `.aws-sam/build/**` vendored copies were REGENERATED (SAM build), never hand-edited.

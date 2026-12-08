@@ -28,10 +28,10 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from services import projection_schema as schema
-from services._projection_config_builders import _scope_config_version
 from services.projection_builder import (
     ProjectionItem,
     _normalize_version,
+    _scope_config_version,
 )
 from services.scope_canon import scope_canon
 from services.scope_vocabulary import dimension_index, load_scope_dimensions

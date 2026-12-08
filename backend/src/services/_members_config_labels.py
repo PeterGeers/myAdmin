@@ -13,8 +13,8 @@ editor (``members_parameters.json`` field_def) presents that as ONE text input p
 supported locale, keyed ``label_<locale>`` (``label_nl`` / ``label_en`` / … ) — the
 former two hardcoded ``label_en``/``label_nl`` inputs, now locale-generic. The SAM-plane
 consumers (``field_resolver`` ``OverlayField``/``FixedFieldOverride``/``FunctionalGroup``)
-and the governance projection builders (``_projection_config_builders._map_*``) read a
-single inline ``label`` dict. This fold is the single bridge point that assembles the
+read a single inline ``label`` dict (the former shared config-builder projection is
+retired — Members/04). This fold is the single bridge point that assembles the
 per-locale inputs into that ``label`` dict on save, BEFORE the overlay is stored — so the
 stored (and therefore served) shape stays the ``{nl,en,…}`` dict (R2.2, shape unchanged).
 """

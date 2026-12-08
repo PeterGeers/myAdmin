@@ -64,14 +64,12 @@ datastore compare-and-set:
 Internal layout (code-quality split M2 — a pure structural refactor, no behaviour
 change). This module is the **stable facade**: its full public import surface
 (``ProjectionSync`` / ``SyncResult`` / ``TenantSource`` / ``SourceProvider`` /
-``DatabaseSourceProvider`` / ``build_config_scope_row`` / ``build_config_fields_row`` /
-``build_config_mail_row`` / ``build_scopegrant_rows`` /
-``_supersedes`` / ``_SCOPEGRANT_MODULE`` …) is preserved and re-exported here. The pure, read-only
-builders and the source seam live in cohesive sub-modules:
+``DatabaseSourceProvider`` / ``build_scopegrant_rows`` /
+``_supersedes`` / ``_SCOPEGRANT_MODULE`` …) is re-exported here. The tenant-level
+``config#*`` row builders were RETIRED (Members/04 end-of-band cleanup): the SAM plane is
+their sole author. The read-only scopegrant builder and source seam live in cohesive
+sub-modules:
 
-- :mod:`services._projection_config_builders` — the tenant-level ``config#*`` row
-  builders (``config#scope`` / ``config#fields``) + their maps
-  and the shared ``_scope_config_version``.
 - :mod:`services._projection_scopegrant` — the per-user ``scopegrant#…`` builder
   (``build_scopegrant_rows`` + its freshness/parse helpers + ``_SCOPEGRANT_MODULE``).
 - :mod:`services._projection_source` — the read-only MySQL source seam
@@ -104,16 +102,9 @@ from typing import Any
 
 from services import projection_schema as schema
 
-# ── Pure tenant-level config#* row builders ──────────────────────────────────────────
-# (The config-only maps/constants + the shared ``_scope_config_version`` live in the
-# sub-module and are consumed by the builders there; only the three public ``build_*``
-# functions are part of this facade's import surface.)
-from services._projection_config_builders import (
-    build_config_fields_row,
-    build_config_mail_row,
-    build_config_scope_row,
-)
-
+# The tenant-level config#* row builders were RETIRED (Members/04 end-of-band cleanup).
+# The SAM plane is the sole author of config#fields/scope/mail; ProjectionSync authors
+# only tenant / module# / role# / scopegrant#.
 # ── Write-decision diff + delete-reconcile + config#views cleanup (task 11) ────
 # The pure diff predicates and the two delete halves of the orchestrator now live in
 # cohesive sub-modules. They are MIXINS / re-exported names, so ``ProjectionSync`` keeps its
@@ -359,31 +350,11 @@ class ProjectionSync(ProjectionReconcileMixin, ProjectionConfigViewsCleanupMixin
         # no longer writes a `members.scope_dimensions` mirror, and this sync no longer has
         # a mirror param to source the vocabulary from -- it is no longer a ProjectionSync
         # source.
-        # `build_config_scope_row` builder itself is KEPT (still imported/exported) because the
-        # builder-unit-tests + the round-trip/equivalence tests consume it directly — only the
-        # EMISSION from sync_administration is removed here (the builder is deleted by a later
-        # end-of-band cleanup task once the scope migration is complete).
-        # config#fields is NO LONGER emitted by ProjectionSync (spec 02 Task 1.15).
-        # The SAM write path (MembersConfigWriteRepository via PUT /members/config/fields) is
-        # now the AUTHORITATIVE author of the `config#fields` row in both TEST and PROD (the
-        # per-tenant migration ran + read-back verified). ProjectionSync must not co-author it
-        # (split-ownership, Req 11.1/11.2). `members.field_overlay` is SAM-owned; the retired
-        # `members.default_page_size` (Req 25) is projected nowhere. The `build_config_fields_row`
-        # builder itself is KEPT (still imported/exported) because the one-off migration script
-        # (`backend/scripts/migrate_config_fields_to_sam.py`) and the builder-unit-tests consume
-        # it directly — only the EMISSION from sync_administration is removed here.
-        # config#mail is NO LONGER emitted by ProjectionSync (spec 02 Task 5.8). The SAM write
-        # path (MembersConfigWriteRepository via PUT /members/config/mail) is now the AUTHORITATIVE
-        # author of the `config#mail` row; the mail params (members.mail_enabled / mail_domain /
-        # mail_local_part / mail_certified / application_consent_notice) are SAM-owned after the
-        # per-tenant migration (Task 5.5), and the NEW mail_reply_to_default is SAM-only. With
-        # config#fields (1.15) + config#scope (3.7) + config#mail (5.8) all removed, ProjectionSync
-        # now emits ZERO config#* rows — the split-ownership end-state (Req 11.1/11.2): the SAM
-        # plane owns every config#* row, ProjectionSync owns tenant/module/role/scopegrant only.
-        # The `build_config_mail_row` builder itself is KEPT (still imported/exported) because the
-        # builder-unit-tests + the migration script consume it directly — only the EMISSION from
-        # sync_administration is removed here (the builder is deleted by the end-of-band cleanup
-        # once the mail migration is complete).
+        # The config#* row builders were RETIRED (Members/04 end-of-band cleanup); the SAM plane
+        # is their sole author. With config#fields (spec 02 1.15), config#scope (3.7) and
+        # config#mail (5.8) all no longer emitted, ProjectionSync emits ZERO config#* rows — the
+        # split-ownership end-state (Req 11.1/11.2): the SAM plane owns every config#* row,
+        # ProjectionSync owns tenant/module/role/scopegrant only.
         # The scopegrant rows are the DESIRED per-user grant set for this tenant.
         # Kept in a named list (not just extended into ``items``) so the ODx4b
         # diff-and-delete reconcile below can compute which STORED ``scopegrant#…``
@@ -608,8 +579,5 @@ __all__ = [
     "SyncResult",
     "TenantSource",
     "_supersedes",
-    "build_config_fields_row",
-    "build_config_mail_row",
-    "build_config_scope_row",
     "build_scopegrant_rows",
 ]

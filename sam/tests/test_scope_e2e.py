@@ -77,7 +77,6 @@ from services.module_registry import MODULE_REGISTRY
 from services.projection_sync import (
     ProjectionSync,
     TenantSource,
-    build_config_scope_row,
 )
 from services.user_tenant_scope_service import UserTenantScopeService
 
@@ -445,19 +444,15 @@ class ScopeE2E:
         # edge does in production.
         self._members_repo = members_repo
 
-        # config#scope is SAM-OWNED since spec-02 task 3.7 — ProjectionSync no longer emits it
-        # (it now owns only tenant/module/role/scopegrant). Production authors config#scope via
-        # the SAM write path (PUT /members/config/scope -> MembersConfigWriteRepository). So the
-        # e2e must author it the SAME way, into the SAME shared table, rather than expecting the
-        # projection to co-author it. The dimensions still DERIVE from the overlay scope axis
-        # (the single authoring source, task 3.1) via build_config_scope_row, so the test stays
-        # driven by the overlay vocabulary — only the WRITE door moved from ProjectionSync to the
-        # SAM config-write repository (split-ownership, Req 11.1/11.2).
-        scope_row = build_config_scope_row({"administration": TENANT}, params)
+        # config#scope is SAM-OWNED since spec-02 task 3.7 — ProjectionSync no longer emits it.
+        # Production authors config#scope via the SAM write path (PUT /members/config/scope ->
+        # MembersConfigWriteRepository). The e2e seeds the SAME dimension the overlay declares;
+        # the Flask build_config_scope_row derivation was retired (Members/04), so the dimension is
+        # authored directly here (split-ownership, Req 11.1/11.2).
         MembersConfigWriteRepository(table=projection_table).put_config(
             tenant_id=TENANT,
             config_id=schema.CONFIG_ID_SCOPE,
-            attributes=dict(scope_row.attributes),
+            attributes={"dimensions": [_region_dimension()]},
             version=next_write_stamp(),
         )
 

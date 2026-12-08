@@ -127,21 +127,21 @@ PLATFORM_FORMAT_TOKENS: frozenset[str] = frozenset({"EMAIL", "IBAN"})
 
 
 #: Phase 3 step 9 (R2.1/R2.5) — the field-attribute key under which a field declares it is a
-#: scope axis. The authoring representation of scope-binding moves from the standalone
-#: ``members.scope_dimensions`` list onto the field itself; the projection builder
-#: (``_projection_config_builders._scope_dimensions_from_overlay``) derives the ``config#scope``
-#: dimensions from these attributes, keeping the resolver's ``ScopeConfig`` semantically
-#: equivalent (Property 2).
+#: scope axis. The authoring representation of scope-binding moved from the standalone
+#: ``members.scope_dimensions`` list onto the field itself; the ``config#scope`` dimensions are
+#: derived from these attributes at write time, keeping the resolver's ``ScopeConfig``
+#: semantically equivalent (Property 2). The former shared
+#: config-builder scope-dimension derivation is retired (Members/04).
 _FIELD_SCOPE_ATTR = "scope"
 
 
 def _field_enum_values(spec: Mapping[str, Any]) -> list | None:
     """The field's ENUM VALUES — the single scope vocabulary (R3.4).
 
-    Mirrors ``_projection_config_builders._enum_values_from_field``: a field's enum
-    vocabulary is read from rich ``options`` (``{value,...}`` dicts or bare strings)
-    first, then from a bare ``choices`` string list. Returns the ordered list of
-    non-blank string values, or ``None`` when the field declares no usable enum
+    A field's enum vocabulary is read from rich ``options`` (``{value,...}`` dicts or
+    bare strings) ONLY — the legacy bare ``choices`` source was retired (Members/04).
+    Returns the ordered list of non-blank string values, or ``None`` when the field
+    declares no usable enum
     vocabulary (not an enum / value-less). The builder derives the ``config#scope``
     dimension values from exactly this list, so the validator checks presence here —
     an enabled scope axis on a value-less/non-enum field is rejected at save (R3.4).
@@ -157,7 +157,7 @@ def _field_enum_values(spec: Mapping[str, Any]) -> list | None:
                 values.append(value)
         return values or None
 
-    return _collect(spec.get("options")) or _collect(spec.get("choices"))
+    return _collect(spec.get("options"))
 
 
 def _validate_field_scope(
@@ -177,7 +177,7 @@ def _validate_field_scope(
     - a legacy ``scope.values`` (optional, honoured as a FALLBACK ONLY) must be a list of
       non-blank, unique strings when present;
     - **single-vocabulary (R3.4):** an ENABLED scope axis must sit on an ENUM FIELD WITH VALUES
-      — the dimension values ARE the field's enum values (``options[].value`` / ``choices``), so
+      — the dimension values ARE the field's enum values (``options[].value``), so
       an enabled axis on a value-less / non-enum field can never grant anything and is a save
       error. A legacy stored ``scope.values`` satisfies this as the migration fallback;
     - ``required_for`` (optional) must be a list of strings.
@@ -229,11 +229,11 @@ def _validate_field_scope(
 def _field_choice_values(spec: Mapping[str, Any]) -> set[str] | None:
     """The field's resolved CHOICE vocabulary, or ``None`` when it declares none.
 
-    Reuses :func:`_field_enum_values` (the single ``options``/``choices`` reader the scope
+    Reuses :func:`_field_enum_values` (the single ``options`` reader the scope
     check already uses) and returns the choices as a set for subset membership checks. Returns
     ``None`` when the field is not an enum / declares no usable vocabulary — the caller treats
     an ``application_choices`` subset on such a field as a save error (you cannot subset a
-    field that has no choices).
+    field that has no options).
     """
     values = _field_enum_values(spec)
     return set(values) if values else None
@@ -253,8 +253,8 @@ def _validate_application_attrs(
 
     1. **enum application-subset ⊆ field choices (R4a.4)** — when ``application_choices`` is
        authored it must be a list whose every entry is a valid choice of the field's own
-       resolved choice vocabulary (``options[].value`` / ``choices``). A subset entry that is
-       not a field choice, or a subset on a field that declares no choices, is a save error.
+       resolved option vocabulary (``options[].value``). A subset entry that is
+       not a field option, or a subset on a field that declares no options, is a save error.
     2. **``format.checker`` platform-known (R7.7)** — when a ``format`` object is authored it
        must be ``{checker, params?}`` with ``checker`` a PLATFORM-KNOWN token
        (:data:`PLATFORM_FORMAT_TOKENS`). An unknown/non-string checker, or a non-object
@@ -277,14 +277,14 @@ def _validate_application_attrs(
             choices = _field_choice_values(spec)
             if choices is None:
                 reasons[dotted] = (
-                    "application_choices is set but the field declares no choices "
-                    "(only an enum field with choices can carry an application subset)"
+                    "application_choices is set but the field declares no options "
+                    "(only an enum field with options can carry an application subset)"
                 )
             else:
                 extra = [v for v in subset if v not in choices]
                 if extra:
                     reasons[dotted] = (
-                        "application_choices entries are not valid field choices: "
+                        "application_choices entries are not valid field options: "
                         f"{extra!r}"
                     )
 
@@ -407,10 +407,9 @@ def validate_field_overlay(overlay: Any) -> None:
             elif (
                 isinstance(spec, Mapping)
                 and spec.get("type") == "enum"
-                and not spec.get("choices")
                 and not spec.get("options")
             ):
-                reasons[dotted] = "an enum variable field must declare choices/options"
+                reasons[dotted] = "an enum variable field must declare options"
             if isinstance(spec, Mapping):
                 _check_group(dotted, spec.get("functional_group"))
                 if _FIELD_SCOPE_ATTR in spec:
