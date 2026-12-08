@@ -7,6 +7,7 @@ missing table/region var throws rather than silently defaulting.
 Feature: s3-claims-and-projection
 """
 
+from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 import pytest
@@ -26,6 +27,11 @@ _RELEVANT_VARS = (
     "AWS_REGION",
     "AWS_ACCESS_KEY_ID",
     "AWS_SECRET_ACCESS_KEY",
+    "GOVERNANCE_PROJECTION_AWS_PROFILE",
+    "GOVERNANCE_PROJECTION_AWS_ACCESS_KEY_ID",
+    "GOVERNANCE_PROJECTION_AWS_SECRET_ACCESS_KEY",
+    "GOVERNANCE_PROJECTION_AWS_SESSION_TOKEN",
+    "GOVERNANCE_PROJECTION_AWS_ROLE_ARN",
 )
 
 
@@ -130,3 +136,211 @@ def test_get_projection_table_resolves_configured_name(monkeypatch):
     monkeypatch.setenv("GOVERNANCE_PROJECTION_TABLE", "test_governance_projection")
     table = get_projection_table()
     assert table.name == "test_governance_projection"
+
+
+# --- data-account credential scoping (static keys / profile) ---------------
+#
+# Two-account deployments: the projection table lives in the DATA account while
+# Cognito keeps the IDENTITY ambient creds. These tests pin the scoping precedence
+# with a fake boto3 so we can assert exactly what ``resource(...)`` receives and
+# whether a profile ``Session`` was built — without touching real AWS creds.
+
+
+class _FakeBoto3:
+    """Records ``Session(...)`` / ``resource(...)`` calls instead of calling AWS."""
+
+    def __init__(self):
+        self.session_calls = []
+        self.resource_calls = []
+
+    def Session(self, profile_name=None, **_):
+        self.session_calls.append(profile_name)
+        return self
+
+    def resource(self, name, **kwargs):
+        self.resource_calls.append((name, kwargs))
+        return object()
+
+
+def _install_fake_boto3(monkeypatch):
+    """Swap the module-level ``boto3`` for a recorder; return it for assertions."""
+    import services.dynamodb_client as client
+
+    fake = _FakeBoto3()
+    monkeypatch.setattr(client, "boto3", fake)
+    return fake
+
+
+def test_static_projection_creds_used_when_both_set(monkeypatch):
+    monkeypatch.setenv("AWS_REGION", "eu-west-1")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_ACCESS_KEY_ID", "AKIADATA")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_SECRET_ACCESS_KEY", "secretdata")
+    fake = _install_fake_boto3(monkeypatch)
+    get_dynamodb_resource()
+    _, kwargs = fake.resource_calls[-1]
+    assert kwargs["aws_access_key_id"] == "AKIADATA"
+    assert kwargs["aws_secret_access_key"] == "secretdata"
+    assert "aws_session_token" not in kwargs
+    # A full static pair does NOT build a profile Session.
+    assert fake.session_calls == []
+
+
+def test_static_projection_creds_include_session_token_when_set(monkeypatch):
+    monkeypatch.setenv("AWS_REGION", "eu-west-1")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_ACCESS_KEY_ID", "AKIA")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_SECRET_ACCESS_KEY", "scrt")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_SESSION_TOKEN", "tok")
+    fake = _install_fake_boto3(monkeypatch)
+    get_dynamodb_resource()
+    _, kwargs = fake.resource_calls[-1]
+    assert kwargs["aws_session_token"] == "tok"
+
+
+def test_static_projection_creds_inert_when_unset(monkeypatch):
+    # Ambient path: neither static keys nor a profile -> unchanged behaviour.
+    monkeypatch.setenv("AWS_REGION", "eu-west-1")
+    fake = _install_fake_boto3(monkeypatch)
+    get_dynamodb_resource()
+    _, kwargs = fake.resource_calls[-1]
+    assert "aws_access_key_id" not in kwargs
+    assert "aws_secret_access_key" not in kwargs
+    assert fake.session_calls == []
+
+
+def test_partial_static_projection_creds_raises(monkeypatch):
+    # Only half the pair -> ambiguous -> fail fast (never fall back to ambient).
+    monkeypatch.setenv("AWS_REGION", "eu-west-1")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_ACCESS_KEY_ID", "AKIAONLY")
+    with pytest.raises(DynamoDBConfigError):
+        get_dynamodb_resource()
+
+
+def test_projection_profile_used_when_no_static_creds(monkeypatch):
+    # Docker-TEST design: a named data-account profile, no static keys.
+    monkeypatch.setenv("AWS_REGION", "eu-west-1")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_PROFILE", "nonprofit-deploy")
+    fake = _install_fake_boto3(monkeypatch)
+    get_dynamodb_resource()
+    assert fake.session_calls == ["nonprofit-deploy"]
+    _, kwargs = fake.resource_calls[-1]
+    assert "aws_access_key_id" not in kwargs
+
+
+def test_static_projection_creds_take_precedence_over_profile(monkeypatch):
+    monkeypatch.setenv("AWS_REGION", "eu-west-1")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_PROFILE", "nonprofit-deploy")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_ACCESS_KEY_ID", "AKIA")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_SECRET_ACCESS_KEY", "scrt")
+    fake = _install_fake_boto3(monkeypatch)
+    get_dynamodb_resource()
+    assert fake.session_calls == []  # profile ignored when static keys win
+    _, kwargs = fake.resource_calls[-1]
+    assert kwargs["aws_access_key_id"] == "AKIA"
+
+
+def test_static_projection_creds_ignored_on_local_endpoint(monkeypatch):
+    # Emulator path: dummy local creds; the scoping vars must never leak here.
+    monkeypatch.setenv("AWS_REGION", "eu-west-1")
+    monkeypatch.setenv("AWS_ENDPOINT_URL_DYNAMODB", "http://localhost:8000")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_ACCESS_KEY_ID", "AKIA")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_SECRET_ACCESS_KEY", "scrt")
+    fake = _install_fake_boto3(monkeypatch)
+    get_dynamodb_resource()
+    _, kwargs = fake.resource_calls[-1]
+    assert kwargs["endpoint_url"] == "http://localhost:8000"
+    assert kwargs["aws_access_key_id"] == "local"
+    assert kwargs["aws_secret_access_key"] == "local"
+
+
+# --- projection role assumption (Railway/Render data-account access) --------
+
+_ROLE_ARN = "arn:aws:iam::506221081911:role/NonprofitDeployRole"
+
+
+def test_role_arn_env_triggers_assume_role_session(monkeypatch):
+    monkeypatch.setenv("AWS_REGION", "eu-west-1")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_ROLE_ARN", _ROLE_ARN)
+    import services.dynamodb_client as client
+
+    seen = {}
+
+    class _Session:
+        def resource(self, name, **kwargs):
+            seen["name"] = name
+            seen["kwargs"] = kwargs
+            return object()
+
+    def _fake_assume_session(role_arn, region):
+        seen["assumed"] = (role_arn, region)
+        return _Session()
+
+    monkeypatch.setattr(client, "_assume_role_session", _fake_assume_session)
+    get_dynamodb_resource()
+    assert seen["assumed"] == (_ROLE_ARN, "eu-west-1")
+    assert seen["name"] == "dynamodb"
+    assert seen["kwargs"]["region_name"] == "eu-west-1"
+    assert "aws_access_key_id" not in seen["kwargs"]
+
+
+def test_role_arn_ignored_on_local_endpoint(monkeypatch):
+    monkeypatch.setenv("AWS_REGION", "eu-west-1")
+    monkeypatch.setenv("AWS_ENDPOINT_URL_DYNAMODB", "http://localhost:8000")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_ROLE_ARN", _ROLE_ARN)
+    import services.dynamodb_client as client
+
+    def _boom(*args, **kwargs):  # pragma: no cover - must not run
+        raise AssertionError("assume-role must not run on the emulator path")
+
+    monkeypatch.setattr(client, "_assume_role_session", _boom)
+    resource = get_dynamodb_resource()
+    assert resource.meta.client.meta.endpoint_url == "http://localhost:8000"
+
+
+def test_static_creds_take_precedence_over_role(monkeypatch):
+    monkeypatch.setenv("AWS_REGION", "eu-west-1")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_ROLE_ARN", _ROLE_ARN)
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_ACCESS_KEY_ID", "AKIA")
+    monkeypatch.setenv("GOVERNANCE_PROJECTION_AWS_SECRET_ACCESS_KEY", "scrt")
+    import services.dynamodb_client as client
+
+    def _boom(*args, **kwargs):  # pragma: no cover - must not run
+        raise AssertionError("static keys must win over the role")
+
+    monkeypatch.setattr(client, "_assume_role_session", _boom)
+    fake = _install_fake_boto3(monkeypatch)
+    get_dynamodb_resource()
+    _, kwargs = fake.resource_calls[-1]
+    assert kwargs["aws_access_key_id"] == "AKIA"
+
+
+def test_assume_role_credentials_returns_refresh_metadata(monkeypatch):
+    import botocore.session
+
+    import services.dynamodb_client as client
+
+    class _Sts:
+        def assume_role(self, RoleArn, RoleSessionName):
+            assert RoleArn == _ROLE_ARN
+            assert RoleSessionName == client._ROLE_SESSION_NAME
+            return {
+                "Credentials": {
+                    "AccessKeyId": "AKIAROLE",
+                    "SecretAccessKey": "scrtrole",
+                    "SessionToken": "tokrole",
+                    "Expiration": datetime(2030, 1, 1, tzinfo=timezone.utc),
+                }
+            }
+
+    class _Base:
+        def create_client(self, name, region_name=None):
+            assert name == "sts"
+            assert region_name == "eu-west-1"
+            return _Sts()
+
+    monkeypatch.setattr(botocore.session, "get_session", lambda: _Base())
+    creds = client._assume_role_credentials(_ROLE_ARN, "eu-west-1")
+    assert creds["access_key"] == "AKIAROLE"
+    assert creds["secret_key"] == "scrtrole"
+    assert creds["token"] == "tokrole"
+    expiry = datetime(2030, 1, 1, tzinfo=timezone.utc).isoformat()
+    assert creds["expiry_time"] == expiry
