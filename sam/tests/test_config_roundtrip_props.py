@@ -21,10 +21,10 @@ round-trip through the projection preserves the config:
 Two properties, each ≥100 generated iterations (``@settings(max_examples=100)``):
 
 - ``test_property_config_scope_round_trips`` (R1.1/R1.2): authored ``scope_dimensions`` →
-  ``build_config_scope_row`` → ``row.to_dynamodb_item()`` → reader ``get_scope_config`` →
+  Flask scope row → ``row.to_dynamodb_item()`` → reader ``get_scope_config`` →
   :class:`ScopeConfig` equivalent to the authored dimensions.
 - ``test_property_config_fields_round_trips`` (R1.3): authored ``field_overlay`` →
-  ``build_config_fields_row`` → row → reader ``get_overlay`` → :class:`TenantOverlay`
+  Flask fields row → row → reader ``get_overlay`` → :class:`TenantOverlay`
   equivalent to the authored overlay.
 
 Genuine (non-tautological) equivalence
@@ -666,7 +666,7 @@ def test_property_new_overlay_attributes_surface_on_resolved_fields(built):
 # Feature: members-config-sam-owned-write-path, Property 1 (config#fields leg).
 # Validates: Requirements 1.4, 1.5, 7.4, 8.1 (fields subset)
 #
-# The legs above round-trip through the *Flask* builder (`build_config_fields_row`, the
+# The legs above round-trip through the *Flask* fields builder (now retired, the
 # ProjectionSync author being retired). THESE two tests assert the net-new, SAM-owned write path:
 #
 #     authored body --ConfigWriteService.put_config('fields')--> MembersConfigWriteRepository

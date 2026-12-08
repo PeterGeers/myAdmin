@@ -305,7 +305,7 @@ class ConfigWriteShapingMixin:
         ``consent_notice`` (the versioned bilingual notice — a truly absent notice writes nothing,
         back-compatible, but an INTENDED-but-malformed notice is REJECTED fail-loud, R8.2/R12.1).
 
-        SHAPE-ONLY, fail-closed, mirroring the Flask ``build_config_mail_row`` so the SAM-written
+        SHAPE-ONLY, fail-closed, mirroring the former Flask mail builder so the SAM-written
         row is byte-for-byte what the reader expects — writer and builder cannot drift (R9). The
         boolean gates collapse any non-``True`` value to ``False`` (an absent/malformed gate can
         never silently permit sending).

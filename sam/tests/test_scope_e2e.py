@@ -447,7 +447,7 @@ class ScopeE2E:
         # config#scope is SAM-OWNED since spec-02 task 3.7 — ProjectionSync no longer emits it.
         # Production authors config#scope via the SAM write path (PUT /members/config/scope ->
         # MembersConfigWriteRepository). The e2e seeds the SAME dimension the overlay declares;
-        # the Flask build_config_scope_row derivation was retired (Members/04), so the dimension is
+        # the Flask scope-row derivation was retired (Members/04), so the dimension is
         # authored directly here (split-ownership, Req 11.1/11.2).
         MembersConfigWriteRepository(table=projection_table).put_config(
             tenant_id=TENANT,
