@@ -10,7 +10,7 @@ service (Task 1.5) stamps on every ``config#*`` put before delegating to
 Why its own model — the Flask ``_config_row_version`` is NOT ported (R6.3)
 --------------------------------------------------------------------------
 The Flask ProjectionSync builder computed a row version as the *max-of-params* across the MySQL
-params that fed a row (``_config_row_version`` in ``_projection_config_builders.py``, the old
+params that fed a row (``_config_row_version`` in the now-retired shared config-builder module, the old
 "version-bump-trap" fix). Once the SAM plane writes the row ATOMICALLY from a single authoring
 door there is no second param to take the max of, so that logic is **dead code** — it is
 deliberately NOT ported here (Requirement 6.3). The SAM stamp is a plain monotonic ISO-8601 UTC

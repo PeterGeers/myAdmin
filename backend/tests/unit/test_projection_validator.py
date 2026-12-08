@@ -36,7 +36,9 @@ def _tenant_item(tenant_id="TenantA", version=1, attrs=None):
     )
 
 
-def _module_item(tenant_id="TenantA", name="SAM_TEST_MODULE", is_active=True, version=1):
+def _module_item(
+    tenant_id="TenantA", name="SAM_TEST_MODULE", is_active=True, version=1
+):
     return ProjectionItem(
         tenant_id=tenant_id,
         sort_key=schema.build_sort_key(schema.RECORD_TYPE_MODULE, name),
@@ -45,7 +47,9 @@ def _module_item(tenant_id="TenantA", name="SAM_TEST_MODULE", is_active=True, ve
     )
 
 
-def _role_item(tenant_id="TenantA", email="a@b.example", role="SamTest_Read", version=1):
+def _role_item(
+    tenant_id="TenantA", email="a@b.example", role="SamTest_Read", version=1
+):
     return ProjectionItem(
         tenant_id=tenant_id,
         sort_key=schema.build_sort_key(schema.RECORD_TYPE_ROLE, email, role),
@@ -161,7 +165,9 @@ def test_validate_item_module_non_bool_is_active_raises():
 def test_validate_item_role_missing_role_field_raises():
     item = ProjectionItem(
         tenant_id="TenantA",
-        sort_key=schema.build_sort_key(schema.RECORD_TYPE_ROLE, "a@b.example", "SamTest_Read"),
+        sort_key=schema.build_sort_key(
+            schema.RECORD_TYPE_ROLE, "a@b.example", "SamTest_Read"
+        ),
         version=1,
         attributes={"email": "a@b.example"},  # missing role
     )
@@ -172,7 +178,9 @@ def test_validate_item_role_missing_role_field_raises():
 def test_validate_item_role_blank_email_field_raises():
     item = ProjectionItem(
         tenant_id="TenantA",
-        sort_key=schema.build_sort_key(schema.RECORD_TYPE_ROLE, "a@b.example", "SamTest_Read"),
+        sort_key=schema.build_sort_key(
+            schema.RECORD_TYPE_ROLE, "a@b.example", "SamTest_Read"
+        ),
         version=1,
         attributes={"email": "   ", "role": "SamTest_Read"},  # blank email
     )
@@ -233,8 +241,8 @@ def test_validate_items_valid_siblings_unaffected_when_validated_alone():
 # --- config#* rows: structural completeness/syntax gate (R1.4) --------------
 #
 # A ``config#<id>`` row must carry its sub-config's own well-formed attribute
-# shape — the exact structure the builders in ``_projection_config_builders.py``
-# always produce. A structurally incomplete/malformed config build is REJECTED
+# shape — the exact structure the (now-retired, Members/04) config builders
+# produced. A structurally incomplete/malformed config build is REJECTED
 # here (raises) BEFORE any write, never written or silently skipped (task 4.1,
 # design.md A4, R1.4). These helpers build the WELL-FORMED row each builder emits.
 

@@ -14,9 +14,9 @@ This module proves the FULL round-trip, inputs → stored → served:
 - **inputs**  — an overlay authored with per-locale ``label_<locale>`` inputs;
 - **stored**  — the fold assembles each entry's ``label`` into an inline ``{nl,en,…}`` dict
   (the ``label_<locale>`` inputs are consumed, not stored);
-- **served**  — the governance projection builder ``build_config_fields_row`` reads the
-  stored overlay and emits the SAME inline ``label`` dict onto ``config#fields`` — the shape
-  the SAM-plane reader (``TenantOverlay``) consumes.
+- **served**  — the stored overlay is read and its inline ``label`` dict is served onto
+  ``config#fields`` — the shape the SAM-plane reader (``TenantOverlay``) consumes (the
+  former Flask fields builder is retired — Members/04).
 
 Pure Flask-plane: the fold is a pure function and the projection builder reads via an
 in-memory parameter stand-in (no DB, no AWS, no mocks of the units under test).

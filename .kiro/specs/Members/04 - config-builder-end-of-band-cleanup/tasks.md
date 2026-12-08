@@ -59,7 +59,7 @@ Req 8, Phase 6 ↔ Req 9. Every destructive task names its requirement clauses f
   Rewire the `config#fields` legs of `sam/tests/test_config_roundtrip_props.py` to author via
   `MembersConfigWriteRepository.put_config` (per D-4; if shared with scope legs, defer to Phase 2).
   - **Validates: Requirement 2.3, 3.3**
-- [ ] 1.7 `grep -rn 'build_config_fields_row\|field_overlay\|default_page_size' backend/` (excluding
+- [x] 1.7 `grep -rn 'build_config_fields_row\|field_overlay\|default_page_size' backend/` (excluding
   `.aws-sam/build`, `__pycache__`) → zero live refs; then run
   `cd backend && source .venv/bin/activate && pytest tests/unit/test_projection_sync.py tests/unit/test_projection_content_gate.py tests/unit/test_members_label_fold_roundtrip.py -q` green.
   - **Validates: Requirements 2.5, 8.2**
@@ -113,7 +113,7 @@ Req 8, Phase 6 ↔ Req 9. Every destructive task names its requirement clauses f
   `test_published_form_submit_round2/3_bug_condition.py` and the SAM domain docstrings
   (`_config_write_shaping.py`, `_config_write_validation.py`, `_mail_config_reader.py`).
   - **Validates: Requirement 4.4**
-- [ ] 3.6 Run the affected backend + SAM reader/write-service suites green.
+- [x] 3.6 Run the affected backend + SAM reader/write-service suites green.
   - **Validates: Requirement 8.2**
 
 ## Phase 4 — helper relocation, facade-chain deletion, guard retirement
@@ -131,7 +131,7 @@ Req 8, Phase 6 ↔ Req 9. Every destructive task names its requirement clauses f
   `_projection_config_common.py`; reword `projection_sync.py`'s docstring split-ownership authorship
   note to the end-state (builders gone, not "kept for tests/migrations").
   - **Validates: Requirement 6.2**
-- [ ] 4.4 Update stale docstring/comment references to deleted symbols in still-live modules:
+- [x] 4.4 Update stale docstring/comment references to deleted symbols in still-live modules:
   `_projection_diff.py`, `projection_validator.py`, `_members_config_fields.py`,
   `_members_config_labels.py`, `sam/members/domain/config_write_version.py`.
   - **Validates: Requirement 6.3**

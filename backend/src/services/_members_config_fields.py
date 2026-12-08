@@ -127,11 +127,11 @@ PLATFORM_FORMAT_TOKENS: frozenset[str] = frozenset({"EMAIL", "IBAN"})
 
 
 #: Phase 3 step 9 (R2.1/R2.5) — the field-attribute key under which a field declares it is a
-#: scope axis. The authoring representation of scope-binding moves from the standalone
-#: ``members.scope_dimensions`` list onto the field itself; the projection builder
-#: (``_projection_config_builders._scope_dimensions_from_overlay``) derives the ``config#scope``
-#: dimensions from these attributes, keeping the resolver's ``ScopeConfig`` semantically
-#: equivalent (Property 2).
+#: scope axis. The authoring representation of scope-binding moved from the standalone
+#: ``members.scope_dimensions`` list onto the field itself; the ``config#scope`` dimensions are
+#: derived from these attributes at write time, keeping the resolver's ``ScopeConfig``
+#: semantically equivalent (Property 2). The former shared
+#: config-builder scope-dimension derivation is retired (Members/04).
 _FIELD_SCOPE_ATTR = "scope"
 
 
