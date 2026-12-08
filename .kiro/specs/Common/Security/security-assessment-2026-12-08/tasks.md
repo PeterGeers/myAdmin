@@ -55,7 +55,7 @@ Effort: **S** ≤ 30 min, **M** ≤ 2 h, **L** > 2 h.
 | 12 | MySQL off `0.0.0.0` in docker-compose (R11) | Priority 3 | done |
 | 13 | Untrack the `.aws-sam` build artefact (R13) | Priority 3 | done |
 | 14 | `Common/Security/` gets an area index (R15) | Priority 3 | done |
-| 15 | Verification gate: paired tests + a fresh CodeQL diff | Priority 4 | open |
+| 15 | Verification gate: paired tests + a fresh CodeQL diff | Priority 4 | done |
 | 16 | `PatternAnalyzer` service-side taint (the last 3 stack-trace alerts) | Priority 2b | done |
 | 17 | STR payout: cross-tenant write closed (R16) | Priority 2b | done |
 | 18 | STR reads: cross-tenant summary/future-trend (R17) | Priority 2b | done |
@@ -679,7 +679,7 @@ Effort: **S** ≤ 30 min, **M** ≤ 2 h, **L** > 2 h.
 
 ## Priority 4 — Verification gate
 
-- [ ] **15. Verification gate — confirm the mitigations landed** (depends on 1–4, 6–13)
+- [x] **15. Verification gate — confirm the mitigations landed** (depends on 1–4, 6–13)
   - Run the paired test(s) for every changed file. After task 3's sweep **only**, run the full
     backend suite locally (`cd backend && source .venv/bin/activate && pytest -q`) — the blast
     radius justifies it per the `43-cicd-deploys` scope note — then dispatch `full-test-suite.yml`
@@ -694,6 +694,46 @@ Effort: **S** ≤ 30 min, **M** ≤ 2 h, **L** > 2 h.
     reason** and recorded in `Notes`.
   - **CI/CD surface (per `43`):** this spec changes no workflow besides task 11, so no new deploy
     workflow is created; the promote `test` → `main` step remains the production-release gate.
+
+- **15 (verification gate) — DONE, and it earned its keep: the first scan found 11 real
+  leftovers that the source sweep had missed.**
+  - **Branch.** `security/assessment-2026-12-08` off `test` (never `main`; the branch is the env
+    selector per steering `43`). Commits: `3eb64580` (the 18-task sweep), `bc02fa9e` (the residual
+    stack-trace echoes), `e92f2989` (the last one). The pre-push hook ran its own secret scan on
+    every push and reported "No secrets have been found" each time.
+  - **Local suites.** Backend: **8,065 passed, 12 skipped, 0 failed** in 12m26s across the whole
+    unit tree — the full-tree run the blast radius justified. SAM: **4,308 tests collected, exit
+    code 0**. The SAM suite prints no summary line (its pytest config suppresses it), so it is
+    quoted by exit code rather than as a passed-count; that is a limitation of the reporting, not
+    of the result.
+  - **Scan 1 (`3eb64580`).** Dispatched with `gh workflow run codeql.yml --ref <branch>`;
+    completed in 1m59s. Per-rule at the branch ref: `py/stack-trace-exposure` **89 → 11**,
+    `actions/missing-workflow-permissions` 7 → 5. The prediction was "84 → ~0"; reality was
+    89 → 11, i.e. the typed-error route removed 88% and left 11.
+  - **The 11 were not false positives.** Six in `audit_routes.py` (six handlers still serving
+    `{"message": str(e)}`), one in `invoice_routes` (ClosedPeriodError text), one in
+    `sysadmin_provisioning` (Cognito SDK error in a warning field), one in `api_schemas`
+    (`Schema validation failed: {e!s}`), and two in `duplicate_detection_routes` that traced back
+    to `pdf_decision_handler`'s `result["message"]`. All fixed at source in `bc02fa9e` rather than
+    dismissed — 54 passed (audit / duplicate / invoice / api_schemas), 23 passed (pdf decision
+    helpers).
+  - **Scan 2 (`bc02fa9e`).** 3m5s. Branch ref: **34 open (6 medium / 28 high)**,
+    `py/stack-trace-exposure` **11 → 1**. The survivor was also real: `result["message"]` joins a
+    `warnings` list that still contained `f"Audit logging failed: {audit_result['error']}"`. Fixed
+    in `e92f2989` (static warning, detail logged; 36 passed).
+  - **Baseline correction, stated plainly.** The recorded baseline was 100 open (14 high / 86
+    medium), but `main` measured **125 (1 critical / 28 high / 96 medium)** when checked today,
+    because merges since the baseline re-analysed more code. A "100 → 34" claim would therefore be
+    wrong, which is why only the per-rule branch-ref deltas are quoted above.
+  - **Rules deliberately untouched:** `py/incomplete-url-substring-sanitization` 9,
+    `py/reflective-xss` 8, `py/clear-text-logging-sensitive-data` 8,
+    `actions/missing-workflow-permissions` 5, `py/path-injection` 3. Tasks 9 and 10 dismissed their
+    instances on `main`, and a dismissal does not transfer to a branch ref — so they legitimately
+    reappear in the branch count. The remaining workflow-permissions alerts are other workflows,
+    outside task 11's scope.
+  - **Still not locally verifiable:** live SNS subscription confirmation against the real topic,
+    and `backend/tests/api/test_payout_api.py` (needs a reachable test MySQL;
+    `RUN_LIVE_STR_PAYOUT_TEST=1`).
 
 ## Notes
 
