@@ -721,6 +721,10 @@ Effort: **S** ≤ 30 min, **M** ≤ 2 h, **L** > 2 h.
     `py/stack-trace-exposure` **11 → 1**. The survivor was also real: `result["message"]` joins a
     `warnings` list that still contained `f"Audit logging failed: {audit_result['error']}"`. Fixed
     in `e92f2989` (static warning, detail logged; 36 passed).
+  - **Scan 3 (`e92f2989`) — the gate is met.** 2m13s. Branch ref: **33 open (5 medium / 28 high)**
+    and **`py/stack-trace-exposure` = 0**. The prediction was "84 → ~0"; the measured outcome is
+    **89 → 11 → 1 → 0** across the three scans, so the typed-error route held and no dismissal of
+    a stack-trace alert was needed anywhere.
   - **Baseline correction, stated plainly.** The recorded baseline was 100 open (14 high / 86
     medium), but `main` measured **125 (1 critical / 28 high / 96 medium)** when checked today,
     because merges since the baseline re-analysed more code. A "100 → 34" claim would therefore be
