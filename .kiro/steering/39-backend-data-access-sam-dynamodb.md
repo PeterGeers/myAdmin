@@ -89,9 +89,10 @@ aggregate.)
   import or `boto3.resource/client('dynamodb')` outside repository/shared, no raw `.query(`/`.scan(`
   in a handler, and no raw-shape key in a handler response.
 - A new egress is a REVIEWED allow-list entry — never a suppression (`--no-verify` is not the path).
-- **Flask authorship guard** (`backend/scripts/check_projection_config_authorship.py`): the Flask
-  plane may IMPORT `build_config_*_row` builders but never CALL them — SAM is the SOLE author of every
-  `config#*` row (spec 02; Req 11.1/11.2). Wired into Backend CI + the nightly suite.
+- **Flask authorship — structural (Members/04):** the Flask `build_config_*_row` builders were
+  RETIRED, so the Flask plane no longer authors any `config#*` row — SAM is the SOLE author (spec 02;
+  Req 11.1/11.2). The former `check_projection_config_authorship.py` AST guard was removed with the
+  builders; the invariant now holds by their absence + the split-ownership property tests.
 - Introduce a guard report-only, clear the baseline, then flip to blocking.
 
 ## Reference
