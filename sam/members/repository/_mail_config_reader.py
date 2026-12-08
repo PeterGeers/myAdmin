@@ -26,7 +26,7 @@ class _MailConfigReadMixin:
 
         Reads the tenant partition, finds the ``config#mail`` row (the per-tenant
         "mail-enabled / SES-certified" onboarding gate authored on the Flask plane
-        as ``members.mail_enabled`` and projected by ``build_config_mail_row``), and
+        as ``members.mail_enabled`` and projected by the former Flask mail builder), and
         returns its ``mail_enabled`` boolean. The Members edge calls this at request
         time to decide whether to offer the mail output actions (R1–R5) — a Lambda
         NEVER queries MySQL for the flag (ADR 0005/0006); it reads only this
@@ -54,7 +54,7 @@ class _MailConfigReadMixin:
     # ── Per-tenant sender resolution fields (mail spec Task 0.3, R4/R5) ────────────────
     #
     # The same ``config#mail`` row that carries ``mail_enabled`` (task 0.2 extends
-    # ``build_config_mail_row`` to project these alongside it). The pre-send certification
+    # the former Flask mail builder to project these alongside it). The pre-send certification
     # resolver (task 1.1) consumes these to compose From = ``<mail_local_part|noreply>@<mail_domain>``
     # and to read the certified gate. Each accessor reads from the SAME projected partition
     # as ``is_mail_enabled`` (one Query per tenant via the shared partition cache). Defaults
@@ -237,7 +237,7 @@ class _MailConfigReadMixin:
     #
     # The per-tenant, bilingual, VERSIONED consent/privacy notice the tenant authored on the
     # Flask plane (``members.application_consent_notice``) and projected onto the SAME
-    # ``config#mail`` row by ``build_config_mail_row`` / ``_resolve_application_consent_notice``
+    # ``config#mail`` row by the former Flask mail builder / ``_resolve_application_consent_notice``
     # (task 8.2). Projected shape: ``{"version": <str>, "text": {<locale>: <body>, …}}``, present
     # ONLY when the tenant authored a well-formed notice (a non-blank version AND at least one
     # non-blank locale body); OMITTED otherwise so an un-authored tenant projects a
@@ -331,7 +331,7 @@ class _MailConfigReadMixin:
         builder use means the authoring form reads exactly what was written (writer/reader cannot
         drift).
 
-        Shape mirrors ``build_config_mail_row`` / ``ConfigWriteService._validate_mail_body`` and
+        Shape mirrors the former Flask mail builder / ``ConfigWriteService._validate_mail_body`` and
         the SAM accessors EXACTLY: ``mail_enabled`` / ``mail_local_part`` / ``mail_certified`` are
         ALWAYS present (fail-closed bools; ``mail_local_part`` defaults to ``"noreply"``), while
         ``mail_domain`` / ``mail_reply_to_default`` / ``consent_notice`` are included ONLY when

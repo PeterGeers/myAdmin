@@ -81,7 +81,7 @@ class ConfigWriteValidationMixin:
         fields_in = self._validate_fields_map(body.get("fields"))
         # Fixed-field overrides: the canonical stored attribute is ``overrides`` (what
         # ``MembersProjectionReader.get_overlay`` reads). The frontend field_overlay object and the
-        # legacy Flask ``build_config_fields_row`` builder author this map under the INPUT ALIAS
+        # legacy Flask fields builder authored this map under the INPUT ALIAS
         # ``fixed_overrides``. Accept either on the wire and normalize to ``overrides``. Precedence
         # fix (bugfix): fall back to the alias when ``overrides`` is empty OR absent — a
         # present-but-empty ``overrides`` must NOT shadow a populated ``fixed_overrides`` (that
