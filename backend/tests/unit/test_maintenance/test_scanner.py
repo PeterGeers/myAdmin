@@ -27,6 +27,10 @@ from scripts.test_maintenance.scanner import (
     TestHealthScanner,
     main,
 )
+from scripts.test_maintenance.dependency_mapper import (
+    DependencyMap,
+    DependencyMapper,
+)
 from scripts.test_maintenance.mock_violation_detector import MockViolation
 from scripts.test_maintenance.compliance_checker import ComplianceViolation
 
@@ -71,11 +75,13 @@ def test_dir(tmp_path):
 
     # Violating test file
     bad = unit_dir / "test_bad.py"
-    bad.write_text(textwrap.dedent("""\
+    bad.write_text(
+        textwrap.dedent("""\
         import mysql.connector
         def test_bad():
             conn = mysql.connector.connect(host='localhost')
-    """))
+    """)
+    )
 
     return str(tmp_path)
 
@@ -94,9 +100,7 @@ class TestScannerOrchestration:
         scanner = TestHealthScanner(config_path=rules_file)
         report = scanner.scan(backend_test_dir=test_dir)
         assert len(report.mock_violations) > 0
-        assert any(
-            v.violation_type == "db_import" for v in report.mock_violations
-        )
+        assert any(v.violation_type == "db_import" for v in report.mock_violations)
 
     def test_scan_detects_compliance_violations(self, rules_file, test_dir):
         scanner = TestHealthScanner(config_path=rules_file)
@@ -134,23 +138,32 @@ class TestSessionSummary:
         before = ScanReport(
             mock_violations=[
                 MockViolation(
-                    file_path="test_a.py", line_number=1,
-                    violation_type="db_import", severity="critical",
-                    description="mysql import", suggested_fix="fix",
+                    file_path="test_a.py",
+                    line_number=1,
+                    violation_type="db_import",
+                    severity="critical",
+                    description="mysql import",
+                    suggested_fix="fix",
                 ),
                 MockViolation(
-                    file_path="test_b.py", line_number=1,
-                    violation_type="db_import", severity="critical",
-                    description="mysql import", suggested_fix="fix",
+                    file_path="test_b.py",
+                    line_number=1,
+                    violation_type="db_import",
+                    severity="critical",
+                    description="mysql import",
+                    suggested_fix="fix",
                 ),
             ],
         )
         after = ScanReport(
             mock_violations=[
                 MockViolation(
-                    file_path="test_b.py", line_number=1,
-                    violation_type="db_import", severity="critical",
-                    description="mysql import", suggested_fix="fix",
+                    file_path="test_b.py",
+                    line_number=1,
+                    violation_type="db_import",
+                    severity="critical",
+                    description="mysql import",
+                    suggested_fix="fix",
                 ),
             ],
         )
@@ -167,9 +180,12 @@ class TestSessionSummary:
         after = ScanReport(
             mock_violations=[
                 MockViolation(
-                    file_path="test_new.py", line_number=1,
-                    violation_type="db_import", severity="critical",
-                    description="new violation", suggested_fix="fix",
+                    file_path="test_new.py",
+                    line_number=1,
+                    violation_type="db_import",
+                    severity="critical",
+                    description="new violation",
+                    suggested_fix="fix",
                 ),
             ],
         )
@@ -184,18 +200,24 @@ class TestMaintenanceWorkList:
     def test_worklist_groups_by_root_cause(self, rules_file, test_dir):
         scanner = TestHealthScanner(config_path=rules_file)
 
-        with patch.object(scanner, 'scan') as mock_scan:
+        with patch.object(scanner, "scan") as mock_scan:
             mock_scan.return_value = ScanReport(
                 mock_violations=[
                     MockViolation(
-                        file_path="test_a.py", line_number=1,
-                        violation_type="db_import", severity="critical",
-                        description="mysql import", suggested_fix="fix",
+                        file_path="test_a.py",
+                        line_number=1,
+                        violation_type="db_import",
+                        severity="critical",
+                        description="mysql import",
+                        suggested_fix="fix",
                     ),
                     MockViolation(
-                        file_path="test_b.py", line_number=1,
-                        violation_type="env_leak", severity="high",
-                        description="env leak", suggested_fix="fix",
+                        file_path="test_b.py",
+                        line_number=1,
+                        violation_type="env_leak",
+                        severity="high",
+                        description="env leak",
+                        suggested_fix="fix",
                     ),
                 ],
             )
@@ -209,18 +231,24 @@ class TestMaintenanceWorkList:
     def test_worklist_sorts_by_severity(self, rules_file):
         scanner = TestHealthScanner(config_path=rules_file)
 
-        with patch.object(scanner, 'scan') as mock_scan:
+        with patch.object(scanner, "scan") as mock_scan:
             mock_scan.return_value = ScanReport(
                 mock_violations=[
                     MockViolation(
-                        file_path="test_low.py", line_number=1,
-                        violation_type="db_import", severity="low",
-                        description="low", suggested_fix="fix",
+                        file_path="test_low.py",
+                        line_number=1,
+                        violation_type="db_import",
+                        severity="low",
+                        description="low",
+                        suggested_fix="fix",
                     ),
                     MockViolation(
-                        file_path="test_crit.py", line_number=1,
-                        violation_type="db_import", severity="critical",
-                        description="critical", suggested_fix="fix",
+                        file_path="test_crit.py",
+                        line_number=1,
+                        violation_type="db_import",
+                        severity="critical",
+                        description="critical",
+                        suggested_fix="fix",
                     ),
                 ],
             )
@@ -236,17 +264,18 @@ class TestCLI:
 
     def test_cli_default_scan(self, rules_file, test_dir):
         """Default scan returns exit code 1 when issues found."""
-        exit_code = main([
-            "--config", rules_file,
-        ])
+        exit_code = main(
+            [
+                "--config",
+                rules_file,
+            ]
+        )
         # Should find issues in the real codebase
         assert exit_code in (0, 1)
 
     def test_cli_baseline(self, rules_file):
         """--baseline flag generates a baseline snapshot."""
-        with patch.object(
-            TestHealthScanner, 'generate_baseline'
-        ) as mock_baseline:
+        with patch.object(TestHealthScanner, "generate_baseline") as mock_baseline:
             mock_baseline.return_value = BaselineSnapshot(
                 timestamp="2025-01-01T00:00:00Z",
                 total_failing=5,
@@ -258,15 +287,19 @@ class TestCLI:
     def test_cli_maintenance_session(self, rules_file):
         """--maintenance-session flag generates a work list."""
         with patch.object(
-            TestHealthScanner, 'generate_maintenance_worklist'
+            TestHealthScanner, "generate_maintenance_worklist"
         ) as mock_worklist:
             mock_worklist.return_value = MaintenanceWorkList(
                 total_items=3,
                 items_by_root_cause={"database_mocking": []},
             )
-            exit_code = main([
-                "--maintenance-session", "--config", rules_file,
-            ])
+            exit_code = main(
+                [
+                    "--maintenance-session",
+                    "--config",
+                    rules_file,
+                ]
+            )
             assert exit_code == 0
             mock_worklist.assert_called_once()
 
@@ -335,16 +368,15 @@ class TestStaleFailureDetection:
         empty_dir = tmp_path / "empty_tests"
         empty_dir.mkdir()
 
-        scanner = TestHealthScanner(
-            config_path=rules_file, registry_path=registry_path
-        )
+        scanner = TestHealthScanner(config_path=rules_file, registry_path=registry_path)
         report = scanner.scan(backend_test_dir=str(empty_dir))
 
         assert len(report.stale_failures) > 0
         stale_ids = [sf.test_id for sf in report.stale_failures]
         assert "test_old.py::test_stale" in stale_ids
-        sf = next(s for s in report.stale_failures
-                  if s.test_id == "test_old.py::test_stale")
+        sf = next(
+            s for s in report.stale_failures if s.test_id == "test_old.py::test_stale"
+        )
         assert sf.days_failing > 14
 
     def test_no_stale_failures_for_recent_entries(self, rules_file, tmp_path):
@@ -374,9 +406,7 @@ class TestStaleFailureDetection:
         empty_dir = tmp_path / "empty_tests"
         empty_dir.mkdir()
 
-        scanner = TestHealthScanner(
-            config_path=rules_file, registry_path=registry_path
-        )
+        scanner = TestHealthScanner(config_path=rules_file, registry_path=registry_path)
         report = scanner.scan(backend_test_dir=str(empty_dir))
 
         assert len(report.stale_failures) == 0
@@ -385,9 +415,7 @@ class TestStaleFailureDetection:
 class TestUntriagedWarning:
     """Tests for untriaged warning threshold."""
 
-    def test_untriaged_warning_when_count_exceeds_10(
-        self, rules_file, tmp_path
-    ):
+    def test_untriaged_warning_when_count_exceeds_10(self, rules_file, tmp_path):
         """Warning appears when > 10 failing tests lack triage decisions."""
         registry_path = str(tmp_path / "test-registry.json")
         tests = {}
@@ -414,17 +442,13 @@ class TestUntriagedWarning:
         empty_dir = tmp_path / "empty_tests"
         empty_dir.mkdir()
 
-        scanner = TestHealthScanner(
-            config_path=rules_file, registry_path=registry_path
-        )
+        scanner = TestHealthScanner(config_path=rules_file, registry_path=registry_path)
         report = scanner.scan(backend_test_dir=str(empty_dir))
 
         assert len(report.summary.warnings) > 0
         assert any("12 failing tests" in w for w in report.summary.warnings)
 
-    def test_no_untriaged_warning_when_count_at_or_below_10(
-        self, rules_file, tmp_path
-    ):
+    def test_no_untriaged_warning_when_count_at_or_below_10(self, rules_file, tmp_path):
         """No warning when untriaged count is <= 10."""
         registry_path = str(tmp_path / "test-registry.json")
         tests = {}
@@ -446,9 +470,7 @@ class TestUntriagedWarning:
         empty_dir = tmp_path / "empty_tests"
         empty_dir.mkdir()
 
-        scanner = TestHealthScanner(
-            config_path=rules_file, registry_path=registry_path
-        )
+        scanner = TestHealthScanner(config_path=rules_file, registry_path=registry_path)
         report = scanner.scan(backend_test_dir=str(empty_dir))
 
         assert len(report.summary.warnings) == 0
@@ -457,15 +479,11 @@ class TestUntriagedWarning:
 class TestBaselineRegistryPopulation:
     """Tests for generate_baseline() populating the classification registry."""
 
-    def test_generate_baseline_populates_registry(
-        self, rules_file, test_dir, tmp_path
-    ):
+    def test_generate_baseline_populates_registry(self, rules_file, test_dir, tmp_path):
         """generate_baseline() should add failing tests to the registry."""
         registry_path = str(tmp_path / "test-registry.json")
 
-        scanner = TestHealthScanner(
-            config_path=rules_file, registry_path=registry_path
-        )
+        scanner = TestHealthScanner(config_path=rules_file, registry_path=registry_path)
         snapshot = scanner.generate_baseline(backend_test_dir=test_dir)
 
         # The baseline should have found violations
@@ -514,9 +532,7 @@ class TestSessionSummaryDataclass:
 class TestRunMaintenanceSession:
     """Tests for run_maintenance_session()."""
 
-    def test_run_maintenance_session_returns_worklist(
-        self, rules_file, tmp_path
-    ):
+    def test_run_maintenance_session_returns_worklist(self, rules_file, tmp_path):
         scanner = TestHealthScanner(config_path=rules_file)
 
         mock_worklist = MaintenanceWorkList(
@@ -526,9 +542,12 @@ class TestRunMaintenanceSession:
             effort_by_category={"database_mocking": "15-30 min per test"},
         )
 
-        with patch.object(
-            scanner, "generate_maintenance_worklist", return_value=mock_worklist
-        ), patch.object(scanner, "_save_report") as mock_save:
+        with (
+            patch.object(
+                scanner, "generate_maintenance_worklist", return_value=mock_worklist
+            ),
+            patch.object(scanner, "_save_report") as mock_save,
+        ):
             before = ScanReport(timestamp="2025-01-01T00:00:00Z")
             result = scanner.run_maintenance_session(before)
 
@@ -539,8 +558,10 @@ class TestRunMaintenanceSession:
     def test_run_maintenance_session_saves_report(self, rules_file, tmp_path):
         scanner = TestHealthScanner(config_path=rules_file)
 
-        with patch.object(scanner, "scan") as mock_scan, \
-             patch.object(scanner, "_save_report") as mock_save:
+        with (
+            patch.object(scanner, "scan") as mock_scan,
+            patch.object(scanner, "_save_report") as mock_save,
+        ):
             mock_scan.return_value = ScanReport()
             before = ScanReport(timestamp="2025-01-01T00:00:00Z")
             scanner.run_maintenance_session(before)
@@ -559,9 +580,12 @@ class TestCompleteMaintenanceSession:
             timestamp="2025-01-01T12:00:00+00:00",
             mock_violations=[
                 MockViolation(
-                    file_path="test_a.py", line_number=1,
-                    violation_type="db_import", severity="critical",
-                    description="mysql import", suggested_fix="fix",
+                    file_path="test_a.py",
+                    line_number=1,
+                    violation_type="db_import",
+                    severity="critical",
+                    description="mysql import",
+                    suggested_fix="fix",
                 ),
             ],
         )
@@ -569,8 +593,10 @@ class TestCompleteMaintenanceSession:
             timestamp="2025-01-01T13:00:00+00:00",
         )
 
-        with patch.object(scanner, "_save_report"), \
-             patch.object(scanner, "_save_session_history"):
+        with (
+            patch.object(scanner, "_save_report"),
+            patch.object(scanner, "_save_session_history"),
+        ):
             summary = scanner.complete_maintenance_session(before, after)
 
         assert isinstance(summary, SessionSummary)
@@ -579,23 +605,27 @@ class TestCompleteMaintenanceSession:
         assert summary.completed_at != ""
         assert summary.started_at == before.timestamp
 
-    def test_complete_session_computes_fixes_by_root_cause(
-        self, rules_file
-    ):
+    def test_complete_session_computes_fixes_by_root_cause(self, rules_file):
         scanner = TestHealthScanner(config_path=rules_file)
 
         before = ScanReport(
             timestamp="2025-01-01T12:00:00+00:00",
             mock_violations=[
                 MockViolation(
-                    file_path="test_a.py", line_number=1,
-                    violation_type="db_import", severity="critical",
-                    description="mysql import", suggested_fix="fix",
+                    file_path="test_a.py",
+                    line_number=1,
+                    violation_type="db_import",
+                    severity="critical",
+                    description="mysql import",
+                    suggested_fix="fix",
                 ),
                 MockViolation(
-                    file_path="test_b.py", line_number=1,
-                    violation_type="env_leak", severity="high",
-                    description="env leak", suggested_fix="fix",
+                    file_path="test_b.py",
+                    line_number=1,
+                    violation_type="env_leak",
+                    severity="high",
+                    description="env leak",
+                    suggested_fix="fix",
                 ),
             ],
         )
@@ -604,15 +634,20 @@ class TestCompleteMaintenanceSession:
             timestamp="2025-01-01T13:00:00+00:00",
             mock_violations=[
                 MockViolation(
-                    file_path="test_b.py", line_number=1,
-                    violation_type="env_leak", severity="high",
-                    description="env leak", suggested_fix="fix",
+                    file_path="test_b.py",
+                    line_number=1,
+                    violation_type="env_leak",
+                    severity="high",
+                    description="env leak",
+                    suggested_fix="fix",
                 ),
             ],
         )
 
-        with patch.object(scanner, "_save_report"), \
-             patch.object(scanner, "_save_session_history"):
+        with (
+            patch.object(scanner, "_save_report"),
+            patch.object(scanner, "_save_session_history"),
+        ):
             summary = scanner.complete_maintenance_session(before, after)
 
         assert "database_mocking" in summary.fixes_by_root_cause
@@ -624,10 +659,10 @@ class TestCompleteMaintenanceSession:
         before = ScanReport(timestamp="2025-01-01T12:00:00+00:00")
         after = ScanReport(timestamp="2025-01-01T13:00:00+00:00")
 
-        with patch.object(scanner, "_save_report"), \
-             patch.object(
-                 scanner, "_save_session_history"
-             ) as mock_history:
+        with (
+            patch.object(scanner, "_save_report"),
+            patch.object(scanner, "_save_session_history") as mock_history,
+        ):
             scanner.complete_maintenance_session(before, after)
 
         mock_history.assert_called_once()
@@ -655,9 +690,11 @@ class TestSaveSessionHistory:
 
         with patch(
             "scripts.test_maintenance.scanner.os.path.join",
-            side_effect=lambda *args: str(tmp_path / "reports" / args[-1])
-            if args[-1] == "session_history.json"
-            else os.path.join(*args),
+            side_effect=lambda *args: (
+                str(tmp_path / "reports" / args[-1])
+                if args[-1] == "session_history.json"
+                else os.path.join(*args)
+            ),
         ):
             # Directly call with patched reports dir
             pass
@@ -670,8 +707,9 @@ class TestSaveSessionHistory:
                 return reports_dir
             return original_join(*args)
 
-        with patch("scripts.test_maintenance.scanner.os.path.join",
-                    side_effect=patched_join):
+        with patch(
+            "scripts.test_maintenance.scanner.os.path.join", side_effect=patched_join
+        ):
             result = scanner._save_session_history(summary)
 
         assert result is not None
@@ -727,8 +765,9 @@ class TestSaveSessionHistory:
                 return reports_dir
             return original_join(*args)
 
-        with patch("scripts.test_maintenance.scanner.os.path.join",
-                    side_effect=patched_join):
+        with patch(
+            "scripts.test_maintenance.scanner.os.path.join", side_effect=patched_join
+        ):
             result = scanner._save_session_history(summary)
 
         assert result is not None
@@ -765,23 +804,27 @@ class TestEnhancedMaintenanceSessionCLI:
             effort_by_category={"database_mocking": "15-30 min per test"},
         )
 
-        with patch.object(
-            TestHealthScanner, "generate_maintenance_worklist",
-            return_value=mock_worklist,
-        ), patch.object(
-            TestHealthScanner, "_save_report"
-        ) as mock_save:
-            exit_code = main([
-                "--maintenance-session", "--config", rules_file,
-            ])
+        with (
+            patch.object(
+                TestHealthScanner,
+                "generate_maintenance_worklist",
+                return_value=mock_worklist,
+            ),
+            patch.object(TestHealthScanner, "_save_report") as mock_save,
+        ):
+            exit_code = main(
+                [
+                    "--maintenance-session",
+                    "--config",
+                    rules_file,
+                ]
+            )
 
         assert exit_code == 0
         mock_save.assert_called_once()
         assert mock_save.call_args[0][1] == "maintenance_worklist"
 
-    def test_cli_maintenance_session_prints_formatted_output(
-        self, rules_file, capsys
-    ):
+    def test_cli_maintenance_session_prints_formatted_output(self, rules_file, capsys):
         """--maintenance-session prints grouped items with severity."""
         from scripts.test_maintenance.scanner import MaintenanceWorkItem
 
@@ -811,10 +854,14 @@ class TestEnhancedMaintenanceSessionCLI:
             effort_by_category={"database_mocking": "15-30 min per test"},
         )
 
-        with patch.object(
-            TestHealthScanner, "generate_maintenance_worklist",
-            return_value=mock_worklist,
-        ), patch.object(TestHealthScanner, "_save_report"):
+        with (
+            patch.object(
+                TestHealthScanner,
+                "generate_maintenance_worklist",
+                return_value=mock_worklist,
+            ),
+            patch.object(TestHealthScanner, "_save_report"),
+        ):
             main(["--maintenance-session", "--config", rules_file])
 
         captured = capsys.readouterr()
@@ -833,19 +880,28 @@ class TestViolationsByRootCause:
         report = ScanReport(
             mock_violations=[
                 MockViolation(
-                    file_path="a.py", line_number=1,
-                    violation_type="db_import", severity="critical",
-                    description="d", suggested_fix="f",
+                    file_path="a.py",
+                    line_number=1,
+                    violation_type="db_import",
+                    severity="critical",
+                    description="d",
+                    suggested_fix="f",
                 ),
                 MockViolation(
-                    file_path="b.py", line_number=1,
-                    violation_type="db_import", severity="high",
-                    description="d", suggested_fix="f",
+                    file_path="b.py",
+                    line_number=1,
+                    violation_type="db_import",
+                    severity="high",
+                    description="d",
+                    suggested_fix="f",
                 ),
                 MockViolation(
-                    file_path="c.py", line_number=1,
-                    violation_type="env_leak", severity="medium",
-                    description="d", suggested_fix="f",
+                    file_path="c.py",
+                    line_number=1,
+                    violation_type="env_leak",
+                    severity="medium",
+                    description="d",
+                    suggested_fix="f",
                 ),
             ],
         )
@@ -858,9 +914,12 @@ class TestViolationsByRootCause:
         report = ScanReport(
             compliance_violations=[
                 ComplianceViolation(
-                    file_path="a.py", line_number=1,
-                    rule_id="BU001", severity="medium",
-                    expected_pattern="x", actual_pattern="y",
+                    file_path="a.py",
+                    line_number=1,
+                    rule_id="BU001",
+                    severity="medium",
+                    expected_pattern="x",
+                    actual_pattern="y",
                     convention_reference="ref",
                 ),
             ],
@@ -872,3 +931,60 @@ class TestViolationsByRootCause:
         scanner = TestHealthScanner(config_path=rules_file)
         counts = scanner._violations_by_root_cause(ScanReport())
         assert counts == {}
+
+
+@pytest.mark.unit
+class TestBaselineMapPersistence:
+    """--baseline persists the map the scan already built (T3.3)."""
+
+    def _scanner(self, rules_file, tmp_path):
+        return TestHealthScanner(
+            config_path=rules_file,
+            registry_path=str(tmp_path / "registry.json"),
+        )
+
+    def test_baseline_persists_the_map_it_built(self, rules_file, test_dir, tmp_path):
+        scanner = self._scanner(rules_file, tmp_path)
+        canned = DependencyMap(
+            backend={"backend/src/a.py": ["backend/tests/unit/test_a.py"]}
+        )
+
+        with (
+            patch.object(DependencyMapper, "build_backend_map", return_value=canned),
+            patch("scripts.test_maintenance.scanner.save_dependency_map") as save,
+            patch.object(scanner, "_save_report"),
+        ):
+            scanner.generate_baseline(backend_test_dir=test_dir)
+
+        save.assert_called_once()
+        assert save.call_args.args[0] is scanner._dep_mapper
+
+    def test_baseline_skips_when_the_map_could_not_be_built(
+        self, rules_file, test_dir, tmp_path
+    ):
+        scanner = self._scanner(rules_file, tmp_path)
+
+        with (
+            patch.object(
+                DependencyMapper, "build_backend_map", side_effect=RuntimeError("boom")
+            ),
+            patch("scripts.test_maintenance.scanner.save_dependency_map") as save,
+            patch.object(scanner, "_save_report"),
+        ):
+            scanner.generate_baseline(backend_test_dir=test_dir)
+
+        save.assert_not_called()
+
+    def test_baseline_skips_an_empty_map(self, rules_file, test_dir, tmp_path):
+        scanner = self._scanner(rules_file, tmp_path)
+
+        with (
+            patch.object(
+                DependencyMapper, "build_backend_map", return_value=DependencyMap()
+            ),
+            patch("scripts.test_maintenance.scanner.save_dependency_map") as save,
+            patch.object(scanner, "_save_report"),
+        ):
+            scanner.generate_baseline(backend_test_dir=test_dir)
+
+        save.assert_not_called()
