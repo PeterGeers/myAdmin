@@ -13,7 +13,7 @@
 
 | Run | Scope | State |
 | --- | --- | --- |
-| [security-assessment-2026-12-08](security-assessment-2026-12-08/) | Full three-perspective assessment over **both planes**, seeded from live CodeQL (100 open: 14 high / 86 medium). Produced the typed-error migration, the SNS webhook auth fix, the STR payout tenant fix, and R16/R17. | **In progress** — 10 of 19 tasks done; see its `tasks.md` for the per-task record |
+| [security-assessment-2026-12-08](security-assessment-2026-12-08/) | Full three-perspective assessment over **both planes**, seeded from live CodeQL (100 open: 14 high / 86 medium). Produced the typed-error migration, the SNS webhook auth fix, the STR payout tenant fix, and R16/R17. | **Complete** — 19/19 tasks, merged in PR #332 (merge commit `c08c3d19`); post-merge `test` = 33 open (28 high / 5 medium), `py/stack-trace-exposure` = 0 |
 | [security-assessment-2026-10-19](security-assessment-2026-10-19/) | CodeQL-seeded assessment; established the 100-alert baseline and executed the `str(e)` error-contract sweep. | Executed — its `tasks.md` carries an appended execution record (including the honest CodeQL diff) |
 | [security-assessment-2026-09-26](security-assessment-2026-09-26/) | Narrow, manual **OIDC deploy-role trust audit** (plus a scope that predates CodeQL seeding). | Run recorded |
 | [security-hardening-2026-06-28](security-hardening-2026-06-28/) | Earlier hardening spec (requirements / design / tasks). | See its own `tasks.md` |

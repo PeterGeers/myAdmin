@@ -25,9 +25,9 @@ Effort: **S** ≤ 30 min, **M** ≤ 2 h, **L** > 2 h.
 | --- | --- |
 | **1 — Red zone + fail-closed defaults** | **DONE** — tasks 1, 2 |
 | **2 — Orange zone fixes** | **ALL DONE** — tasks 3, 4, 5, 6, 7, 8 |
-| **2b — New findings** | **DONE: 16, 17.** Open: **18** (R17 — needs a schema decision for `bnbfuture`) |
-| **3 — Groene zone / hardening** | **DONE: 9, 10, 11, 12, 13, 14.** Open: **19** (the `LeadingKeys` residue in the spec/analysis layer) |
-| **4 — Verification gate** | Open: **15** — needs a fresh CodeQL scan, which needs the branch pushed |
+| **2b — New findings** | **DONE: 16, 17, 18.** R17 (`bnbfuture` schema) decision recorded in task 18 as its own follow-up |
+| **3 — Groene zone / hardening** | **DONE: 9, 10, 11, 12, 13, 14, 19** (LeadingKeys residue swept) |
+| **4 — Verification gate** | **DONE** — 15 verified; `py/stack-trace-exposure` 89 → 11 → 1 → 0; merged in PR #332 |
 
 
 ## Task index (numbering is creation order, not document order)
@@ -738,6 +738,11 @@ Effort: **S** ≤ 30 min, **M** ≤ 2 h, **L** > 2 h.
   - **Still not locally verifiable:** live SNS subscription confirmation against the real topic,
     and `backend/tests/api/test_payout_api.py` (needs a reachable test MySQL;
     `RUN_LIVE_STR_PAYOUT_TEST=1`).
+
+- **Merge.** PR #332 → `test` merged 2026-12-08T23:03:44Z as `c08c3d19`; post-merge CodeQL
+    on `test` = 33 open (28 high / 5 medium), `py/stack-trace-exposure` = 0. The merge
+    triggered `Deploy SAM PreTokenGen` to TEST (success, 1m3s); `deploy-sam-members` did not
+    fire (no `sam/members/**` change).
 
 ## Notes
 
