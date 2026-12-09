@@ -180,7 +180,9 @@ caches per invocation). No per-user query loop.
   *Geleverd* / *Delivered* (in sync), *Achter* / *Behind* (drift), *Nog niet geleverd* / *Not yet
   delivered* (`delivered: 0`, `expected > 0`). Title stays *Projectiestatus* / *Projection status*.
 - Drift row renders `28 / 30` plus `2 ontbrekend, 1 verouderd` / `2 missing, 1 stale`; the
-  per-dimension breakdown renders as sub-rows only when `dimensions` is present.
+  per-dimension breakdown renders as sub-rows only when `dimensions` is present, each under its
+  tenant-authored label with the platform resolve order **active locale → `en` → `nl` → a readable
+  form of the key** (so a dimension authoured before label carry-through never shows `region`).
 - `status unavailable` (fetch error, or the endpoint missing → 404 on an older deploy) → `return
   null` (Req 4.3), matching today's posture.
 - No sync on render. The editor's existing `Re-sync now` button is the **scope-mirror** resync

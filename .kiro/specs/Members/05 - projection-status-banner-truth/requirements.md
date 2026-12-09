@@ -165,7 +165,8 @@ language.
   (`roles`, `scope_grants`), with Dutch and English labels and no hardcoded config ids. The wording
   SHALL address the Tenant Admin's own data — **Gebruikers rollen** / *User roles* and
   **Gebruikers scope** / *User scope* — and a dimension SHALL be shown under its tenant-authored
-  label (resolve order active locale → `en` → `nl` → key), never the bare storage key.
+  label (resolve order active locale → `en` → `nl` → a **readable form of the key**, e.g. *Region*
+  for `region`), never the bare storage token.
 - 4.2 A class in sync SHALL show a green delivered state; drift SHALL show amber/grey with
   `delivered` **of** `expected` (e.g. `28 / 30`) and the missing/stale count, never a bare green.
 - 4.3 `status unavailable` (fetch failed, or the deployed Flask build predates the endpoint) SHALL

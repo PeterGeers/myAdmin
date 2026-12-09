@@ -88,20 +88,28 @@ function driftDetail(cls: RecordClassStatus, lang: 'nl' | 'en'): string {
 }
 
 /**
- * A dimension row is shown under the TENANT's own wording, never only its storage key.
+ * A dimension row is shown under the TENANT's own wording, and never as a bare storage token.
  *
  * Resolution order mirrors the platform label rule (steering 38 rule 6): the active locale →
- * `en` → `nl` → the raw dimension key, so a half-translated (or unlabelled) dimension never renders
- * blank. `region` alone meant nothing to an admin reading "Gebruikers scope" — "Regio" does.
+ * `en` → `nl` → a READABLE form of the key ("region" → "Region", "aantal_kamers" → "Aantal
+ * kamers"). The humanised fallback matters in practice: a dimension whose `config#scope` entry
+ * carries no label (authored before label carry-through, or derived from an unlabelled field) would
+ * otherwise render as `region`, which told the admin nothing next to "Gebruikers scope".
  */
+function humaniseKey(key: string): string {
+  const spaced = key.replace(/[_-]+/g, ' ').trim();
+  if (!spaced) return key;
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
 function resolveDimensionLabel(
   counts: { label?: Record<string, string> },
   dimensionKey: string,
   lang: 'nl' | 'en',
 ): string {
   const label = counts.label;
-  if (!label) return dimensionKey;
-  return label[lang] || label.en || label.nl || dimensionKey;
+  if (!label) return humaniseKey(dimensionKey);
+  return label[lang] || label.en || label.nl || humaniseKey(dimensionKey);
 }
 
 export const MembersProjectionStatus: React.FC<MembersProjectionStatusProps> = ({
