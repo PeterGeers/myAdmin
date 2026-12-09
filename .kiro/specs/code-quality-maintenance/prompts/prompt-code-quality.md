@@ -24,13 +24,13 @@ deliberately READS test files — that is its signal.
 
 ### 1. File length (split candidates) — advisory
 
-**Own the measurement, not the enforcement.** The hard **> 800-line ceiling** belongs to a CI guard —
-`backend/scripts/check_file_length_ceiling.py`, wired into `pr-gate.yml` + the nightly lint job with a
-reviewed allow-list (the steering `39` pattern; see
-`.kiro/specs/myBacklog/code-file-size-ceiling-guard.md`) — not
-to this scan. This dimension's job is the ADVISORY half: find over-long files (the usual home of
+**Own the measurement, not the enforcement.** The hard **> 800-line ceiling** is ENFORCED by
+`backend/scripts/check_file_length_ceiling.py` (rule home: `.kiro/steering/12-project-structure.md`
+§"File size ceiling"; spec: `.kiro/specs/code-quality-maintenance/file-size-ceiling-guard/`) — not by
+this scan. This dimension's job is the ADVISORY half: find over-long files (the usual home of
 duplication + dead code), record the metrics below, and name WHAT to extract per file (a cohesive
-helper, a sub-module, repeated blocks).
+helper, a sub-module, repeated blocks). If this scan reports a file over 800, the guard is broken —
+record that as a finding; do not plan a split around it.
 
 ```bash
 # Backend Python + frontend TS/TSX over 500 lines (flag > 1000 as critical)

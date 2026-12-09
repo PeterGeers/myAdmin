@@ -62,6 +62,52 @@ if [ -n "$staged_kiro_md" ]; then
     fi
 fi
 
+# ---------------------------------------------------------------------------
+# File-length ceiling guard (spec code-quality-maintenance/file-size-ceiling-guard;
+# rule home: steering 12 → "File size ceiling"). The 800-line hard ceiling on
+# NON-TEST source (backend/src, sam, frontend/src) was only ever MEASURED by the
+# code-quality scan: task 14 of code-quality-fixes-2026-12-01 drove the tree to
+# zero on 2026-12-03, and by 2026-12-09 one file had silently reopened it
+# (sam/members/domain/execute_and_deliver.py, 802 lines). This hook is the fast
+# local signal; the authoritative gates are pr-gate.yml ("Static guards") and the
+# nightly full-test-suite.yml ("File length ceiling guard").
+#
+# Scope: STAGED .py/.ts/.tsx under the three scanned roots, in the guard's own
+# single-file mode. Runs before the backend-only early exit below so a
+# frontend-only commit is still checked. Test files, barrels and build output are
+# skipped BY THE GUARD's scan-set rules, not filtered here — hook mode is the same
+# check, never a weaker one. Bypassable with `git commit --no-verify` by design.
+# ---------------------------------------------------------------------------
+staged_src=$(git diff --cached --name-only --diff-filter=ACM \
+    -- 'backend/src/**/*.py' 'sam/**/*.py' \
+    'frontend/src/**/*.ts' 'frontend/src/**/*.tsx')
+staged_src_files=""
+for f in $staged_src; do
+    [ -f "$REPO_ROOT/$f" ] || continue
+    staged_src_files="$staged_src_files $f"
+done
+staged_src_files=$(echo "$staged_src_files" | xargs)
+
+if [ -n "$staged_src_files" ]; then
+    CLPY=""
+    if [ -x "$REPO_ROOT/backend/.venv/bin/python" ]; then
+        CLPY="$REPO_ROOT/backend/.venv/bin/python"
+    elif command -v python3 >/dev/null 2>&1; then
+        CLPY="python3"
+    else
+        CLPY="python"
+    fi
+    echo "pre-commit: checking staged source file(s) against the 800-line ceiling..."
+    if ! (cd "$REPO_ROOT" && "$CLPY" backend/scripts/check_file_length_ceiling.py $staged_src_files); then
+        echo "" >&2
+        echo "pre-commit: file-length ceiling guard failed — commit blocked." >&2
+        echo "  Split the file(s) along a cohesion seam (steering 12 'File size ceiling')" >&2
+        echo "  and keep the original module as the facade, or bypass with" >&2
+        echo "  'git commit --no-verify' (the PR gate + nightly are authoritative)." >&2
+        exit 1
+    fi
+fi
+
 # Collect staged, added/copied/modified backend Python files (repo-root-relative
 # POSIX paths — the form the guards' allow-lists are keyed on). Deletions
 # (--diff-filter excludes D) and non-backend / non-.py files are skipped.

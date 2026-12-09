@@ -41,6 +41,19 @@ docs, start at `overall_roadmap.md`; then a folder per roadmap step, `s1-prepare
 - **Frontend:** components `PascalCase.tsx` — utilities `camelCase.ts`; hooks use the `use` prefix;
   services `camelCase` + `Service` suffix; types `PascalCase` with `Type`/`Interface` suffix.
 
+## File size ceiling (hard)
+
+No non-test source file in `backend/src`, `sam` or `frontend/src` may exceed **800 lines** (strict
+`>`: 800 passes, 801 fails). It is ENFORCED, not measured, by
+`backend/scripts/check_file_length_ceiling.py` — wired into `pr-gate.yml` (`Static guards`), the nightly
+lint job and `.githooks/pre-commit`; that script's constants are the executable definition of "source
+file" (tests, barrels, build output, dependencies are never counted). Fix by splitting along a cohesion
+seam and keeping the original module as the facade, so every public import still resolves and behaviour
+is unchanged. A file that must stay over the ceiling needs a REVIEWED `ALLOW_LIST` entry in the script
+(never a suppression comment) and a stale entry FAILS. The advisory half — the 500–800 band, > 1000
+"critical", and the mass in lines inside > 500-line files — stays measurement-only in
+`prompt-code-quality.md` §1 (`code-quality-maintenance/file-size-ceiling-guard/` is the spec).
+
 ## Key Architectural Patterns
 
 - **Backend (Flask plane):** Blueprint-based routing with a service layer; repository pattern for DB

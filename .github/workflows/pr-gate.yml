@@ -63,6 +63,7 @@ jobs:
           python backend/scripts/check_raw_connection.py
           python scripts/check_sam_config_crud.py
           python backend/scripts/check_steering_frontmatter.py
+          python backend/scripts/check_file_length_ceiling.py
 
       # SAM ruff lint — BLOCKING (2026-12-04). Mirrors the nightly's now-blocking SAM lint step
       # (full-test-suite.yml) so a new finding is caught on the PR instead of hours later in the
