@@ -27,9 +27,11 @@
  * create/edit/delete, field edits, attribute add/edit/delete, move-to-group, scope-as-attribute
  * (step 9) and the analytics alias (step 10) all author the one object through this one path.
  *
- * The resolved field-config (`GET /members/field-config`) is loaded best-effort for the projection
- * STATUS banner and the DERIVED provenance that governs the field modal's actions; a failure
- * degrades to "unavailable" and NEVER blocks authoring.
+ * The projection STATUS banner shows whether the record classes that are actually projected from
+ * the Flask plane (`roles`, `scope_grants`) have reached the module — loaded best-effort from
+ * `GET /api/tenant-admin/projection/status` (Members/05) alongside the resolved field-config
+ * (`GET /members/field-config`, which supplies the DERIVED provenance that governs the field
+ * modal's actions). Either failure degrades to "unavailable" and NEVER blocks authoring.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -48,16 +50,18 @@ import {
   saveFieldConfigChangeOps,
   saveMembersParameter,
 } from '../../../services/membersConfigService';
+import { getProjectionStatus } from '../../../services/tenantAdminApi';
 import { deriveFieldConfigChangeOps } from './fieldConfigChangeOps';
 import { deriveScopeDimensions } from './deriveScopeDimensions';
 import { classifyScopeChange } from './classifyScopeChange';
 import { flatViewToOverlay } from './flatViewToOverlay';
-import { MembersConfigStatus } from './MembersConfigStatus';
+import { MembersProjectionStatus } from './MembersProjectionStatus';
 import { MembersGroupsTable } from './MembersGroupsTable';
 import { MembersFieldsTable } from './MembersFieldsTable';
 import { MembersFieldModal, type FieldModalMode } from './MembersFieldModal';
 import { MembersFieldActions } from './MembersFieldActions';
 import type { MembersConfigValue } from '../../../types/membersConfig';
+import type { ProjectionStatus } from '../../../types/members/projectionStatus';
 import type { FieldConfig, FieldProvenance } from '../../../types/members';
 import type { Parameter } from '../../../types/parameterTypes';
 
@@ -85,7 +89,7 @@ export const MembersConfigEditor: React.FC<Props> = ({ tenant, availableRoles = 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [configStatus, setConfigStatus] = useState<Record<string, string | number | null>>({});
+  const [projectionStatus, setProjectionStatus] = useState<ProjectionStatus | null>(null);
   const [fieldConfig, setFieldConfig] = useState<FieldConfig | null>(null);
 
   // The ONE working field_overlay object the whole drill-down authors; committed in one save.
@@ -118,9 +122,15 @@ export const MembersConfigEditor: React.FC<Props> = ({ tenant, availableRoles = 
       // (`field_overlay`) this editor seeds + writes back (spec 11 bugfix). GET and PUT are the
       // SAME SAM row, so a save is loss-free. The retired Flask `members.field_overlay` param is
       // no longer read here — SAM `config#fields` is the single source of truth. Best-effort: a
-      // failure resolves to null (banner hides, provenance = base) and NEVER blocks authoring.
-      const resolvedConfig = await getMembersFieldConfig();
-      setConfigStatus(resolvedConfig?.config_status ?? {});
+      // failure resolves to null (provenance = base) and NEVER blocks authoring.
+      // The projection status (Members/05) is a SEPARATE, also best-effort read: it reports the
+      // record classes that are actually projected from Flask, and resolves to null (banner
+      // hidden) rather than throwing.
+      const [resolvedConfig, projection] = await Promise.all([
+        getMembersFieldConfig(),
+        getProjectionStatus(),
+      ]);
+      setProjectionStatus(projection);
       setFieldConfig(resolvedConfig);
       // Seed the ONE working overlay from the RESOLVED Flat_View. Task 5.3 (steering 39) stopped
       // the backend surfacing the raw `field_overlay`, so we reconstruct the authoring-wire overlay
@@ -385,7 +395,7 @@ export const MembersConfigEditor: React.FC<Props> = ({ tenant, availableRoles = 
 
   return (
     <Box data-testid="members-config-editor">
-      <MembersConfigStatus status={configStatus} lang={lang} />
+      <MembersProjectionStatus status={projectionStatus} lang={lang} />
 
       {/* Drill-down body: the groups table, or the fields table of the opened group. */}
       {openGroupKey === null ? (

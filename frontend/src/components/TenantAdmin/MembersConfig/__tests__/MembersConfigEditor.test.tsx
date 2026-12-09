@@ -64,6 +64,14 @@ vi.mock('../../../../services/membersConfigService', async () => {
 // the Flask mirror; capture it to drive success / mirror-failure in the task 6.2 resync tests.
 const mockWriteScopeConfig = vi.fn();
 
+// The projection STATUS banner reads the read-only projection-status endpoint (Members/05) — NOT
+// the module payload's `config_status`, because the `config#*` rows are SAM-authored and have no
+// projection step. Mock that seam; the editor treats `null` as "status unavailable".
+const mockGetProjectionStatus = vi.fn();
+vi.mock('../../../../services/tenantAdminApi', () => ({
+  getProjectionStatus: (...a: unknown[]) => mockGetProjectionStatus(...a),
+}));
+
 // The config#fields save delegates to the Members API Change-Op write path
 // (`applyFieldConfigChangeOps` → `PUT /members/config/fields` with `{ops}`); mock it to COUNT
 // requests + inspect the derived ops. getFieldConfig stays real-ish (the editor fetch is mocked above).
@@ -129,6 +137,38 @@ const FIELD_CONFIG: FieldConfig = {
   field_overlay: (overlayRow.value as Record<string, unknown>),
 };
 
+/**
+ * The projection-status payload (Members/05) the banner renders: the two record classes that are
+ * actually projected from the Flask plane. `roles` is short by one (drift), `scope_grants` in sync.
+ */
+const PROJECTION_STATUS = {
+  module: 'MEMBERS',
+  as_of: '2026-12-09T15:00:00+00:00',
+  record_classes: {
+    roles: {
+      expected: 2,
+      delivered: 1,
+      missing: 1,
+      stale: 0,
+      orphaned: 0,
+      in_sync: false,
+      version_max: '2026-12-01T09:12:44',
+    },
+    scope_grants: {
+      expected: 1,
+      delivered: 1,
+      missing: 0,
+      stale: 0,
+      orphaned: 0,
+      in_sync: true,
+      version_max: 3,
+      dimensions: {
+        region: { label: { nl: 'Regio', en: 'Region' }, expected: 1, delivered: 1 },
+      },
+    },
+  },
+};
+
 function seed(rows: Record<string, Parameter> = { field_overlay: overlayRow }, cfg: FieldConfig | null = FIELD_CONFIG) {
   // The editor seeds its working overlay from the SAM field-config's `field_overlay` (same row it
   // writes). The `rows` arg still carries the intended overlay for the call sites that vary it
@@ -145,13 +185,19 @@ function seed(rows: Record<string, Parameter> = { field_overlay: overlayRow }, c
   // SAM config#scope write succeeds by default (the scope VALUE path); a test overrides it to
   // drive a mirror failure for the resync coverage.
   mockWriteScopeConfig.mockResolvedValue({ success: true, version: '2026-10-12T10:00:00+00:00' });
+  // The projection-status banner (Members/05) resolves to a representative delivered-vs-expected
+  // payload by default; a test overrides it to `null` to drive the "status unavailable" path.
+  mockGetProjectionStatus.mockResolvedValue(PROJECTION_STATUS);
 }
 
 async function renderEditor(
   rows: Record<string, Parameter> = { field_overlay: overlayRow },
   cfg: FieldConfig | null = FIELD_CONFIG,
+  projection: typeof PROJECTION_STATUS | null = PROJECTION_STATUS,
 ) {
   seed(rows, cfg);
+  // Override AFTER seed() so a test can drive the "status unavailable" (null) path.
+  mockGetProjectionStatus.mockResolvedValue(projection);
   i18n.changeLanguage('en');
   const utils = render(
     <I18nextProvider i18n={i18n}>
@@ -169,17 +215,31 @@ beforeEach(() => {
 });
 
 describe('MembersConfigEditor — status banner', () => {
-  it('renders the delivered/loaded status from the module config_status', async () => {
+  it('renders the PROJECTED record classes, never the SAM-authored config rows', async () => {
     await renderEditor();
-    expect(screen.getByTestId('members-config-status')).toBeInTheDocument();
-    expect(screen.getByTestId('members-config-status-fields-badge')).toHaveTextContent('Delivered');
-    expect(screen.getByTestId('members-config-status-mail-badge')).toHaveTextContent('Not yet delivered');
+    expect(screen.getByTestId('members-projection-status')).toBeInTheDocument();
+    expect(screen.getByTestId('members-projection-status-roles-badge')).toHaveTextContent('Behind');
+    expect(
+      screen.getByTestId('members-projection-status-scope_grants-badge'),
+    ).toHaveTextContent('Delivered');
+    // REGRESSION (Members/05): the field-config payload STILL carries `config_status` for the
+    // SAM-authored `fields`/`scope`/`mail` rows — the banner must not turn those into projections.
+    expect(screen.queryByTestId('members-projection-status-fields')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('members-projection-status-scope')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('members-projection-status-mail')).not.toBeInTheDocument();
   });
 
-  it('hides the banner when the field-config fetch fails (null)', async () => {
-    await renderEditor({ field_overlay: overlayRow }, null);
-    expect(screen.queryByTestId('members-config-status')).not.toBeInTheDocument();
+  it('hides the banner when the projection status is unavailable (null)', async () => {
+    await renderEditor({ field_overlay: overlayRow }, FIELD_CONFIG, null);
+    expect(screen.queryByTestId('members-projection-status')).not.toBeInTheDocument();
     // authoring still works — the groups table is present
+    expect(screen.getByTestId('members-groups-table')).toBeInTheDocument();
+  });
+
+  it('does not block authoring when the field-config fetch fails', async () => {
+    await renderEditor({ field_overlay: overlayRow }, null);
+    // The banner is an INDEPENDENT best-effort read now, so a field-config failure no longer
+    // decides it; authoring must still be usable.
     expect(screen.getByTestId('members-groups-table')).toBeInTheDocument();
   });
 });

@@ -169,9 +169,12 @@ class _ConfigReaderBase:
         """Return the DELIVERED/LOADED status of the tenant's projected ``config#*`` rows.
 
         Phase 0 step 3 (impact-analysis §2 "No read-side version/staleness surface" / risk
-        #6). The projection is written one-directionally by the Flask-plane ``ProjectionSync``
-        (MySQL → DynamoDB); until now the SAM read side never exposed *what version it is
-        serving*, so a stale or never-delivered config was invisible to the authoring UI. A
+        #6). These ``config#*`` rows are authored DIRECTLY by this module on the SAM plane
+        (``PUT /members/config/{scope,fields,mail}``; Members/02 + 04, steering 38 rule 4) —
+        ``ProjectionSync`` emits ZERO of them, so this is a same-plane read, not a cross-plane
+        delivery. What it still surfaces is *what version the module is serving*, so an absent row
+        (never authored), a direct datastore migration, or a row wedged at an older stamp is
+        visible to the authoring UI instead of silently resolving to defaults. A
         Tenant Admin edits a ``members.*`` param on the Flask plane and has no way to see
         whether that edit has actually been projected (delivered) and is what the module is
         reading (loaded).

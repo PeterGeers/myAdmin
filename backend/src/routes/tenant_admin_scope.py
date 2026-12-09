@@ -21,6 +21,9 @@ the verified context — NEVER a body value; Property 1):
 - ``GET  /api/tenant-admin/scope-dimensions/<module>``         — the enabled scope
   dimensions + canonical values for the current tenant + module, read from the
   projected ``config#scope`` vocabulary (Option B; D4/R5.1), for the picker.
+- ``GET  /api/tenant-admin/projection/status``                 — READ-ONLY delivered-vs-expected
+  status of the tenant's projected record classes (``role#…`` role grants + ``scopegrant#…`` scope
+  grants; Members/05). The sibling of ``POST /projection/resync`` below.
 
 **Module token (path vs stored).** The API path segment is lower-case (s5d serves
 ``members``). The projection builder filters on ``_SCOPEGRANT_MODULE = "MEMBERS"``
@@ -45,6 +48,8 @@ from routes.tenant_admin_users import (
     cognito_client,
     get_user_attribute,
 )
+from services._projection_source import DatabaseSourceProvider
+from services.projection_status_service import get_projection_status
 from services.projection_sync_trigger import get_default_trigger
 from services.scope_vocabulary import load_scope_dimensions
 from services.user_tenant_scope_service import (
@@ -368,3 +373,43 @@ def resync_projection(user_email, user_roles, tenant) -> ResponseReturnValue:
             "removed": removed,
         }
     )
+
+
+# ============================================================================
+# Projection delivered-vs-expected status (Members/05)
+# ============================================================================
+
+
+@tenant_admin_scope_bp.route("/projection/status", methods=["GET"])
+@cognito_required(required_roles=["Tenant_Admin"])
+@tenant_membership_required()
+def projection_status(user_email, user_roles, tenant) -> ResponseReturnValue:
+    """Report the CURRENT tenant's projected-vs-expected record classes (READ-ONLY).
+
+    The sibling of ``POST /projection/resync``: it answers *is the module in sync with the MySQL
+    system of record?* for the two record classes that are actually projected from the Flask plane
+    — per-user role grants (``role#…``) and scope grants (``scopegrant#…``). The SAM-authored
+    ``config#*`` rows are deliberately absent (they are written and read by the same plane, so a
+    "projection" status for them is vacuous — Members/05).
+
+    Read-only by construction: the service issues no MySQL write, no DynamoDB write, and never
+    triggers a sync. The remedy for reported drift stays ``POST /projection/resync``. Tenant comes
+    from the verified context (X-Tenant / JWT), NEVER a body value; a caller without access to it
+    is rejected by the decorator.
+
+    A failure resolving the status is surfaced as a 503 rather than a fabricated 0/0 — the SPA must
+    be able to tell "status unavailable" from "not yet delivered" (Members/05 design §8).
+    """
+    try:
+        status = get_projection_status(
+            tenant, source_provider=DatabaseSourceProvider(DatabaseManager())
+        )
+    except Exception as e:
+        return error_response(
+            e,
+            "Projection status unavailable",
+            status=503,
+            log_context=f"Projection status FAILED for tenant {tenant} by {user_email}",
+        )
+
+    return jsonify({"success": True, "tenant": tenant, **status})

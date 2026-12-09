@@ -1,8 +1,11 @@
 """
-Members config redesign — Phase 0 step 3 (impact-analysis §2 / risk #6): the projected-config
-DELIVERED/LOADED status SURFACES on ``GET /members/field-config`` so the authoring UI can show
-whether a ``members.*`` edit has been projected (delivered) and is what the module reads
-(loaded).
+Members config redesign — Phase 0 step 3 (impact-analysis §2 / risk #6): the config
+loaded-version status SURFACE on ``GET /members/field-config`` so the authoring UI can show
+*which version the module is serving* per ``config#*`` row.
+
+> **Scope note (Members/05):** these ``config#*`` rows are SAM-authored, not projected from Flask
+> (Members/02 + 04). The *projection* status the Tenant Admin banner presents is a different
+> surface — ``role#`` / ``scopegrant#``, served by ``GET /api/tenant-admin/projection/status``.
 
 The READ half ships in ``MembersProjectionReader.get_config_status`` — it resolves each
 projected ``config#*`` row's monotonic ``version`` (or ``None`` when never delivered), covered
@@ -39,6 +42,8 @@ _REPO_ROOT = os.path.dirname(
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+from services import projection_schema as schema
+
 from sam.members.domain.config_status import StaticConfigStatusProvider
 from sam.members.domain.field_resolver import StaticOverlayProvider
 from sam.members.domain.membership_service import MembershipService
@@ -72,7 +77,8 @@ class TestGetFieldConfigSurfacesConfigStatus:
                     "h-dcn": {
                         "scope": 5,
                         "fields": "2026-10-12T09:00:00",
-                        # views + mail intentionally absent → not yet delivered.
+                        # mail intentionally absent → the module has no loaded version yet.
+                        # (`views` is retired — Members/05 T5.2; it is not a config id at all.)
                     }
                 }
             ),
@@ -81,15 +87,16 @@ class TestGetFieldConfigSurfacesConfigStatus:
 
         assert status["scope"] == 5
         assert status["fields"] == "2026-10-12T09:00:00"
-        assert status["views"] is None
         assert status["mail"] is None
+        # The retired config#views row is not reported at all (Members/05 R1.3/5.2).
+        assert "views" not in status
 
     def test_config_status_defaults_all_none_with_no_provider_wired(self, repo):
         """Empty-is-valid: a service built with NO provider reports every id un-delivered."""
         service = MembershipService(repo, overlay_provider=StaticOverlayProvider({}))
         status = service.get_field_config("h-dcn")["config_status"]
 
-        assert status == {"scope": None, "fields": None, "views": None, "mail": None}
+        assert status == {"scope": None, "fields": None, "mail": None}
 
     def test_config_status_is_per_tenant(self, repo):
         """Status is resolved per the verified tenant_id — no cross-tenant bleed."""
@@ -109,7 +116,7 @@ class TestGetFieldConfigSurfacesConfigStatus:
             repo,
             overlay_provider=StaticOverlayProvider({}),
             config_status_provider=StaticConfigStatusProvider(
-                {"h-dcn": {"scope": 1, "fields": 2, "views": 3, "mail": 4}}
+                {"h-dcn": {"scope": 1, "fields": 2, "mail": 4}}
             ),
         )
         dumped = json.dumps(service.get_field_config("h-dcn"))
@@ -138,4 +145,37 @@ class TestEdgeConfigStatusProviderSeam:
     def test_default_edge_provider_is_wired_into_the_service(self):
         """The module-level config-status provider satisfies the ConfigStatusProvider seam."""
         assert hasattr(app._CONFIG_STATUS_PROVIDER, "get_config_status")
+
+
+class TestConfigStatusIdSet:
+    """The static provider's id set must equal the ids the REAL reader reports (Members/05 T3.3).
+
+    ``config#views`` was retired (Phase 2 R5.3/R5.5); a static provider that still lists it could
+    make a test render a row the deployed module can never produce. Pinning the two sets to each
+    other and to ``projection_schema`` keeps the seam honest.
+    """
+
+    def test_static_ids_are_the_three_sam_authored_config_rows(self):
+        assert StaticConfigStatusProvider._CONFIG_IDS == (
+            schema.CONFIG_ID_SCOPE,
+            schema.CONFIG_ID_FIELDS,
+            schema.CONFIG_ID_MAIL,
+        )
+
+    def test_static_ids_never_include_the_retired_views_row(self):
+        assert schema.CONFIG_ID_VIEWS not in StaticConfigStatusProvider._CONFIG_IDS
+
+    def test_static_ids_match_what_the_reader_reports(self):
+        from sam.members.repository.projection_config_reader import (
+            MembersProjectionReader,
+        )
+        from sam.tests.test_members_projection_reader import FakeTable
+
+        status = MembersProjectionReader(table=FakeTable()).get_config_status("h-dcn")
+        assert tuple(status) == StaticConfigStatusProvider._CONFIG_IDS
+
+    def test_static_provider_still_emits_a_complete_status_for_an_unknown_tenant(self):
+        """Empty-is-valid: every id present, all ``None`` — the SPA can render a row per id."""
+        status = StaticConfigStatusProvider().get_config_status("unconfigured")
+        assert status == {"scope": None, "fields": None, "mail": None}
         assert callable(app._CONFIG_STATUS_PROVIDER.get_config_status)

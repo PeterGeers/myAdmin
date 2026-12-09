@@ -8,6 +8,7 @@ serving), the application app, and member analytics. Numbered prefixes indicate 
 
 | Spec | Status | Description | Link |
 | --- | --- | --- | --- |
+| 05 - projection-status-banner-truth | In Progress *(docs done; release gates open)* | The projection-status banner tells the truth: drop the SAM-authored `config#*` rows (Veldoverlay / Scope-dimensies / E-mail) that have had zero Flask projection since spec 04, and report the two genuinely projected record classes — `role#` (user-tenant roles) and `scopegrant#` (scope grants) — as expected-vs-delivered drift. | [05 - projection-status-banner-truth](05%20-%20projection-status-banner-truth) |
 | 04 - config-builder-end-of-band-cleanup | Complete *(done)* | End-of-band removal of the near-dead Flask `config#*` projection builders + their spent migrations/tests, the `choices` fallback (→ `options`-only), and the now-moot authorship guard; PROD `members` MySQL params retired to DDB. | [_archive/04 - config-builder-end-of-band-cleanup](_archive/04%20-%20config-builder-end-of-band-cleanup) |
 | 01 - members-config-projection-and-cleanup | Complete *(done)* | Members config projection and cleanup. | [_archive/01 - members-config-projection-and-cleanup](_archive/01%20-%20members-config-projection-and-cleanup) |
 | 02 - members-config-sam-owned-write-path | Complete *(done)* | SAM-owned write path for members config. | [_archive/02 - members-config-sam-owned-write-path](_archive/02%20-%20members-config-sam-owned-write-path) |
@@ -36,5 +37,6 @@ serving), the application app, and member analytics. Numbered prefixes indicate 
 
 Active-vs-completed placement and archiving follow steering
 [`40-spec-workflow.md`](../../steering/40-spec-workflow.md) §"Spec tree, areas and status".
-Every spec in this area is now complete and archived under `_archive/` (nothing active here).
+Spec `05 - projection-status-banner-truth` is the one **active** spec here (Draft, not started);
+every earlier spec is complete and archived under `_archive/`.
 The tree index is [`.kiro/specs/README.md`](../README.md).

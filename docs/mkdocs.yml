@@ -128,6 +128,7 @@ nav:
         - Tenant Beheer:
                   - Overzicht: tenant-admin/index.md
                   - Instellingen: tenant-admin/tenant-settings.md
+                  - Ledenconfiguratie: tenant-admin/members-config.md
                   - Draaitabelmodellen: tenant-admin/pivot-views.md
                   - Sjabloonbeheer: tenant-admin/template-management.md
                   - Afzender verifiëren: tenant-admin/sender-verification.md
