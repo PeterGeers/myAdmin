@@ -1,7 +1,7 @@
 # Backlog candidate — GRADUATED
 
 **Status:** GRADUATED (2026-12-09) →
-`.kiro/specs/Common/Frameworks/test-maintenance-framework/scoped-runner-plane-safe-selection/`.
+`.kiro/specs/Common/Frameworks/test-maintenance-framework/_archive/scoped-runner-plane-safe-selection/`.
 The plan (requirements / design / tasks, decisions **D1–D6**) now lives in that spec — this file is
 kept only as the historical origin plus the evidence the spec was built from. **Do not edit the plan
 here**; the single source is the spec.

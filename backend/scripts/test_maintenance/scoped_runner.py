@@ -11,7 +11,7 @@ expanded into its sibling directory's tests.
 
 Supersedes Requirement 3.5 of the Test Maintenance Framework (the old "run
 everything in the changed file's directory" fallback).  Spec:
-``.kiro/specs/Common/Frameworks/test-maintenance-framework/scoped-runner-plane-safe-selection/``.
+``.kiro/specs/Common/Frameworks/test-maintenance-framework/_archive/scoped-runner-plane-safe-selection/``.
 
 Backend tests are executed via ``pytest``; frontend tests via
 ``npx vitest --related``.  Only stdlib + :mod:`dependency_mapper` dependencies

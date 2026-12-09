@@ -1,8 +1,7 @@
 # Tasks Document — Scoped runner: plane-safe selection & honest exit codes
 
-**Status:** Complete — Phase 0 gates **all closed 2026-12-09**, contract **v1 frozen**;
-**Phases 1–6 complete** (T1.1–T6.5); only **T6.6** (post-ship archive) is open. Evidence:
-`## Reproduction evidence`, `## Completion`.
+**Status:** Complete & **archived** 2026-12-09 (shipped in `2b788d7e`, PR #344). Phase 0–6 all
+closed (contract v1 frozen); evidence: `## Reproduction evidence`, `## Completion`.
 **Source of truth for behaviour:** `requirements.md` (Req 1–5) and `design.md` (§3 selection,
 §4 CLI/exit codes, **D1–D6**).
 **Plane legend:** **FL** = Flask/MySQL-plane *tooling* (`backend/scripts/test_maintenance/**`), **SAM**
@@ -271,8 +270,8 @@ warning. Verified live: `plane=sam selected=1 executed=30 passed=30 failed=0 rc=
 - [x] **T6.5** Completion bookkeeping — **document statuses only.** `requirements.md`, `design.md` and
   this file now read `Complete`; `.config.kiro` **stays `active`** and the folder is **not archived**,
   because archiving is the post-release step (steering 40: "do it once the release has shipped").
-- [ ] **T6.6** **(post-ship, open)** Flip `.config.kiro` `status` to `done` and `git mv` this folder to
-  `_archive/` per steering 40, once the change ships.
+- [x] **T6.6** **(post-ship)** Flipped `.config.kiro` `status` to `done` and `git mv`-ed this folder to
+  `_archive/` (steering 40) on 2026-12-09, after `test -> main` shipped (`2b788d7e`, PR #344).
 
 ## Reproduction evidence
 
@@ -400,5 +399,5 @@ invocation) cannot recur. Selection is plane-partitioned, each plane runs in its
 own `pytest.ini`, a source change without a map is refused with the fix command, and a
 collection/tooling error is reported as exit `2` — never as a failing test.
 
-**Post-ship only (T6.6):** set `.config.kiro` `"status": "done"` and `git mv` this folder to
-`_archive/` (steering 40). Until then the spec stays `active` in place.
+**Post-ship (T6.6) — done 2026-12-09:** `.config.kiro` is `"status": "done"` and this folder lives
+in `_archive/` (steering 40), after the `test -> main` promotion (`2b788d7e`, PR #344).

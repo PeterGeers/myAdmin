@@ -1,7 +1,7 @@
 # Design Document — Scoped runner: plane-safe selection & honest exit codes
 
-**Status:** Complete — D1–D6 approved, contract **v1 frozen** (§4), all phases implemented and
-validated 2026-12-09 (evidence in `tasks.md` → `## Completion`).
+**Status:** Complete & **archived** 2026-12-09 — D1–D6 approved, contract **v1 frozen** (§4), all
+phases implemented and validated (evidence in `tasks.md` → `## Completion`).
 **Parent:** `.kiro/specs/Common/Frameworks/test-maintenance-framework/` (Requirement 3.5 re-scoped here).
 
 ## 1. Architecture and data flow
