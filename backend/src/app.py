@@ -89,6 +89,7 @@ from routes.zzp_routes import zzp_bp
 from routes.zzp_time_routes import zzp_time_bp
 from routes.zzp_trip_import_export_routes import zzp_trip_io_bp
 from routes.zzp_trip_routes import zzp_trip_bp
+from runtime_flags import resolve_debug_flag
 from scalability_routes import scalability_bp
 from security_audit import SecurityAudit, register_security_endpoints
 from services.admin_surface_registry import validate_admin_surface_registry
@@ -721,7 +722,11 @@ if __name__ == "__main__":
     # Get host from environment variable, default to 0.0.0.0 for Docker
     host = os.getenv("FLASK_RUN_HOST", "0.0.0.0")
     port = int(os.getenv("FLASK_RUN_PORT", "5000"))
-    debug = os.getenv("FLASK_DEBUG", "true").lower() == "true"
+    # Fail closed: FLASK_DEBUG defaults to OFF and a production environment name
+    # forces it off, so a forgotten env var can never start the Werkzeug
+    # interactive debugger on 0.0.0.0 (security-assessment-2026-12-08, task 2 /
+    # RT-5). Production does not use this path — Railway runs waitress.
+    debug = resolve_debug_flag()
 
     print(f"Starting Flask on {host}:{port} (debug={debug})")
     app.run(debug=debug, port=port, host=host, threaded=True)

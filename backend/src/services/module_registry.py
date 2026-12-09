@@ -55,6 +55,8 @@ import functools
 import logging
 import os
 
+from domain_errors import ValidationError
+
 # NOTE: `flask` is imported LAZILY inside the two functions that use it
 # (`module_required` / `activate_module` -> both use `jsonify` only on the Flask
 # request path). Keeping it off the module top level lets non-Flask carriers
@@ -484,7 +486,7 @@ def activate_module(
 
     for dep in module_def.get("depends_on", []):
         if not has_module(db, tenant, dep):
-            raise ValueError(
+            raise ValidationError(
                 f"Module '{dep}' must be active before enabling '{module_name}'"
             )
 

@@ -88,24 +88,34 @@ build-PreTokenGenLayer:
 		--exclude 'template.yaml' --exclude 'layer' --exclude 'function' \
 		"$(SAM_SRC)/pretokengen/" "$(ARTIFACTS_DIR)/python/sam/pretokengen/"
 	# --- the shared auth closure the handler imports (least-surface) -----------
-	# cognito_utils: _normalize_tenants_claim + ROLE_PERMISSIONS (stdlib only).
+	# cognito_utils: _normalize_tenants_claim + ROLE_PERMISSIONS. NOT stdlib-only: since
+        # cbb6c18a it imports auth.cognito_base64 + auth.cognito_responses + auth.cognito_roles,
+        # so those three MUST be vendored alongside it (they are, below).
 	# entitlement_claim_codec: CLAIM_NAME + encode_entitlements (stdlib only).
 	# entitlement_resolver: resolve_entitlement (imports only auth.cognito_utils).
-	# These 3 files are the FULL auth.* closure the handler touches.
+	# These 6 files are the FULL auth.* closure the handler touches; all six are REQUIRED.
+        # Omitting the three helpers is what broke TEST login on 2026-12-09
+        # ("No module named 'auth.cognito_base64'").
 	cp "$(AUTH)/cognito_utils.py"           "$(ARTIFACTS_DIR)/python/auth/cognito_utils.py"
 	cp "$(AUTH)/entitlement_claim_codec.py" "$(ARTIFACTS_DIR)/python/auth/entitlement_claim_codec.py"
 	cp "$(AUTH)/entitlement_resolver.py"    "$(ARTIFACTS_DIR)/python/auth/entitlement_resolver.py"
+	cp "$(AUTH)/cognito_base64.py"          "$(ARTIFACTS_DIR)/python/auth/cognito_base64.py"
+	cp "$(AUTH)/cognito_responses.py"       "$(ARTIFACTS_DIR)/python/auth/cognito_responses.py"
+	cp "$(AUTH)/cognito_roles.py"           "$(ARTIFACTS_DIR)/python/auth/cognito_roles.py"
 	printf '"""Vendored auth shim: only the entitlement resolver/codec + cognito_utils closure is shipped in the PreTokenGen layer."""\n' \
 		> "$(ARTIFACTS_DIR)/python/auth/__init__.py"
 	# --- the shared services the handler + reader import (least-surface) -------
 	# dynamodb_client: fail-fast boto3 client. projection_schema: key shape +
 	# table resolver (imports services.dynamodb_client). module_registry:
 	# MODULE_REGISTRY (flask is lazy-imported inside its Flask-only functions, so
-	# importing the module here needs no Flask). These 3 files are the full
+	# importing the module here needs no Flask). module_registry also imports the
+        # top-level backend/src/domain_errors.py module (pure stdlib), vendored at
+        # python/domain_errors.py. These 4 files are the full
 	# services.* closure the module touches.
 	cp "$(SERVICES)/dynamodb_client.py"   "$(ARTIFACTS_DIR)/python/services/dynamodb_client.py"
 	cp "$(SERVICES)/projection_schema.py" "$(ARTIFACTS_DIR)/python/services/projection_schema.py"
 	cp "$(SERVICES)/module_registry.py"   "$(ARTIFACTS_DIR)/python/services/module_registry.py"
+	cp "$(REPO_ROOT)/backend/src/domain_errors.py" "$(ARTIFACTS_DIR)/python/domain_errors.py"
 	printf '"""Vendored services shim: only dynamodb_client / projection_schema / module_registry are shipped in the PreTokenGen layer."""\n' \
 		> "$(ARTIFACTS_DIR)/python/services/__init__.py"
 	# --- install the shared auth runtime deps (PyJWT / cryptography / requests) -

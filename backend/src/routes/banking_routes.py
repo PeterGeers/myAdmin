@@ -117,7 +117,7 @@ def banking_save_transactions(
 
     except ClosedPeriodError as e:
         print(f"Closed period error: {e}", flush=True)
-        return jsonify({"success": False, "error": str(e)}), 400
+        return jsonify({"success": False, "error": e.message}), 400
 
 
 @banking_bp.route("/api/banking/lookups", methods=["GET"])
@@ -264,7 +264,7 @@ def banking_update_mutatie(
 
     except ClosedPeriodError as e:
         print(f"Closed period error: {e}", flush=True)
-        return jsonify({"success": False, "error": str(e)}), 400
+        return jsonify({"success": False, "error": e.message}), 400
 
 
 @banking_bp.route("/api/banking/insert-mutatie", methods=["POST"])
@@ -316,7 +316,7 @@ def banking_insert_mutatie(
 
     except ClosedPeriodError as e:
         print(f"Closed period error: {e}", flush=True)
-        return jsonify({"success": False, "error": str(e)}), 400
+        return jsonify({"success": False, "error": e.message}), 400
 
 
 @banking_bp.route("/api/banking/check-accounts", methods=["GET"])

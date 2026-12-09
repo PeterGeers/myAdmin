@@ -13,6 +13,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
+from domain_errors import ValidationError
+
 logger = logging.getLogger(__name__)
 
 MAX_DATE = date(9999, 12, 31)
@@ -109,7 +111,7 @@ class TaxRateService:
             effective_to = MAX_DATE
 
         if effective_from > effective_to:
-            raise ValueError(
+            raise ValidationError(
                 f"effective_from ({effective_from}) must be <= effective_to ({effective_to})"
             )
 

@@ -15,6 +15,11 @@ from auth.cognito_utils import cognito_required
 from auth.tenant_context import get_current_tenant
 from routes.error_responses import error_response
 from services.email_log_service import EmailLogService
+from services.sns_message_verifier import (
+    SnsVerificationError,
+    confirm_subscription,
+    verify_sns_message,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,30 +67,46 @@ def ses_notification_webhook() -> ResponseReturnValue:
     Receive SES delivery notifications via SNS.
 
     SNS sends three types of messages:
-    1. SubscriptionConfirmation — auto-confirm the subscription
+    1. SubscriptionConfirmation — confirm the subscription (allow-listed URL only)
     2. Notification — delivery/bounce/complaint event from SES
     3. UnsubscribeConfirmation — ignored
 
-    This endpoint is public (no auth) because SNS cannot send JWT tokens.
-    Security: validates the SNS message signature via the x-amz-sns headers.
+    This endpoint is public (no auth) because SNS cannot send JWT tokens, so its
+    authenticity is established from the request itself by
+    ``services.sns_message_verifier.verify_sns_message`` — the SNS signature over
+    the canonical string verified against the AWS signing certificate at
+    ``SigningCertURL``, the AWS-host allowlist, and (when ``SES_SNS_TOPIC_ARN`` is
+    configured) the topic ARN.
+
+    Status codes:
+        401 — the message could not be verified (unsigned, forged, foreign host,
+              unknown type, or not JSON). Rejected before any state is touched.
+        200 — verified. A *verified* message whose processing fails still answers
+              200, because a non-2xx makes SNS retry the delivery.
     """
     try:
-        # SNS sends JSON with content-type text/plain
         message = json.loads(request.data)
-        msg_type = request.headers.get("x-amz-sns-message-type", "")
+    except (ValueError, TypeError):
+        logger.warning("SES webhook rejected: body is not valid JSON")
+        return jsonify({"status": "rejected"}), 401
 
-        # Auto-confirm SNS subscription
-        if msg_type == "SubscriptionConfirmation":
-            subscribe_url = message.get("SubscribeURL")
-            if subscribe_url:
-                import urllib.request
+    try:
+        message_type = verify_sns_message(
+            message,
+            header_message_type=request.headers.get("x-amz-sns-message-type"),
+        )
+    except SnsVerificationError as exc:
+        logger.warning("SES webhook rejected: %s", exc)
+        return jsonify({"status": "rejected"}), 401
 
-                urllib.request.urlopen(subscribe_url)
+    # --- Verified from here on: only AWS-signed traffic reaches the handling ---
+    try:
+        if message_type == "SubscriptionConfirmation":
+            if confirm_subscription(message):
                 logger.info("SNS subscription confirmed")
             return jsonify({"status": "subscribed"}), 200
 
-        # Process SES notification
-        if msg_type == "Notification":
+        if message_type == "Notification":
             ses_message = json.loads(message.get("Message", "{}"))
             notification_type = ses_message.get("notificationType", "").lower()
             mail = ses_message.get("mail", {})
@@ -116,7 +137,7 @@ def ses_notification_webhook() -> ResponseReturnValue:
                 status=status,
                 error_message=error_message,
             )
-            logger.info(f"SES {status} for message {ses_message_id}")
+            logger.info("SES %s for message %s", status, ses_message_id)
 
         return jsonify({"status": "ok"}), 200
 

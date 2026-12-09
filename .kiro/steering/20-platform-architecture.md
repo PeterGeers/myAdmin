@@ -74,8 +74,9 @@ separate trunk). Tenanted capability is governed by MySQL keyed by `administrati
 
 1. **Register** in `MODULE_REGISTRY`. 2. **Entitle** via `tenant_modules`. 3. **Authorize** from the
 VERIFIED token — a Lambda never queries MySQL per request (entitlement is projected into the token;
-tenant governance is projected read-only into DynamoDB). 4. **Scope** by `tenant_id` + IAM
-`LeadingKeys`. Full contract:
+tenant governance is projected read-only into DynamoDB). 4. **Scope** by the `tenant_id` partition key
+in the repository — structural only, there is NO IAM `LeadingKeys` backstop (`23`/`35`). Full
+contract:
 `.kiro/specs/Common/Serverless-applications/multi-tenant/s1-prepare-platform/module-contract.md`.
 
 ### Governance rules for this evolution
@@ -86,9 +87,10 @@ tenant governance is projected read-only into DynamoDB). 4. **Scope** by `tenant
   projection), never a request-time MySQL query from a Lambda.
 - **The MySQL→DynamoDB projection is one-directional** (`governance_projection`, `eu-west-1`,
   `PAY_PER_REQUEST`, outside CFN with retain/human-only deletion): the sync is the SOLE writer (zero
-  MySQL writes); monotonic `version` + conditional idempotent re-runs; `tenant_id` + `LeadingKeys` is
-  the boundary; modules READ their own partition; staleness bounded by triggers + a reconcile
-  backstop; readers invalidate on `version`. Detail: `s3-claims-and-projection/`.
+  MySQL writes); monotonic `version` + conditional idempotent re-runs; the `tenant_id` partition key is
+  the boundary (pinned in the repository — no IAM backstop); modules READ their own partition;
+  staleness bounded by triggers + a reconcile backstop; readers invalidate on `version`. Detail:
+  `s3-claims-and-projection/`.
 - **Entitlement is projected into the token at issuance** (never read per request): a Cognito V2
   Pre-Token-Generation Lambda computes per-tenant entitlement (roles ∩ active modules, via
   `backend/src/auth/entitlement_resolver.py`) and stamps a versioned `custom:entitlements` claim

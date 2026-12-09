@@ -560,3 +560,114 @@ def test_field_config_response_over_real_fixture_carries_no_raw_storage_shape_ke
         "Leaked key(s):\n"
         + "\n".join(f"  - at `{path}`: {key!r}" for path, key in sorted(leaked))
     )
+# ════════════════════════════════════════════════════════════════════════════════════
+# Whole-plane boundary: NO sam module outside a data-access layer touches DynamoDB
+# (security-assessment-2026-12-08, task 6 — the INTERIM control for risk R2/RT-2).
+#
+# WHY THIS SECTION EXISTS
+# -----------------------
+# The guard above covers `handler*/router*` modules. That is not the whole surface: a
+# `services/` or `domain/` module that grew its own boto3 client would reach DynamoDB
+# with the SAME cross-tenant consequence, and nothing would catch it. Because the
+# deployed IAM carries no `dynamodb:LeadingKeys` condition (the single shared Members
+# principal — risk S1/R2), isolation is structural: "the repository is the only
+# DynamoDB touch-point" is a CODE invariant, so it needs a code-level guard over the
+# whole plane, not just the edge.
+#
+# Named data-access layers are allowlisted EXPLICITLY (one justification each) rather
+# than silently skipped — the point is to keep the exception list auditable and short.
+# ════════════════════════════════════════════════════════════════════════════════════
+
+#: Relative path fragment -> why this module is allowed to hold boto3.
+DATA_ACCESS_ALLOWLIST = {
+    os.path.join("members", "repository"): (
+        "The Members module's repository — the ONLY DynamoDB touch-point for that "
+        "module (steering 35 rule 5): tenant_id PK scoping lives here."
+    ),
+    os.path.join("pretokengen", "projection_governance_reader.py"): (
+        "The pretokengen Lambda's read-only data-access layer for the governance "
+        "projection (ADR 0006). It is that Lambda's repository equivalent: it reads one "
+        "tenant partition and never writes."
+    ),
+    os.path.join("members", "migration"): (
+        "One-off, operator-run DynamoDB backfills/backups (hdcn backfill, functional-group "
+        "LIST->MAP, catalog->field-options). They deliberately `scan()` the whole table "
+        "and `put_item()` whole rows, which is exactly what a backfill must do and what "
+        "the tenant-scoped repository must NOT do. Never on a request path, never "
+        "imported by a handler — see test_no_handler_or_router_touches_dynamodb_directly."
+    ),
+}
+
+
+def _is_allowlisted_data_access(relpath):
+    """True when ``relpath`` is a declared data-access layer (see the allowlist above)."""
+    normalised = relpath.replace("/", os.sep)
+    return any(fragment in normalised for fragment in DATA_ACCESS_ALLOWLIST)
+
+
+def _iter_sam_sources_outside_data_access():
+    """Yield (relpath, abspath) for every SAM source module that is NOT data access.
+
+    Skips build output, caches, the test tree itself, and the allowlisted data-access
+    layers. Everything else — handler, router, service, domain, adapters, shared —
+    must be DynamoDB-free.
+    """
+    for dirpath, dirnames, filenames in os.walk(_SAM_ROOT):
+        dirnames[:] = [
+            d
+            for d in dirnames
+            if d not in (".aws-sam", "__pycache__", ".pytest_cache", "tests")
+        ]
+        for name in filenames:
+            if not name.endswith(".py"):
+                continue
+            abspath = os.path.join(dirpath, name)
+            relpath = os.path.relpath(abspath, _REPO_ROOT)
+            if _is_allowlisted_data_access(relpath):
+                continue
+            yield relpath, abspath
+
+
+def test_sam_sources_outside_data_access_are_discovered():
+    """Sanity: the wide scan really finds modules (guards against a vacuous pass)."""
+    found = {relpath for relpath, _ in _iter_sam_sources_outside_data_access()}
+
+    assert found, (
+        "Expected to discover SAM modules outside the data-access allowlist, but found "
+        "none — the whole-plane boundary guard would pass vacuously."
+    )
+    # A domain module must be in scope: those are precisely the layers the
+    # handler-only guard above does not cover.
+    assert any(
+        os.path.join("members", "domain") in p.replace("/", os.sep) for p in found
+    ), f"members/domain modules not discovered; found: {sorted(found)}"
+
+
+def test_no_sam_module_outside_data_access_touches_dynamodb_directly():
+    """No SAM module outside a data-access layer may import boto3 or call DynamoDB.
+
+    Risk R2 / attack path RT-2 (security-assessment-2026-12-08): the deployed IAM has no
+    ``dynamodb:LeadingKeys`` backstop, so a module that formats its own DynamoDB keys
+    can reach another tenant's partition and nothing else would stop it. If this fails,
+    move the access DOWN into the module's repository — do NOT add the offender to
+    ``DATA_ACCESS_ALLOWLIST`` unless it genuinely is that module's data-access layer, and
+    say why in the justification.
+    """
+    all_violations = {}
+    for relpath, abspath in _iter_sam_sources_outside_data_access():
+        with open(abspath, "r", encoding="utf-8") as fh:
+            source = fh.read()
+        module_violations = _scan_module_for_violations(relpath, source)
+        if module_violations:
+            all_violations[relpath] = module_violations
+
+    assert not all_violations, (
+        "Every SAM module outside a data-access layer must be DynamoDB-free — the "
+        "repository (or the module's declared reader) is the sole touch-point, and the "
+        "IAM has no LeadingKeys backstop to catch a mistake (risk R2 / RT-2). Move the "
+        "offending access down into the repository. Offenders:\n"
+        + "\n".join(
+            f"  - {relpath}:\n" + "\n".join(f"      * {v}" for v in violations)
+            for relpath, violations in sorted(all_violations.items())
+        )
+    )

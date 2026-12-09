@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from botocore.exceptions import ClientError
 from ulid import ULID
 
+from domain_errors import ValidationError
 from services.media_asset.base import _mas_boto3, _maslog
 
 
@@ -34,13 +35,13 @@ class HelpersMixin:
         env_var = self.CATEGORY_BUCKETS.get(category)
         if env_var is None:
             valid_categories = ", ".join(sorted(self.CATEGORY_BUCKETS.keys()))
-            raise ValueError(
+            raise ValidationError(
                 f"Unknown category '{category}'. Valid categories: {valid_categories}"
             )
 
         bucket = os.environ.get(env_var)
         if not bucket:
-            raise ValueError(
+            raise ValidationError(
                 f"Environment variable '{env_var}' is not set "
                 f"(required for category '{category}')"
             )
@@ -85,7 +86,7 @@ class HelpersMixin:
         """
         # AC 7: Check empty file
         if not file_data:
-            raise ValueError(
+            raise ValidationError(
                 "A file is required. The upload contained no file or an empty file body."
             )
 
@@ -104,7 +105,7 @@ class HelpersMixin:
                 f"{mt}: {', '.join(sorted(rules['extensions']))}"
                 for mt, rules in self.MEDIA_TYPES.items()
             )
-            raise ValueError(
+            raise ValidationError(
                 f"Unsupported file type '{ext}'. Allowed types — {allowed_summary}"
             )
 
@@ -122,7 +123,7 @@ class HelpersMixin:
         if len(file_data) > max_size:
             max_mb = max_size / (1024 * 1024)
             file_mb = len(file_data) / (1024 * 1024)
-            raise ValueError(
+            raise ValidationError(
                 f"File size ({file_mb:.1f} MB) exceeds the {max_mb:.0f} MB "
                 f"limit for media type '{detected_media_type}'."
             )
@@ -149,7 +150,7 @@ class HelpersMixin:
         detected_mime = self._detect_mime_from_bytes(file_data)
 
         if detected_mime is None:
-            raise ValueError(
+            raise ValidationError(
                 f"File content does not match any known format for "
                 f"media type '{media_type}'. The file may be corrupted or "
                 f"the extension '{ext}' does not match the actual content."
@@ -158,7 +159,7 @@ class HelpersMixin:
         # Cross-check: detected MIME should match the media type's expected prefixes
         expected_prefixes = self.MEDIA_TYPES[media_type]["mime_prefixes"]
         if not any(detected_mime.startswith(prefix) for prefix in expected_prefixes):
-            raise ValueError(
+            raise ValidationError(
                 f"File content detected as '{detected_mime}' does not match "
                 f"the expected type for extension '{ext}' "
                 f"(expected: {', '.join(expected_prefixes)}). "
@@ -225,7 +226,7 @@ class HelpersMixin:
                 marker in text
                 for marker in ["<html", "<!doctype", "<head", "<body", "<div"]
             ):
-                raise ValueError(
+                raise ValidationError(
                     "File with .html extension does not appear to contain valid HTML content."
                 )
             return "text/html"
@@ -236,7 +237,7 @@ class HelpersMixin:
             except Exception:
                 text = ""
             if not text or text[0] not in ("{", "["):
-                raise ValueError(
+                raise ValidationError(
                     "File with .json extension does not appear to contain valid JSON content."
                 )
             return "application/json"
@@ -265,7 +266,7 @@ class HelpersMixin:
             text = ""
 
         if not any(marker in text for marker in ["<svg", "<?xml"]):
-            raise ValueError(
+            raise ValidationError(
                 "File with .svg extension does not appear to contain valid SVG content."
             )
         return "image/svg+xml"

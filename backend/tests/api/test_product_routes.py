@@ -10,6 +10,7 @@ Reference: .kiro/specs/code-quality-fixes-2026-06/tasks.md
 import pytest
 import json
 from unittest.mock import patch, MagicMock
+from domain_errors import ValidationError
 
 
 @pytest.fixture
@@ -253,7 +254,7 @@ class TestCreateProduct:
         """ValueError from service returns 400."""
         mock_service = MagicMock()
         mock_get_service.return_value = mock_service
-        mock_service.create_product.side_effect = ValueError("Name is required")
+        mock_service.create_product.side_effect = ValidationError("Name is required")
 
         response = client.post(
             '/api/products',
@@ -337,7 +338,7 @@ class TestUpdateProduct:
         """ValueError from service returns 400."""
         mock_service = MagicMock()
         mock_get_service.return_value = mock_service
-        mock_service.update_product.side_effect = ValueError("Invalid price")
+        mock_service.update_product.side_effect = ValidationError("Invalid price")
 
         response = client.put(
             '/api/products/1',
@@ -399,7 +400,7 @@ class TestDeleteProduct:
         """ValueError from service returns 400."""
         mock_service = MagicMock()
         mock_get_service.return_value = mock_service
-        mock_service.soft_delete_product.side_effect = ValueError(
+        mock_service.soft_delete_product.side_effect = ValidationError(
             "Product not found"
         )
 

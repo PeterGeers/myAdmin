@@ -14,7 +14,7 @@ from flask.typing import ResponseReturnValue
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
 from routes import media_asset_routes as pkg
-from routes.error_responses import error_response
+from routes.error_responses import error_response, value_error_response
 
 logger = logging.getLogger(__name__)
 
@@ -82,8 +82,7 @@ def upload_asset(user_email, user_roles, tenant, user_tenants) -> ResponseReturn
 
     except ValueError as e:
         # Deliberate, caller-safe validation message (not a stack trace).
-        validation_message = str(e)
-        return jsonify({"success": False, "error": validation_message}), 400
+        return value_error_response(e)
     except Exception as e:
         return error_response(
             e,

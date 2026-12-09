@@ -185,7 +185,16 @@ def provision_signup(user_email, user_roles) -> ResponseReturnValue:
             "plan": "trial",
         }
         if cognito_error:
-            response["cognito_warning"] = cognito_error
+            # `_update_cognito_tenants` returns exception text, which carries internals
+            # (SDK error strings, pool ids). Log it server-side and serve a generic
+            # warning so the caller still knows the linkage failed (steering 30 /
+            # py/stack-trace-exposure).
+            logger.error(
+                "Cognito tenant linkage failed for %s",
+                admin_name,
+                exc_info=cognito_error,
+            )
+            response["cognito_warning"] = "Cognito tenant linkage update failed"
         if prov_results.get("warnings"):
             response["warnings"] = prov_results["warnings"]
         if "initial_admin" in prov_results:

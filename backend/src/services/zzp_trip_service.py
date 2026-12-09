@@ -22,6 +22,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, ClassVar
 
+from domain_errors import ValidationError
 from services.field_config_mixin import FieldConfigMixin
 from services.zzp_trip_calculation_service import TripCalculationService
 from services.zzp_trip_crud_service import TripCrudService
@@ -224,7 +225,7 @@ class TripService(FieldConfigMixin):
         """
         valid_categories = self.get_trip_categories(tenant)
         if category not in valid_categories:
-            raise ValueError(
+            raise ValidationError(
                 f"Invalid trip_category '{category}'. "
                 f"Must be one of: {', '.join(valid_categories)}"
             )
@@ -236,7 +237,7 @@ class TripService(FieldConfigMixin):
             (int(vehicle_id), tenant),
         )
         if not rows:
-            raise ValueError(f"Vehicle {vehicle_id} not found for this tenant")
+            raise ValidationError(f"Vehicle {vehicle_id} not found for this tenant")
 
     @staticmethod
     def _parse_date(value: Any) -> date:
@@ -252,10 +253,10 @@ class TripService(FieldConfigMixin):
             try:
                 return datetime.strptime(value, "%Y-%m-%d").date()
             except (ValueError, TypeError):
-                raise ValueError(
+                raise ValidationError(
                     f"Invalid trip_date format: '{value}'. Expected YYYY-MM-DD."
                 )
-        raise ValueError(f"Invalid trip_date type: {type(value).__name__}")
+        raise ValidationError(f"Invalid trip_date type: {type(value).__name__}")
 
     @staticmethod
     def _format_trip(row: dict) -> dict:

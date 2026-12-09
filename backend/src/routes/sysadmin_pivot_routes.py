@@ -21,7 +21,7 @@ from flask.typing import ResponseReturnValue
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
 from database import DatabaseManager
-from routes.error_responses import error_response
+from routes.error_responses import error_response, value_error_response
 from services.parameter_service import ParameterService
 from services.pivot_service import derive_columns_from_schema
 
@@ -310,7 +310,7 @@ def update_datasources(
         return jsonify({"success": True})
 
     except ValueError as e:
-        return jsonify({"success": False, "error": str(e)}), 400
+        return value_error_response(e)
     except Exception as e:
         logger.error("Error updating pivot datasources: %s", e)
         return error_response(e, "Pivot admin request failed", status=500)

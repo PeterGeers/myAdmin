@@ -35,9 +35,10 @@ can reuse them. They are context, not new requirements.
   tenants, it never grants one). The resolved `tenant_id` is the record's only tenant
   source.
 - **Tenant isolation (steering `39-backend-data-access-sam-dynamodb.md`).** `tenant_id`
-  partition key + IAM `LeadingKeys`; no cross-tenant `scan`; resource name resolves
-  fail-fast from an env var with no default; the repository returns a resolved domain view
-  and never leaks raw record shape across its boundary.
+  partition key, repository-pinned (**no IAM `LeadingKeys` backstop** — it is an undeployed
+  plan; structural isolation only, see `23` §Tenant keys); no cross-tenant `scan`; resource
+  name resolves fail-fast from an env var with no default; the repository returns a resolved
+  domain view and never leaks raw record shape across its boundary.
 - **Media/attachments.** The existing media-asset subsystem (`MediaAssetService`,
   `backend/src/services/media_asset/`) lives on the **Flask/MySQL plane**: it is keyed by
   `administration` (not `tenant_id`), stores to S3 via an entity-type registry, and tracks

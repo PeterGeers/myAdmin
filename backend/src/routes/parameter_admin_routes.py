@@ -16,7 +16,7 @@ from flask.typing import ResponseReturnValue
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
 from database import DatabaseManager
-from routes.error_responses import error_response
+from routes.error_responses import error_response, value_error_response
 from routes.service_accessors import make_db_service_accessor
 from services.parameter_service import ParameterService
 
@@ -309,7 +309,7 @@ def create_parameter(
             }
         )
     except ValueError as e:
-        return jsonify({"success": False, "error": str(e)}), 400
+        return value_error_response(e)
     except Exception as e:
         logger.error("Error creating parameter: %s", e)
         return error_response(e, "Parameter request failed", status=500)
@@ -380,7 +380,7 @@ def update_parameter(
 
         return jsonify({"success": True, "message": "Parameter updated", **projection})
     except ValueError as e:
-        return jsonify({"success": False, "error": str(e)}), 400
+        return value_error_response(e)
     except Exception as e:
         logger.error("Error updating parameter %s: %s", param_id, e)
         return error_response(e, "Parameter request failed", status=500)

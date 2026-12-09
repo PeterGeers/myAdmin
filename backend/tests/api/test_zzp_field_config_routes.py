@@ -11,6 +11,7 @@ import os
 from unittest.mock import Mock, patch
 from flask import Flask
 from functools import wraps
+from domain_errors import ValidationError
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
@@ -151,7 +152,7 @@ def test_create_contact_valid_data_returns_201(contact_client, mock_contact_serv
 
 
 def test_create_contact_validation_error_returns_400(contact_client, mock_contact_service):
-    mock_contact_service.create_contact.side_effect = ValueError("client_id already exists")
+    mock_contact_service.create_contact.side_effect = ValidationError("client_id already exists")
     resp = contact_client.post('/api/contacts',
                                data=json.dumps({'client_id': 'DUP'}),
                                content_type='application/json')
@@ -179,7 +180,7 @@ def test_delete_contact_unused_returns_200(contact_client, mock_contact_service)
 
 
 def test_delete_contact_in_use_returns_400(contact_client, mock_contact_service):
-    mock_contact_service.soft_delete_contact.side_effect = ValueError("referenced by existing invoices")
+    mock_contact_service.soft_delete_contact.side_effect = ValidationError("referenced by existing invoices")
     resp = contact_client.delete('/api/contacts/1')
     assert resp.status_code == 400
     assert 'referenced' in resp.get_json()['error']
@@ -225,7 +226,7 @@ def test_create_product_valid_data_returns_201(product_client, mock_product_serv
 
 
 def test_create_product_invalid_vat_returns_400(product_client, mock_product_service):
-    mock_product_service.create_product.side_effect = ValueError("Invalid vat_code")
+    mock_product_service.create_product.side_effect = ValidationError("Invalid vat_code")
     resp = product_client.post('/api/products',
                                data=json.dumps({'vat_code': 'bad'}),
                                content_type='application/json')
@@ -247,7 +248,7 @@ def test_delete_product_unused_returns_200(product_client, mock_product_service)
 
 
 def test_delete_product_in_use_returns_400(product_client, mock_product_service):
-    mock_product_service.soft_delete_product.side_effect = ValueError("referenced by existing invoice lines")
+    mock_product_service.soft_delete_product.side_effect = ValidationError("referenced by existing invoice lines")
     resp = product_client.delete('/api/products/1')
     assert resp.status_code == 400
 
@@ -431,7 +432,7 @@ def test_create_invoice_valid_data_returns_201(invoice_client, mock_invoice_serv
 
 
 def test_create_invoice_invalid_contact_returns_400(invoice_client, mock_invoice_service):
-    mock_invoice_service.create_invoice.side_effect = ValueError("Contact 999 not found")
+    mock_invoice_service.create_invoice.side_effect = ValidationError("Contact 999 not found")
     resp = invoice_client.post('/api/zzp/invoices',
                                data=json.dumps({'contact_id': 999, 'invoice_date': '2026-04-15'}),
                                content_type='application/json')
@@ -455,7 +456,7 @@ def test_update_invoice_draft_returns_200(invoice_client, mock_invoice_service):
 
 
 def test_update_invoice_sent_returns_400(invoice_client, mock_invoice_service):
-    mock_invoice_service.update_invoice.side_effect = ValueError("Only draft invoices can be edited")
+    mock_invoice_service.update_invoice.side_effect = ValidationError("Only draft invoices can be edited")
     resp = invoice_client.put('/api/zzp/invoices/1',
                               data=json.dumps({'notes': 'Nope'}),
                               content_type='application/json')

@@ -21,6 +21,7 @@ from file_cleanup_actions import (
     GoogleDriveError,
     SecurityError,
 )
+from utils.path_security import is_within_base
 
 # Re-export exceptions for backward compatibility
 __all__ = [
@@ -281,28 +282,23 @@ class FileCleanupManager:
         """
         Confirm a derived local path stays inside an allowed storage base dir.
 
-        Canonicalizes both the candidate path and the allowed base dirs with
-        ``os.path.realpath`` (resolving symlinks and ``..`` segments), then checks
-        containment against ``base_storage_path`` / ``temp_storage_path`` using a
-        path-separator boundary so a sibling like ``/storage_evil`` cannot satisfy a
-        ``/storage`` prefix. Returns False (reject) on any resolution error.
+        Delegates to :func:`utils.path_security.is_within_base` — the single source of truth
+        for containment, shared with `FileCleanupActions.is_safe_path` and the docs route in
+        `app.py`. This method used to carry its **own** copy of the realpath + separator-boundary
+        logic; two implementations of one security check is how the two drift apart.
 
-        This guards the filesystem calls in ``_attempt_cleanup_recovery`` against
-        path injection via an attacker-influenceable ``file_url`` (CodeQL
-        py/path-injection).
+        The candidate is canonicalized (resolving `..` traversal and symlinks) and must equal, or
+        sit strictly beneath, `base_storage_path` / `temp_storage_path`. A sibling sharing a name
+        prefix (`/storage_evil` vs `/storage`) and any `../` escape are rejected, and any
+        resolution error fails closed.
+
+        This guards the filesystem calls in `_attempt_cleanup_recovery` against path injection via
+        an attacker-influenceable `file_url` (CodeQL `py/path-injection`; proven by
+        `tests/unit/test_path_security_containment.py`).
         """
-        try:
-            real_path = os.path.realpath(local_path)
-            allowed_bases = (
-                os.path.realpath(self.base_storage_path),
-                os.path.realpath(self.temp_storage_path),
-            )
-            for base in allowed_bases:
-                if real_path == base or real_path.startswith(base + os.sep):
-                    return True
-            return False
-        except Exception:
-            return False
+        return is_within_base(
+            local_path, self.base_storage_path, self.temp_storage_path
+        )
 
     # ── Logging & Metrics ────────────────────────────────────
 

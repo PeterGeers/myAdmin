@@ -9,6 +9,7 @@ import os
 from unittest.mock import Mock, patch
 from flask import Flask
 from functools import wraps
+from domain_errors import ValidationError
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "src"))
 
@@ -132,7 +133,7 @@ def test_create_time_entry_success_returns_201(zzp_client, mock_time_service):
 
 
 def test_create_time_entry_validation_error_returns_400(zzp_client, mock_time_service):
-    mock_time_service.create_entry.side_effect = ValueError("Required fields missing")
+    mock_time_service.create_entry.side_effect = ValidationError("Required fields missing")
     resp = zzp_client.post(
         "/api/zzp/time-entries",
         data=json.dumps({"contact_id": 1}),
@@ -155,7 +156,7 @@ def test_update_time_entry_success_returns_200(zzp_client, mock_time_service):
 
 
 def test_update_time_entry_billed_returns_400(zzp_client, mock_time_service):
-    mock_time_service.update_entry.side_effect = ValueError(
+    mock_time_service.update_entry.side_effect = ValidationError(
         "Cannot edit a billed time entry"
     )
     resp = zzp_client.put(
@@ -176,7 +177,7 @@ def test_delete_time_entry_success_returns_200(zzp_client, mock_time_service):
 
 
 def test_delete_time_entry_billed_returns_400(zzp_client, mock_time_service):
-    mock_time_service.delete_entry.side_effect = ValueError(
+    mock_time_service.delete_entry.side_effect = ValidationError(
         "Cannot delete a billed time entry"
     )
     resp = zzp_client.delete("/api/zzp/time-entries/1")
@@ -277,7 +278,7 @@ def test_create_invoice_from_time_entries_missing_entries_returns_400(
 def test_create_invoice_from_time_entries_validation_error_returns_400(
     zzp_client_with_invoice, mock_invoice_service
 ):
-    mock_invoice_service.create_invoice_from_time_entries.side_effect = ValueError(
+    mock_invoice_service.create_invoice_from_time_entries.side_effect = ValidationError(
         "Time entry 10 is already billed"
     )
     resp = zzp_client_with_invoice.post(

@@ -12,16 +12,18 @@ Uses mocked service layer to isolate API routing logic from database.
 Reference: .kiro/specs/ZZP/rittenregistratie/design.md §3.1
 """
 
-import pytest
 import json
-import sys
 import os
-from unittest.mock import Mock, patch
-from flask import Flask
+import sys
 from functools import wraps
+from unittest.mock import Mock, patch
+
+import pytest
+from flask import Flask
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
+from domain_errors import ValidationError
 
 # ── Auth decorator mocks ───────────────────────────────────
 
@@ -83,6 +85,7 @@ def vehicle_client(mock_vehicle_service):
          patch('auth.tenant_context.tenant_required', side_effect=_passthrough_tenant), \
          patch('services.module_registry.module_required', side_effect=_passthrough_module):
         import importlib
+
         import routes.zzp_trip_routes as tr
         importlib.reload(tr)
         tr._get_vehicle_service = lambda: mock_vehicle_service
@@ -99,6 +102,7 @@ def unauth_client():
          patch('auth.tenant_context.tenant_required', side_effect=_passthrough_tenant), \
          patch('services.module_registry.module_required', side_effect=_passthrough_module):
         import importlib
+
         import routes.zzp_trip_routes as tr
         importlib.reload(tr)
         app = Flask(__name__)
@@ -210,7 +214,7 @@ class TestCreateVehicle:
         )
 
     def test_create_vehicle_missing_required_field_returns_400(self, vehicle_client, mock_vehicle_service):
-        mock_vehicle_service.create_vehicle.side_effect = ValueError("Missing required field: license_plate")
+        mock_vehicle_service.create_vehicle.side_effect = ValidationError("Missing required field: license_plate")
         resp = vehicle_client.post(
             '/api/zzp/vehicles',
             data=json.dumps({"make": "Volkswagen"}),
@@ -242,7 +246,7 @@ class TestCreateVehicle:
         assert resp.status_code == 500
 
     def test_create_vehicle_invalid_type_returns_400(self, vehicle_client, mock_vehicle_service):
-        mock_vehicle_service.create_vehicle.side_effect = ValueError(
+        mock_vehicle_service.create_vehicle.side_effect = ValidationError(
             "Invalid vehicle_type: sedan. Must be one of: private_for_business, business"
         )
         payload = {**CREATE_PAYLOAD, "vehicle_type": "sedan"}
@@ -286,7 +290,7 @@ class TestUpdateVehicle:
         )
 
     def test_update_vehicle_not_found_returns_400(self, vehicle_client, mock_vehicle_service):
-        mock_vehicle_service.update_vehicle.side_effect = ValueError("Vehicle 999 not found")
+        mock_vehicle_service.update_vehicle.side_effect = ValidationError("Vehicle 999 not found")
         resp = vehicle_client.put(
             '/api/zzp/vehicles/999',
             data=json.dumps({"make": "Toyota"}),
@@ -302,7 +306,7 @@ class TestUpdateVehicle:
         assert resp.get_json()['success'] is False
 
     def test_update_vehicle_odometer_blocked_returns_400(self, vehicle_client, mock_vehicle_service):
-        mock_vehicle_service.update_vehicle.side_effect = ValueError(
+        mock_vehicle_service.update_vehicle.side_effect = ValidationError(
             "Cannot change start_odometer: trips already exist for this vehicle"
         )
         resp = vehicle_client.put(
@@ -335,7 +339,7 @@ class TestDeactivateVehicle:
         mock_vehicle_service.deactivate_vehicle.assert_called_once_with('TestTenant', 1)
 
     def test_deactivate_vehicle_not_found_returns_400(self, vehicle_client, mock_vehicle_service):
-        mock_vehicle_service.deactivate_vehicle.side_effect = ValueError("Vehicle 999 not found")
+        mock_vehicle_service.deactivate_vehicle.side_effect = ValidationError("Vehicle 999 not found")
         resp = vehicle_client.delete('/api/zzp/vehicles/999')
         assert resp.status_code == 400
         assert 'not found' in resp.get_json()['error']

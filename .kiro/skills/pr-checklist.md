@@ -17,8 +17,10 @@ is plane-specific, both forms are given.
       `X-Enhanced-Groups`) as a source of truth.
 - [ ] **Tenant isolation maintained on every query:**
       - Flask plane (MySQL): scoped by the tenant key (`administration`).
-      - Module plane (DynamoDB): scoped by `tenant_id` partition key, with IAM
-        `LeadingKeys` as defense in depth.
+      - Module plane (DynamoDB): scoped by the `tenant_id` partition key **in the repository**
+        (pinned on every read/write, no `.scan()`). **Structural only — there is no IAM
+        `LeadingKeys` backstop**; that policy is a documented, undeployed plan. See steering `35`
+        rule 5 and `23` section Tenant keys.
 - [ ] **Auth enforced on all new routes/handlers:**
       - Flask plane: auth + tenant decorators present (`@cognito_required` +
         `@tenant_required`), and `@module_required` where the route belongs to a

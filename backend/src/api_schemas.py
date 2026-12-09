@@ -1,6 +1,10 @@
+import logging
 from functools import wraps
 
 import jsonschema
+
+logger = logging.getLogger(__name__)
+
 from flask import jsonify, request
 from jsonschema import validate
 
@@ -89,14 +93,21 @@ def validate_schema(schema_name):
                 return f(*args, **kwargs)
 
             except jsonschema.ValidationError as e:
+                # `e.message` is jsonschema's description of the CLIENT's payload ("'x' is a
+                # required property") — caller-safe and the whole point of a 400. It is not a
+                # stack trace.
                 return standard_response(
                     error=f"Validation error: {e.message}",
                     success=False,
                     status_code=400,
                 )
             except Exception as e:
+                # Was `error=f"Schema validation failed: {e!s}"`, which put arbitrary
+                # exception text on the wire (py/stack-trace-exposure). The detail goes to
+                # the server log; the caller gets a generic validation failure.
+                logger.error("Schema validation failed for %s", schema_name, exc_info=e)
                 return standard_response(
-                    error=f"Schema validation failed: {e!s}",
+                    error="Request validation failed",
                     success=False,
                     status_code=400,
                 )

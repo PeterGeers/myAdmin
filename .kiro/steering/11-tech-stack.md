@@ -41,8 +41,9 @@ Apps imported as modules keep a serverless stack (see `20-platform-architecture.
 
 **Serverless**: AWS SAM, AWS Lambda (Python), API Gateway
 
-**Data**: DynamoDB — `PAY_PER_REQUEST` (on-demand) billing, `tenant_id` partition key +
-IAM `dynamodb:LeadingKeys` scoping. DynamoDB Local for offline tests (see
+**Data**: DynamoDB — `PAY_PER_REQUEST` (on-demand) billing, `tenant_id` partition key scoped in the
+repository (structural only — no IAM `dynamodb:LeadingKeys` backstop yet; `23` §Tenant keys).
+DynamoDB Local for offline tests (see
 `42-local-dynamodb-testing.md`).
 
 **Shared toolkit (`sam/shared`)**: the vendored verified-JWT + entitlement library —

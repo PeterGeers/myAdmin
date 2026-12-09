@@ -200,7 +200,13 @@ def update_storage_config(user_email, user_roles) -> ResponseReturnValue:
                     Key=test_key,
                 )
             except Exception as e:
-                return jsonify({"error": f"S3 storage validation failed: {e!s}"}), 400
+                # Generic message + correlation id; the S3 exception text goes to the
+                # server log only (steering 30 / py/stack-trace-exposure).
+                return jsonify(
+                    error_payload(
+                        e, "S3 storage validation failed", include_success=False
+                    )
+                ), 400
         elif folder_ids:
             # Google Drive validation: test folder accessibility
             try:
@@ -213,7 +219,11 @@ def update_storage_config(user_email, user_roles) -> ResponseReturnValue:
                         fields="files(id)",
                     ).execute()
             except Exception as e:
-                return jsonify({"error": f"Folder validation failed: {e!s}"}), 400
+                # Generic message + correlation id; the Drive exception text goes to
+                # the server log only (steering 30 / py/stack-trace-exposure).
+                return jsonify(
+                    error_payload(e, "Folder validation failed", include_success=False)
+                ), 400
 
     # Update configuration in tenant_config table
     db = DatabaseManager()

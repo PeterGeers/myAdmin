@@ -1,5 +1,17 @@
 # Rewrite vs Refactor — Multi-Tenancy Decision Analysis
 
+> **Superseded framing (2026-12-08).** Where this document describes tenant scoping as
+> `tenant_id` **+ IAM `dynamodb:LeadingKeys`**, read `tenant_id` **enforced in the repository**
+> (partition key pinned on every read/write, no `.scan()`). The `LeadingKeys` credential-level
+> backstop is a **documented but undeployed plan**
+> (`sam/members/repository/table_design.py:254 LEADING_KEYS_IAM_POLICY_PLAN`); the deployed Lambda
+> is a single shared principal, so the condition has no per-request tag to resolve against.
+> Isolation today is **structural** — the controls are
+> `test_members_repository_tenant_invariant.py` and `test_handler_repository_boundary.py`.
+> The binding rules are corrected inline in steering `35` rule 5 and `23` section Tenant keys;
+> this record is marked rather than rewritten, like an ADR or a dated assessment. Decision:
+> `.kiro/specs/Common/Security/security-assessment-2026-12-08/` (task 5 / R2).
+
 > Companion to `first_thoughts.md`. That document assessed how hard it is to make
 > the existing H-DCN system multi-tenant. This document weighs a different
 > question: would it be easier to redevelop a similar solution as multi-tenant

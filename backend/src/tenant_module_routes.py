@@ -11,6 +11,7 @@ from flask import Blueprint, jsonify, request
 
 from auth.cognito_utils import cognito_required
 from database import DatabaseManager
+from routes.error_responses import domain_error_response
 
 logger = logging.getLogger(__name__)
 
@@ -236,7 +237,7 @@ def update_tenant_module(user_email, user_roles):
                     db_manager, tenant, module_name, activated_by=user_email
                 )
             except ValueError as ve:
-                return jsonify({"error": str(ve)}), 400
+                return domain_error_response(ve, include_success=False)
         else:
             # Deactivation — no dependency check needed
             with db_manager.get_cursor() as (cursor, conn):

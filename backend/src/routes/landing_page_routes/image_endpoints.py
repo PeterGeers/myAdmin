@@ -15,7 +15,7 @@ from flask.typing import ResponseReturnValue
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
 from routes import landing_page_routes as pkg
-from routes.error_responses import error_response
+from routes.error_responses import error_response, value_error_response
 
 logger = logging.getLogger(__name__)
 
@@ -111,9 +111,8 @@ def upload_image(user_email, user_roles, tenant, user_tenants) -> ResponseReturn
     except ValueError as e:
         # MediaAssetService raises ValueError as a deliberate, caller-safe
         # validation message (not a stack trace) — surface it to the client.
-        validation_message = str(e)
         logger.warning(f"Image validation error for tenant {tenant}: {e}")
-        return jsonify({"success": False, "error": validation_message}), 400
+        return value_error_response(e)
     except ClientError as e:
         logger.error(f"S3 upload error for tenant {tenant}: {e}")
         return jsonify({"success": False, "error": "Failed to upload image"}), 500

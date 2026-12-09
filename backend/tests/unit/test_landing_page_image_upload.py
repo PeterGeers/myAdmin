@@ -14,17 +14,20 @@ Requirements: 9.1 (Exclusive Asset Gateway), 11 (Migration)
 Reference: .kiro/specs/Common/image-asset-management/design.md
 """
 
-import sys
-import os
 import io
+import os
+import sys
+from unittest.mock import MagicMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock
+
+from domain_errors import ValidationError
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 
 from flask import Flask
-from routes.landing_page_routes import landing_page_bp
 
+from routes.landing_page_routes import landing_page_bp
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -269,7 +272,7 @@ class TestLandingPageImageUploadErrors:
 
             mock_svc = MagicMock()
             mock_svc_cls.return_value = mock_svc
-            mock_svc.store_and_register.side_effect = ValueError(
+            mock_svc.store_and_register.side_effect = ValidationError(
                 "Unsupported file type '.exe'. Allowed types — image: .gif, .jpg, .jpeg, .png, .svg, .webp"
             )
 
