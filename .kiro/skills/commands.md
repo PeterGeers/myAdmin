@@ -49,19 +49,6 @@ python -m backend.scripts.test_maintenance.scoped_runner <src_file>      # a spe
 python -m backend.scripts.test_maintenance.scoped_runner --full          # full run
 ```
 
-## Shipping a change (any change, incl. `.kiro` docs)
-
-```bash
-# branch -> commit -> PR -> auto-merge (lands on green); NEVER push to test/main — no bypass actor
-git switch -c chore/<slug> && git add <paths> && git commit -m "<msg>" && git push -u origin chore/<slug>
-gh pr create --base test --fill && gh pr merge --auto --merge   # --auto = no polling/patience needed
-
-# Promotion to production: ONE test -> main PR (owner-run merge; inert when only .kiro/** changed)
-gh pr create --base main --head test --title "promote(test): <what changed>"
-```
-
-Batch it: spec status flips/archives ride the NEXT promote; only a release justifies one (steering `43`).
-
 ## Docker / Database / Railway
 
 ```bash
