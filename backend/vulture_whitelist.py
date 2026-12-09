@@ -593,3 +593,10 @@ on_starting  # noqa
 on_reload  # noqa
 worker_int  # noqa
 on_exit  # noqa
+# =============================================================================
+# services/sns_message_verifier.py
+# =============================================================================
+# urllib override: HTTPRedirectHandler.redirect_request() must keep the base-class
+# signature (including `newurl`) even though this override deliberately ignores it
+# and returns None to refuse the redirect. Not dead code.
+newurl  # noqa

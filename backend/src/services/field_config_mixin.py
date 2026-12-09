@@ -13,6 +13,7 @@ Reference: .kiro/specs/zzp-module/design.md §2 (Field Visibility & Validation)
 
 import logging
 from typing import Any, ClassVar
+
 from domain_errors import ValidationError
 
 logger = logging.getLogger(__name__)

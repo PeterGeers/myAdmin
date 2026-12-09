@@ -103,8 +103,11 @@ BASELINE_SAM_DEPLOY_RUN = (
 )
 
 BASELINE_SHA256 = {
+    # updated 2026-12-09 for the intentional pre-deploy closure assertion (the
+    # PreTokenGen layer must carry the handler closure before it becomes the login
+    # path; a missing module broke TEST login on 2026-12-09).
     os.path.join(_WORKFLOW_DIR, "deploy-sam-pretokengen.yml"): (
-        "e61191560b567bda7b906a56467525dfdf0bcb8e04b0a8376821ab7a003c1586"
+        "1ef069917ac9f095901e58880413f16682a2247e37a6c89079762a69c9d9e017"
     ),
     # updated 2026-11-28 for the intentional prod Members API URL change
     # (22x6z55301 -> 26tpgyswgg) after the prod sam-members stack re-creation.

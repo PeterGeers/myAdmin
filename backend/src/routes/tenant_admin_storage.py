@@ -203,7 +203,9 @@ def update_storage_config(user_email, user_roles) -> ResponseReturnValue:
                 # Generic message + correlation id; the S3 exception text goes to the
                 # server log only (steering 30 / py/stack-trace-exposure).
                 return jsonify(
-                    error_payload(e, "S3 storage validation failed", include_success=False)
+                    error_payload(
+                        e, "S3 storage validation failed", include_success=False
+                    )
                 ), 400
         elif folder_ids:
             # Google Drive validation: test folder accessibility

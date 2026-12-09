@@ -17,7 +17,7 @@ from flask.typing import ResponseReturnValue
 from auth.cognito_utils import cognito_required
 from auth.tenant_context import tenant_required
 from database import DatabaseManager
-from domain_errors import DomainError, NotFoundError
+from domain_errors import NotFoundError
 from routes.error_responses import (
     handle_route_errors,
     legacy_handle_route_errors,

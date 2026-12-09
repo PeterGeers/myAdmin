@@ -11,8 +11,8 @@ import logging
 from datetime import date
 from typing import ClassVar
 
-from services.field_config_mixin import FieldConfigMixin
 from domain_errors import ValidationError
+from services.field_config_mixin import FieldConfigMixin
 
 logger = logging.getLogger(__name__)
 
