@@ -1,6 +1,6 @@
 # Design Document — File size ceiling guard
 
-**Status: In Progress (2026-12-09)** — requirements settled (`requirements.md`); this document is the
+**Status: Complete (2026-12-09)** — requirements settled (`requirements.md`); this document is the
 implementation design, and the "AS BUILT" notes below record where the building differed from the plan.
 
 ## Overview

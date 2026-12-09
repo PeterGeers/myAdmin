@@ -75,11 +75,12 @@ row: this table is a map, and it can lag.
 
 - **`Tooling upgrades/node.js/`** — Node.js runtime upgrade spec, remediating **CVE-2026-111497**
   ("Node2Shell": a Brotli-decoder buffer overflow allowing unauthenticated remote code execution).
-- **`file-size-ceiling-guard/`** — turns the 800-line ceiling from a scan MEASUREMENT into a failing
-  gate: `backend/scripts/check_file_length_ceiling.py` + its unit test, wired into `pr-gate.yml`,
+- **`_archive/file-size-ceiling-guard/`** — turns the 800-line ceiling from a scan MEASUREMENT into a
+  failing gate: `backend/scripts/check_file_length_ceiling.py` + its unit test, wired into `pr-gate.yml`,
   the nightly lint job and `.githooks/pre-commit`. Found 2026-12-03 when the tree was driven to zero;
-  re-justified 2026-12-09 when one file had already reopened it (802 lines). Not a dated cycle — it is
-  tooling, so it has no row in either table above.
+  re-justified 2026-12-09 when one file had already reopened it (802 lines). **Complete *(done)*** —
+  shipped to PRODUCTION via the `test → main` merge `7c71645e`, then archived per steering 40. Not a
+  dated cycle — it is tooling, so it has no row in either table above.
 - **`prompts/`** — the reusable per-cycle prompts that produce each cycle's `requirements.md`:
   `prompt-code-quality.md` (local source-level scan), `prompt-test-suite-results.md` (CI triage), and
   `prompt-security.md`.

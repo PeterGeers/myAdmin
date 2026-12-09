@@ -3,10 +3,11 @@
 Enforce the 800-line ceiling — make the code-quality file-size rule **fail CI**, not merely report a
 count.
 
-**Status: In Progress (2026-12-09)** — graduated from
+**Status: Complete (2026-12-09)** — graduated from
 `.kiro/specs/myBacklog/code-file-size-ceiling-guard.md` (found 2026-12-03 while closing
-`code-quality-fixes-2026-12-01` task 14). Requirements settled; the guard, its tests, the three gates
-and the doc pointers are built (tasks 1–13); promote + archive (tasks 14–15) wait on the release.
+`code-quality-fixes-2026-12-01` task 14). All 15 tasks done: the guard, its tests and the three gates
+shipped to `test` (PR #348, merge `d9b919d0`) and to PRODUCTION (`test → main` PR #347, merge
+`7c71645e`; `sam-members` verified `UPDATE_COMPLETE`). Archived per steering 40.
 
 ## Introduction
 
