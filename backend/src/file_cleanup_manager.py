@@ -296,7 +296,9 @@ class FileCleanupManager:
         an attacker-influenceable `file_url` (CodeQL `py/path-injection`; proven by
         `tests/unit/test_path_security_containment.py`).
         """
-        return is_within_base(local_path, self.base_storage_path, self.temp_storage_path)
+        return is_within_base(
+            local_path, self.base_storage_path, self.temp_storage_path
+        )
 
     # ── Logging & Metrics ────────────────────────────────────
 

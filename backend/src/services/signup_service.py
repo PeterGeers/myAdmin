@@ -414,11 +414,9 @@ class InvalidCodeError(Exception):
         self.message = message  # caller-safe: routes answer with this
 
 
-
 class ResendRateLimitError(Exception):
     """Resend attempted too soon"""
 
     def __init__(self, message: str):
         super().__init__(message)
         self.message = message  # caller-safe: routes answer with this
-

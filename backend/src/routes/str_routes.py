@@ -413,7 +413,9 @@ def str_import_payout_authenticated(
 
         # Update database with payout data
         str_db = STRDatabase()
-        update_result = str_db.update_from_payout(payout_result.get("updates", []), tenant)
+        update_result = str_db.update_from_payout(
+            payout_result.get("updates", []), tenant
+        )
 
         # Clean up temp file
         os.remove(temp_path)

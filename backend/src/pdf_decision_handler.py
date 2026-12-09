@@ -83,7 +83,9 @@ def handle_duplicate_decision(
             # log; the operator gets a static warning. This was the last flow feeding
             # `result["message"]` in duplicate_detection_routes (py/stack-trace-exposure).
             logger.error(
-                "Audit logging failed for decision %s: %s", decision, audit_result["error"]
+                "Audit logging failed for decision %s: %s",
+                decision,
+                audit_result["error"],
             )
             warnings.append("Audit logging failed")
 

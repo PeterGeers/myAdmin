@@ -190,7 +190,9 @@ def provision_signup(user_email, user_roles) -> ResponseReturnValue:
             # warning so the caller still knows the linkage failed (steering 30 /
             # py/stack-trace-exposure).
             logger.error(
-                "Cognito tenant linkage failed for %s", admin_name, exc_info=cognito_error
+                "Cognito tenant linkage failed for %s",
+                admin_name,
+                exc_info=cognito_error,
             )
             response["cognito_warning"] = "Cognito tenant linkage update failed"
         if prov_results.get("warnings"):

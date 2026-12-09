@@ -11,8 +11,8 @@ import logging
 import re
 from typing import ClassVar
 
-from services.field_config_mixin import FieldConfigMixin
 from domain_errors import ValidationError
+from services.field_config_mixin import FieldConfigMixin
 
 logger = logging.getLogger(__name__)
 
@@ -184,7 +184,9 @@ class ContactService(FieldConfigMixin):
             raise ValidationError(f"Contact {contact_id} not found")
 
         if self._check_contact_in_use(contact_id):
-            raise ValidationError("Cannot delete contact: referenced by existing invoices")
+            raise ValidationError(
+                "Cannot delete contact: referenced by existing invoices"
+            )
 
         self.db.execute_query(
             "UPDATE contacts SET is_active = FALSE WHERE id = %s AND administration = %s",
@@ -260,7 +262,9 @@ class ContactService(FieldConfigMixin):
             params.append(exclude_id)
         rows = self.db.execute_query(query, tuple(params))
         if rows:
-            raise ValidationError(f"client_id '{client_id}' already exists for this tenant")
+            raise ValidationError(
+                f"client_id '{client_id}' already exists for this tenant"
+            )
 
     def _check_contact_in_use(self, contact_id: int) -> bool:
         rows = self.db.execute_query(

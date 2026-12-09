@@ -12,8 +12,8 @@ from decimal import Decimal
 from typing import ClassVar
 
 from dialect_helpers import dialect
-from services.field_config_mixin import FieldConfigMixin
 from domain_errors import ValidationError
+from services.field_config_mixin import FieldConfigMixin
 
 logger = logging.getLogger(__name__)
 
