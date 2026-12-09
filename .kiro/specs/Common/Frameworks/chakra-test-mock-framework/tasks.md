@@ -174,7 +174,7 @@ Migrate from 30+ per-file `vi.mock('@chakra-ui/react', ...)` blocks to a central
     - _Requirements: 9.4_
 
   - [ ] 9.2 Update vitest-guide documentation
-    - Update `.kiro/specs/Common/Frameworks/test-maintenance-framework/frontend/vitest-guide.md`:
+    - Update `.kiro/specs/Common/Frameworks/test-maintenance-framework/_archive/frontend/vitest-guide.md`:
       - Replace the "Approach 2: Mocked Chakra" section (or equivalent) with documentation about the automatic mock via `resolve.alias`
       - Remove references to `chakraMock.tsx`
       - Document the location and purpose of `frontend/src/__mocks__/chakra-ui-react.tsx` and `frontend/src/__mocks__/chakra-ui-icons.tsx`

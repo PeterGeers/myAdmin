@@ -4,7 +4,7 @@
  * Uses fast-check 4.4.0 with minimum 100 iterations per property.
  *
  * Feature: frontend-test-type-safety
- * @see .kiro/specs/Common/Frameworks/frontend-test-type-safety/design.md — Properties 1, 2, 3
+ * @see .kiro/specs/Common/Frameworks/test-maintenance-framework/_archive/frontend/frontend-test-type-safety/design.md — Properties 1, 2, 3
  */
 
 import fc from 'fast-check';

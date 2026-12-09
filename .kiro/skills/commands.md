@@ -31,7 +31,13 @@ pytest tests/unit/            # Unit tests only (test_maintenance/ adds the fram
 pytest --cov=src tests/       # With coverage
 ```
 
-## Test Maintenance Tools (run from the project root, not `backend/`)
+> **Do NOT run the full suite locally.** `tests/unit` alone is 8,219 tests (33 `slow`-marked; one
+> property file is 223 s). Use the Scoped Runner below for a change, or when the whole tree is genuinely
+> wanted `pytest tests/unit -n auto -m "not slow"` (xdist; skips the >10 s tier). The full run belongs to
+> CI: the nightly Full Test Suite (daily on `main` + dispatch on `test` before a promote — steering `43`).
+> Steering `34` carries the rule.
+
+## Test Maintenance Tools (the local path — run from the project root, not `backend/`)
 
 ```bash
 python -m backend.scripts.test_maintenance.scanner                       # health scan (mock/drift/compliance)

@@ -80,6 +80,17 @@ jobs:
         working-directory: .
         run: python backend/scripts/check_steering_frontmatter.py
 
+      # File-length ceiling guard (spec code-quality-maintenance/file-size-ceiling-guard,
+      # 2026-12-09): NO non-test source file in backend/src, sam or frontend/src may exceed
+      # 800 lines. The code-quality scan only MEASURES length; this is the gate — task 14 of
+      # code-quality-fixes-2026-12-01 zeroed the tree on 2026-12-03 and by 2026-12-09 one file
+      # had silently reopened it (execute_and_deliver.py, 802). Blocking from the start: the
+      # baseline was cleared (that file was split) BEFORE this step was wired — steering 39's
+      # report-only → clear → blocking order, never a red required check.
+      - name: File length ceiling guard
+        working-directory: .
+        run: python backend/scripts/check_file_length_ceiling.py
+
       - name: Ruff lint
         working-directory: backend
         run: |
