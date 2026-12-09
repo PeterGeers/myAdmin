@@ -1,7 +1,7 @@
 # Design Document — Scoped runner: plane-safe selection & honest exit codes
 
-**Status:** Complete — D1–D6 approved, contract **v1 frozen** (§4), all phases implemented and
-validated 2026-12-09 (evidence in `tasks.md` → `## Completion`).
+**Status:** Complete & **archived** 2026-12-09 — D1–D6 approved, contract **v1 frozen** (§4), all
+phases implemented and validated (evidence in `tasks.md` → `## Completion`).
 **Parent:** `.kiro/specs/Common/Frameworks/test-maintenance-framework/` (Requirement 3.5 re-scoped here).
 
 ## 1. Architecture and data flow
@@ -464,8 +464,8 @@ symptom and breaks backend test import conventions.
 
 - Parent framework: `.kiro/specs/Common/Frameworks/test-maintenance-framework/` —
   `requirements.md` Requirement 3 (3.5 superseded here), `design.md` (fallback table), `tasks.md`.
-- Origin + evidence: `.kiro/specs/myBacklog/scoped-runner-cross-plane-fallback.md` (graduated
-  pointer), incident `.kiro/specs/Members/05 - projection-status-banner-truth/tasks.md` T5.5.
+- Origin + evidence: `tasks.md` → `## Origin` (the retired backlog candidate's report), incident
+  `.kiro/specs/Members/05 - projection-status-banner-truth/tasks.md` T5.5.
 - Code: `backend/scripts/test_maintenance/scoped_runner.py`,
   `backend/scripts/test_maintenance/dependency_mapper.py`,
   `backend/scripts/test_maintenance/scanner.py`, `sam/tests/conftest.py`, `backend/pytest.ini`,

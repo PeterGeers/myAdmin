@@ -246,7 +246,7 @@ fi
 # cwd) and runs ONE child per plane (flask from backend/, sam from sam/), so a
 # mixed-plane change can no longer abort in a shared process. Its exit codes are
 # meaningful, so the message below branches on them — see
-# `.kiro/specs/Common/Frameworks/test-maintenance-framework/scoped-runner-plane-safe-selection/`.
+# `.kiro/specs/Common/Frameworks/test-maintenance-framework/_archive/scoped-runner-plane-safe-selection/`.
 # We ALSO run a robust basename→test mapping (src/foo.py ->
 # tests/unit/test_foo*.py, and any changed test file directly) as an independent
 # safety net; either one failing fails the push.

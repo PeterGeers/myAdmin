@@ -68,24 +68,24 @@ Target 80% for new code (`pytest --cov=src tests/`). Test service-layer business
 edge cases, error paths, and tenant isolation (queries carry the tenant key). Do NOT test route
 wiring (API tests cover it), third-party internals, or trivial getters/setters.
 
+## Local runs are scoped; the full suite is CI's job
+
+A laptop does NOT run the full suite — `tests/unit` is **8,219 tests** with 33 `slow`-marked ones, and
+one property file alone takes 223 s. Run the CHANGE's tests (Scoped Runner, or the affected files
+directly); when the whole tree is genuinely wanted, `pytest tests/unit -n auto -m "not slow"` drops the
+>10 s tier and parallelizes. The AUTHORITATIVE full runs are CI's — the nightly Full Test Suite (daily
+on `main`, plus dispatch on `test`); `pr-gate.yml` deliberately runs no `tests/unit` (`43`, `#commands`).
+
 ## Test Maintenance Framework (Flask/MySQL + frontend; + plane-safe Scoped Runner)
 
 `backend/scripts/test_maintenance/` provides test-health analysis (Scanner, Scoped Runner, Dependency
 Mapper, compliance/mock/drift detectors, Frontend Scanner, Flaky Quarantine, Report Generator); the
-Scoped Runner also executes `sam/tests` in its own child.
-```bash
-python -m backend.scripts.test_maintenance.scanner                    # full health scan
-python -m backend.scripts.test_maintenance.scanner --maintenance-session
-python -m backend.scripts.test_maintenance.scanner --baseline         # also persists the dep map
-python -m backend.scripts.test_maintenance.scanner --frontend-only
-python -m backend.scripts.test_maintenance.scoped_runner --git-diff   # changed files only
-python -m backend.scripts.test_maintenance.scoped_runner --full
-```
+Scoped Runner also executes `sam/tests` in its own child. Commands → `#commands` (Test Maintenance Tools).
 
 **Scoped Runner** — map anchored at the repo root (`--build-map`, or any `scanner --baseline`); a
 changed *test* file runs itself, a *source* change without a map is **refused** (never expanded); one
 child per plane (FLASK/SAM); exit `0` passed / `1` tests failed / `2` tooling / `3` refused. Rules:
-`Common/Frameworks/test-maintenance-framework/scoped-runner-plane-safe-selection/`.
+`Common/Frameworks/test-maintenance-framework/_archive/scoped-runner-plane-safe-selection/`.
 
 Reports land in `backend/tests/reports/` (timestamped; trends vs the previous report).
 `backend/tests/test-classification-registry.json` tracks status/triage: a failing test needs a

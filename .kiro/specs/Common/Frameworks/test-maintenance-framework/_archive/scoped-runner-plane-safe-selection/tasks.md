@@ -1,8 +1,7 @@
 # Tasks Document — Scoped runner: plane-safe selection & honest exit codes
 
-**Status:** Complete — Phase 0 gates **all closed 2026-12-09**, contract **v1 frozen**;
-**Phases 1–6 complete** (T1.1–T6.5); only **T6.6** (post-ship archive) is open. Evidence:
-`## Reproduction evidence`, `## Completion`.
+**Status:** Complete & **archived** 2026-12-09 (shipped in `2b788d7e`, PR #344). Phase 0–6 all
+closed (contract v1 frozen); evidence: `## Reproduction evidence`, `## Completion`.
 **Source of truth for behaviour:** `requirements.md` (Req 1–5) and `design.md` (§3 selection,
 §4 CLI/exit codes, **D1–D6**).
 **Plane legend:** **FL** = Flask/MySQL-plane *tooling* (`backend/scripts/test_maintenance/**`), **SAM**
@@ -239,7 +238,7 @@ warning. Verified live: `plane=sam selected=1 executed=30 passed=30 failed=0 rc=
   `_fallback_tests` → none; `be_tests, fe_files, untested` / `selected_be, selected_fe, untested` /
   `be_tests, _, _` → none; `tests_failed > 0` (the old text-only exit rule) → none.
 
-## Phase 6 — Validation, governance and completion (COMPLETE 2026-12-09; archiving pending ship)
+## Phase 6 — Validation, governance and completion (COMPLETE & ARCHIVED 2026-12-09)
 
 - [x] **T6.1** **Acceptance (Req acceptance):** with the map moved away, run the T0.2 change set →
   expect **two** children, no `SAM plane must not import mysql.connector` abort, exit `0` (test-file
@@ -271,8 +270,31 @@ warning. Verified live: `plane=sam selected=1 executed=30 passed=30 failed=0 rc=
 - [x] **T6.5** Completion bookkeeping — **document statuses only.** `requirements.md`, `design.md` and
   this file now read `Complete`; `.config.kiro` **stays `active`** and the folder is **not archived**,
   because archiving is the post-release step (steering 40: "do it once the release has shipped").
-- [ ] **T6.6** **(post-ship, open)** Flip `.config.kiro` `status` to `done` and `git mv` this folder to
-  `_archive/` per steering 40, once the change ships.
+- [x] **T6.6** **(post-ship)** Flipped `.config.kiro` `status` to `done` and `git mv`-ed this folder to
+  `_archive/` (steering 40) on 2026-12-09, after `test -> main` shipped (`2b788d7e`, PR #344).
+
+## Origin
+
+Filed 2026-12-09 during Members/05 T5.5 as the backlog candidate `scoped-runner-cross-plane-fallback`.
+It graduated the same day and the candidate file was **retired** (deleted) on release, mirroring the
+T5.8 housekeeping: this section preserves its report. The technical analysis lives in `design.md` §1 —
+what follows is the *report as filed* plus the options weighed before the spec existed.
+
+**Reported.** `scoped_runner --git-diff` → `Tests executed: 1 / Failed: 1` on a change whose focused
+suites were green. `backend/tests/reports/dependency-map.json` (generated, gitignored) did not exist,
+so the runner took its documented directory fallback ("Req 3.5") and selected the ENTIRE
+`backend/tests/**` plus `sam/tests/**` tree. That fallback hands backend **and** `sam/` paths to ONE
+`pytest -x -q` process, and `sam/tests/conftest.py`'s guard raises on any `mysql` import in-process, so
+the run aborted at 1 "test" and looked like a failure in the change under review. After building the
+map by hand (`DependencyMapper().build_backend_map()` → `save_map(...)`) the same command selected
+exactly the two paired test files: **34 executed / 34 passed**.
+
+**Why it mattered.** The red accused a green change, and the workaround (reading the guard message) was
+non-obvious; it also hid that "scoped" was not scoped at all until the map existed.
+
+**Options weighed (backlog A/B/C).** (A) split the planes into two invocations → became **D2**;
+(B) refuse and instruct with the map-build command → became **D1**; (C) build/persist the map from the
+scanner's `--baseline` plus a `--build-map` flag → became **D3**. All three landed, with **D4–D6** on top.
 
 ## Reproduction evidence
 
@@ -400,5 +422,5 @@ invocation) cannot recur. Selection is plane-partitioned, each plane runs in its
 own `pytest.ini`, a source change without a map is refused with the fix command, and a
 collection/tooling error is reported as exit `2` — never as a failing test.
 
-**Post-ship only (T6.6):** set `.config.kiro` `"status": "done"` and `git mv` this folder to
-`_archive/` (steering 40). Until then the spec stays `active` in place.
+**Post-ship (T6.6) — done 2026-12-09:** `.config.kiro` is `"status": "done"` and this folder lives
+in `_archive/` (steering 40), after the `test -> main` promotion (`2b788d7e`, PR #344).

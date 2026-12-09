@@ -59,7 +59,7 @@ The myAdmin project suffers from chronic test instability: unit tests connect to
 > whole directory (the 2026-12-09 cross-plane false red). Replacement behaviour — plane-partitioned
 > selection, a changed test file selecting itself, and an **actionable refusal** (exit `3`) instead of
 > an expansion — is specified in
-> `.kiro/specs/Common/Frameworks/test-maintenance-framework/scoped-runner-plane-safe-selection/`
+> `.kiro/specs/Common/Frameworks/test-maintenance-framework/_archive/scoped-runner-plane-safe-selection/`
 > (Requirements 1–4 + `design.md` §4, contract v1). The original wording is kept unrewritten for
 > traceability.
 

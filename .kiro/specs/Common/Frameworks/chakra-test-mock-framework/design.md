@@ -662,7 +662,7 @@ For each file:
 
 ### Documentation Updates
 
-The vitest-guide at `.kiro/specs/Common/Frameworks/test-maintenance-framework/frontend/vitest-guide.md` must be updated to:
+The vitest-guide at `.kiro/specs/Common/Frameworks/test-maintenance-framework/_archive/frontend/vitest-guide.md` must be updated to:
 
 1. Replace the "Approach 2: Mocked Chakra" section with documentation about the automatic mock via `resolve.alias`
 2. Remove references to `chakraMock.tsx`

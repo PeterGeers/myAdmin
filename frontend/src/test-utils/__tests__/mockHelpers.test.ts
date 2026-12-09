@@ -4,7 +4,7 @@
  * Example-based tests covering specific scenarios for the Response mock factory.
  *
  * Feature: frontend-test-type-safety
- * @see .kiro/specs/Common/Frameworks/frontend-test-type-safety/design.md
+ * @see .kiro/specs/Common/Frameworks/test-maintenance-framework/_archive/frontend/frontend-test-type-safety/design.md
  */
 
 import { createMockResponse } from '../mockHelpers';
