@@ -9,7 +9,6 @@ dependency map loading, plane-partitioned selection, and refusal behaviour.
 Requirements: framework 3.1, 3.5 (superseded) + plane-safe selection 1.1-1.5, 3.4, 4.1
 """
 
-
 import json
 import os
 import subprocess
@@ -33,7 +32,6 @@ from scripts.test_maintenance.scoped_runner import (
     _parse_pytest_summary,
     _parse_vitest_summary,
     _repo_root,
-
     resolve_map_path,
     classify,
     is_test,
@@ -48,21 +46,14 @@ from scripts.test_maintenance.scoped_runner import (
 
 
 def _write_dep_map(path: Path, backend: dict = None, frontend: dict = None) -> str:
-
     """Write a dependency map JSON and return its path as a string."""
 
     data = {
-
         "version": "1.0.0",
-
         "generated_at": "2025-01-01T00:00:00+00:00",
-
         "backend": backend or {},
-
         "frontend": frontend or {},
-
         "untested": [],
-
     }
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -70,7 +61,6 @@ def _write_dep_map(path: Path, backend: dict = None, frontend: dict = None) -> s
     path.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
     return str(path)
-
 
 
 # ---------------------------------------------------------------------------
@@ -81,11 +71,8 @@ def _write_dep_map(path: Path, backend: dict = None, frontend: dict = None) -> s
 
 
 @pytest.mark.unit
-
 class TestBuildParser:
-
     """Test ``_build_parser()`` with various argument combinations."""
-
 
     def test_full_flag(self) -> None:
 
@@ -99,7 +86,6 @@ class TestBuildParser:
 
         assert args.files == []
 
-
     def test_git_diff_flag(self) -> None:
 
         parser = _build_parser()
@@ -110,7 +96,6 @@ class TestBuildParser:
 
         assert args.full is False
 
-
     def test_custom_map_path(self) -> None:
 
         parser = _build_parser()
@@ -120,7 +105,6 @@ class TestBuildParser:
         assert args.map_path == "/custom/path.json"
 
         assert args.files == ["file.py"]
-
 
     def test_positional_files(self) -> None:
 
@@ -133,7 +117,6 @@ class TestBuildParser:
         assert args.full is False
 
         assert args.git_diff is False
-
 
     def test_no_arguments(self) -> None:
 
@@ -149,7 +132,6 @@ class TestBuildParser:
 
         assert args.map_path is None
 
-
     def test_combined_flags(self) -> None:
 
         parser = _build_parser()
@@ -159,7 +141,6 @@ class TestBuildParser:
         assert args.full is True
 
         assert args.map_path == "my-map.json"
-
 
     def test_git_diff_with_map(self) -> None:
 
@@ -172,7 +153,6 @@ class TestBuildParser:
         assert args.map_path == "custom.json"
 
 
-
 # ---------------------------------------------------------------------------
 
 # 2. Dependency map loading
@@ -181,22 +161,15 @@ class TestBuildParser:
 
 
 @pytest.mark.unit
-
 class TestDependencyMapLoading:
-
     """Test loading valid JSON, missing file, and corrupted JSON."""
-
 
     def test_load_valid_map(self, tmp_path: Path) -> None:
 
         map_path = _write_dep_map(
-
             tmp_path / "dep-map.json",
-
             backend={"backend/src/mod.py": ["backend/tests/unit/test_mod.py"]},
-
         )
-
 
         runner = ScopedTestRunner(dependency_map_path=map_path)
 
@@ -206,19 +179,15 @@ class TestDependencyMapLoading:
 
         assert "backend/src/mod.py" in runner._dep_map.backend
 
-
     def test_load_missing_file(self, tmp_path: Path) -> None:
 
         runner = ScopedTestRunner(
-
             dependency_map_path=str(tmp_path / "nonexistent.json")
-
         )
 
         assert runner._map_loaded is False
 
         assert runner._dep_map is None
-
 
     def test_load_corrupted_json(self, tmp_path: Path) -> None:
 
@@ -228,13 +197,11 @@ class TestDependencyMapLoading:
 
         bad_file.write_text("{invalid json!!!", encoding="utf-8")
 
-
         runner = ScopedTestRunner(dependency_map_path=str(bad_file))
 
         assert runner._map_loaded is False
 
         assert runner._dep_map is None
-
 
     def test_load_empty_file(self, tmp_path: Path) -> None:
 
@@ -244,11 +211,9 @@ class TestDependencyMapLoading:
 
         empty_file.write_text("", encoding="utf-8")
 
-
         runner = ScopedTestRunner(dependency_map_path=str(empty_file))
 
         assert runner._map_loaded is False
-
 
 
 # ---------------------------------------------------------------------------
@@ -390,6 +355,7 @@ class TestExactSelfSelection:
         assert result.backend_result is None
         assert result.tests_executed == 0
 
+
 # ---------------------------------------------------------------------------
 # 4. Selection with a dependency map (plane-confined)
 # ---------------------------------------------------------------------------
@@ -455,7 +421,9 @@ class TestSelectTestsWithMap:
         ]
         assert selection.refusal is None
 
-    def test_backend_map_entries_never_land_in_the_sam_bucket(self, tmp_path: Path) -> None:
+    def test_backend_map_entries_never_land_in_the_sam_bucket(
+        self, tmp_path: Path
+    ) -> None:
         """P2 at the selection level: a bucket only holds its own plane."""
         map_path = _write_dep_map(
             tmp_path / "dep-map.json",
@@ -485,7 +453,6 @@ class TestSelectTestsWithMap:
         assert [path for path, _reason in selection.untested] == ["unknown/file.py"]
 
 
-
 # ---------------------------------------------------------------------------
 # 4b. One child per plane (Requirements 2.1-2.4, design D2)
 # ---------------------------------------------------------------------------
@@ -502,7 +469,9 @@ class _RecordingRun:
     def __call__(self, argv, **kwargs):
         index = len(self.calls)
         self.calls.append((list(argv), dict(kwargs)))
-        stdout = self._outputs[index] if index < len(self._outputs) else "2 passed in 0.1s"
+        stdout = (
+            self._outputs[index] if index < len(self._outputs) else "2 passed in 0.1s"
+        )
         rc = self._returncodes[index] if index < len(self._returncodes) else 0
         return subprocess.CompletedProcess(
             args=argv, returncode=rc, stdout=stdout, stderr=""
@@ -569,7 +538,7 @@ class TestOneChildPerPlane:
         ):
             result = runner.run(["frontend/src/components/Widget.test.tsx"])
 
-        (argv, kwargs), = recorder.calls
+        ((argv, kwargs),) = recorder.calls
         assert kwargs["cwd"].endswith("/frontend")
         assert "src/components/Widget.test.tsx" in argv
         assert not any(arg.startswith("frontend/") for arg in argv)
@@ -622,6 +591,7 @@ class TestOneChildPerPlane:
 
         assert exit_code == 3
         assert recorder.calls == []
+
 
 # ---------------------------------------------------------------------------
 
@@ -680,9 +650,7 @@ class TestBuildMapMode:
 
         assert exit_code == 0
         data = json.loads(target.read_text(encoding="utf-8"))
-        assert data["backend"] == {
-            "backend/src/a.py": ["backend/tests/unit/test_a.py"]
-        }
+        assert data["backend"] == {"backend/src/a.py": ["backend/tests/unit/test_a.py"]}
         assert "version" in data and "generated_at" in data
         assert f"saved {target} (1 entries)" in capsys.readouterr().out
 
@@ -692,9 +660,12 @@ class TestBuildMapMode:
     def test_build_map_write_failure_returns_2(self, tmp_path: Path) -> None:
         canned = DependencyMap(backend={"backend/src/a.py": []})
 
-        with patch.object(
-            DependencyMapper, "build_backend_map", return_value=canned
-        ), patch.object(DependencyMapper, "save_map", side_effect=OSError("disk full")):
+        with (
+            patch.object(DependencyMapper, "build_backend_map", return_value=canned),
+            patch.object(
+                DependencyMapper, "save_map", side_effect=OSError("disk full")
+            ),
+        ):
             exit_code = main(["--build-map", "--map", str(tmp_path / "m.json")])
 
         assert exit_code == 2
@@ -837,7 +808,9 @@ class TestSummaryBlock:
         assert "exit=2" in out
 
     def test_failing_run_prints_the_failed_line(self, tmp_path: Path, capsys) -> None:
-        recorder = _RecordingRun(outputs=["1 failed, 2 passed in 0.1s"], returncodes=[1])
+        recorder = _RecordingRun(
+            outputs=["1 failed, 2 passed in 0.1s"], returncodes=[1]
+        )
 
         with patch(
             "scripts.test_maintenance.scoped_runner.subprocess.run", new=recorder
@@ -877,6 +850,7 @@ class TestSummaryBlock:
         assert keys[-1] == "exit=3"
         assert "Failed:" not in out
 
+
 # ---------------------------------------------------------------------------
 
 # 5. pytest output parsing
@@ -885,11 +859,8 @@ class TestSummaryBlock:
 
 
 @pytest.mark.unit
-
 class TestParsePytestSummary:
-
     """Test ``_parse_pytest_summary()`` with various output formats."""
-
 
     def test_passed_only(self) -> None:
 
@@ -903,7 +874,6 @@ class TestParsePytestSummary:
 
         assert failed == 0
 
-
     def test_passed_and_failed(self) -> None:
 
         output = "3 passed, 2 failed in 2.50s"
@@ -915,7 +885,6 @@ class TestParsePytestSummary:
         assert passed == 3
 
         assert failed == 2
-
 
     def test_with_errors(self) -> None:
 
@@ -929,7 +898,6 @@ class TestParsePytestSummary:
 
         assert failed == 3  # 1 failed + 2 error
 
-
     def test_empty_output(self) -> None:
 
         executed, passed, failed = _parse_pytest_summary("")
@@ -940,7 +908,6 @@ class TestParsePytestSummary:
 
         assert failed == 0
 
-
     def test_no_summary_line(self) -> None:
 
         output = "collecting ... \nsome random output\n"
@@ -949,17 +916,12 @@ class TestParsePytestSummary:
 
         assert executed == 0
 
-
     def test_multiline_output(self) -> None:
 
         output = (
-
             "FAILED test_a.py::test_one\n"
-
             "FAILED test_b.py::test_two\n"
-
             "2 failed, 8 passed in 3.14s\n"
-
         )
 
         executed, passed, failed = _parse_pytest_summary(output)
@@ -967,7 +929,6 @@ class TestParsePytestSummary:
         assert passed == 8
 
         assert failed == 2
-
 
 
 # ---------------------------------------------------------------------------
@@ -978,11 +939,8 @@ class TestParsePytestSummary:
 
 
 @pytest.mark.unit
-
 class TestParseVitestSummary:
-
     """Test ``_parse_vitest_summary()`` with various output formats."""
-
 
     def test_all_passed(self) -> None:
 
@@ -996,7 +954,6 @@ class TestParseVitestSummary:
 
         assert failed == 0
 
-
     def test_passed_and_failed(self) -> None:
 
         output = "Tests  3 passed | 2 failed (5)"
@@ -1009,7 +966,6 @@ class TestParseVitestSummary:
 
         assert failed == 2
 
-
     def test_empty_output(self) -> None:
 
         executed, passed, failed = _parse_vitest_summary("")
@@ -1020,9 +976,7 @@ class TestParseVitestSummary:
 
         assert failed == 0
 
-
     def test_no_total_in_parens(self) -> None:
-
         """When total is missing, executed = passed + failed."""
 
         output = "Tests  4 passed | 1 failed"
@@ -1034,7 +988,6 @@ class TestParseVitestSummary:
         assert passed == 4
 
         assert failed == 1
-
 
     def test_only_failed(self) -> None:
 
@@ -1049,7 +1002,6 @@ class TestParseVitestSummary:
         assert failed == 3
 
 
-
 # ---------------------------------------------------------------------------
 
 # 7. main() function — CLI entry point
@@ -1058,35 +1010,24 @@ class TestParseVitestSummary:
 
 
 @pytest.mark.unit
-
 class TestMainFunction:
-
     """Test the CLI entry point with mocked subprocess."""
 
-
     @patch("scripts.test_maintenance.scoped_runner.subprocess.run")
-
     def test_main_with_files(self, mock_run: MagicMock, tmp_path: Path) -> None:
-
         """Providing file arguments runs scoped tests."""
 
         map_path = _write_dep_map(
-
             tmp_path / "dep-map.json",
-
             backend={"backend/src/mod.py": ["backend/tests/unit/test_mod.py"]},
-
         )
-
 
         mock_run.return_value = subprocess.CompletedProcess(
-
-            args=[], returncode=0,
-
-            stdout="1 passed in 0.5s", stderr="",
-
+            args=[],
+            returncode=0,
+            stdout="1 passed in 0.5s",
+            stderr="",
         )
-
 
         exit_code = main(["--map", map_path, "backend/src/mod.py"])
 
@@ -1094,43 +1035,32 @@ class TestMainFunction:
 
         assert mock_run.called
 
-
     @patch("scripts.test_maintenance.scoped_runner.subprocess.run")
-
     def test_main_full_flag(self, mock_run: MagicMock, tmp_path: Path) -> None:
-
         """``--full`` runs the complete test suite."""
 
         map_path = _write_dep_map(tmp_path / "dep-map.json")
 
-
         mock_run.return_value = subprocess.CompletedProcess(
-
-            args=[], returncode=0,
-
-            stdout="10 passed in 5.0s", stderr="",
-
+            args=[],
+            returncode=0,
+            stdout="10 passed in 5.0s",
+            stderr="",
         )
-
 
         exit_code = main(["--full", "--map", map_path])
 
         assert exit_code == 0
 
-
     def test_main_no_args_returns_2(self) -> None:
-
         """No arguments prints help and returns exit code 2."""
 
         exit_code = main([])
 
         assert exit_code == 2
 
-
     @patch("scripts.test_maintenance.scoped_runner._get_git_changed_files")
-
     def test_main_git_diff_no_changes(self, mock_git: MagicMock) -> None:
-
         """``--git-diff`` with no changes returns 0."""
 
         mock_git.return_value = []
@@ -1139,39 +1069,27 @@ class TestMainFunction:
 
         assert exit_code == 0
 
-
     @patch("scripts.test_maintenance.scoped_runner.subprocess.run")
-
     def test_main_with_failures_returns_1(
-
         self, mock_run: MagicMock, tmp_path: Path
-
     ) -> None:
-
         """When tests fail, main returns exit code 1."""
 
         map_path = _write_dep_map(
-
             tmp_path / "dep-map.json",
-
             backend={"backend/src/mod.py": ["backend/tests/unit/test_mod.py"]},
-
         )
-
 
         mock_run.return_value = subprocess.CompletedProcess(
-
-            args=[], returncode=1,
-
-            stdout="1 failed, 2 passed in 1.0s", stderr="",
-
+            args=[],
+            returncode=1,
+            stdout="1 failed, 2 passed in 1.0s",
+            stderr="",
         )
-
 
         exit_code = main(["--map", map_path, "backend/src/mod.py"])
 
         assert exit_code == 1
-
 
 
 # ---------------------------------------------------------------------------
@@ -1182,11 +1100,8 @@ class TestMainFunction:
 
 
 @pytest.mark.unit
-
 class TestEdgeCases:
-
     """Edge cases: empty changed files, all unmapped, mixed changes."""
-
 
     def test_empty_changed_files(self, tmp_path: Path) -> None:
         map_path = _write_dep_map(tmp_path / "dep-map.json")
@@ -1207,25 +1122,16 @@ class TestEdgeCases:
         assert selection.is_empty is True
         assert len(selection.untested) == 3
 
-
     def test_duplicate_tests_deduplicated(self, tmp_path: Path) -> None:
-
         """Two changed files mapping to the same test produce no duplicates."""
 
         map_path = _write_dep_map(
-
             tmp_path / "dep-map.json",
-
             backend={
-
                 "backend/src/a.py": ["backend/tests/unit/test_shared.py"],
-
                 "backend/src/b.py": ["backend/tests/unit/test_shared.py"],
-
             },
-
         )
-
 
         runner = ScopedTestRunner(dependency_map_path=map_path)
 
@@ -1235,9 +1141,7 @@ class TestEdgeCases:
         assert len(selection.backend) == 1
         assert "backend/tests/unit/test_shared.py" in selection.backend
 
-
     def test_test_run_result_defaults(self) -> None:
-
         """TestRunResult has sensible defaults."""
         result = RunResult()
 
@@ -1261,7 +1165,6 @@ class TestEdgeCases:
         assert result.exit_code == 0
 
 
-
 # ---------------------------------------------------------------------------
 
 # _get_git_changed_files
@@ -1270,70 +1173,57 @@ class TestEdgeCases:
 
 
 @pytest.mark.unit
-
 class TestGetGitChangedFiles:
-
     """Test git diff helper with mocked subprocess."""
 
-
     @patch("scripts.test_maintenance.scoped_runner.subprocess.run")
-
     def test_returns_changed_files(self, mock_run: MagicMock) -> None:
 
         mock_run.return_value = subprocess.CompletedProcess(
-
-            args=[], returncode=0,
-
-            stdout="backend/src/a.py\nbackend/src/b.py\n", stderr="",
-
+            args=[],
+            returncode=0,
+            stdout="backend/src/a.py\nbackend/src/b.py\n",
+            stderr="",
         )
 
         result = _get_git_changed_files()
 
         assert result == ["backend/src/a.py", "backend/src/b.py"]
 
-
     @patch("scripts.test_maintenance.scoped_runner.subprocess.run")
-
     def test_git_error_returns_empty(self, mock_run: MagicMock) -> None:
 
         mock_run.return_value = subprocess.CompletedProcess(
-
-            args=[], returncode=1, stdout="", stderr="fatal: not a git repo",
-
+            args=[],
+            returncode=1,
+            stdout="",
+            stderr="fatal: not a git repo",
         )
 
         result = _get_git_changed_files()
 
         assert result == []
 
-
     @patch(
-
         "scripts.test_maintenance.scoped_runner.subprocess.run",
-
         side_effect=FileNotFoundError("git not found"),
-
     )
-
     def test_git_not_installed(self, mock_run: MagicMock) -> None:
 
         result = _get_git_changed_files()
 
         assert result == []
 
-
     @patch("scripts.test_maintenance.scoped_runner.subprocess.run")
-
     def test_empty_diff(self, mock_run: MagicMock) -> None:
 
         mock_run.return_value = subprocess.CompletedProcess(
-
-            args=[], returncode=0, stdout="", stderr="",
-
+            args=[],
+            returncode=0,
+            stdout="",
+            stderr="",
         )
 
         result = _get_git_changed_files()
 
         assert result == []
-

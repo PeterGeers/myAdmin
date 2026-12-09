@@ -141,9 +141,6 @@ def is_test(path: str, plane: Plane) -> bool:
     return False
 
 
-
-
-
 # ---------------------------------------------------------------------------
 # Workspace paths and child environments (design §4 "Path base")
 # ---------------------------------------------------------------------------
@@ -209,7 +206,9 @@ def _pytest_counts(output: str) -> tuple[int, int, int, int]:
     errors = sum(int(m.group(1)) for m in re.finditer(r"(\d+)\s+error", output))
     return passed + failed + errors, passed, failed, errors
 
+
 # ---------------------------------------------------------------------------
+
 
 def _classify_plane_outcome(plane_result: PlaneResult) -> str:
     """Return the plane's outcome class from its counts **and** return code.
@@ -240,6 +239,7 @@ def _exit_code_from_planes(planes: list[PlaneResult]) -> int:
     if any(plane.outcome == "failed" for plane in planes):
         return 1
     return 0
+
 
 # Data structures
 
@@ -329,8 +329,8 @@ class Selection:
 # ScopedTestRunner
 # ---------------------------------------------------------------------------
 
-class ScopedTestRunner:
 
+class ScopedTestRunner:
     """Executes tests scoped to changed files.
 
 
@@ -347,7 +347,6 @@ class ScopedTestRunner:
     refused rather than expanded into its directory's tests.
     """
 
-
     def __init__(self, dependency_map_path: str = None) -> None:
 
         self._map_path = str(resolve_map_path(dependency_map_path))
@@ -358,9 +357,7 @@ class ScopedTestRunner:
 
         self._load_dependency_map()
 
-
     # -- public API ---------------------------------------------------------
-
 
     def run(
         self,
@@ -405,9 +402,7 @@ class ScopedTestRunner:
             result.planes.append(self._run_sam_tests(sorted(selection.sam)))
 
         if selection.frontend:
-            result.planes.append(
-                self._run_frontend_tests(sorted(selection.frontend))
-            )
+            result.planes.append(self._run_frontend_tests(sorted(selection.frontend)))
 
         for plane_result in result.planes:
             if plane_result.plane is Plane.FLASK:
@@ -418,7 +413,6 @@ class ScopedTestRunner:
         result.exit_code = _exit_code_from_planes(result.planes)
         result.duration_seconds = round(time.monotonic() - start, 2)
         return result
-
 
     # -- subprocess wrappers (one child per plane) --------------------------
 
@@ -478,7 +472,9 @@ class ScopedTestRunner:
             )
         except FileNotFoundError:
             return self._spawn_failure(
-                plane, len(test_files), "pytest not found. Install with: pip install pytest"
+                plane,
+                len(test_files),
+                "pytest not found. Install with: pip install pytest",
             )
         except subprocess.TimeoutExpired:
             return self._spawn_failure(
@@ -573,10 +569,7 @@ class ScopedTestRunner:
             )
         )
 
-
-
     # -- private helpers: test selection ------------------------------------
-
 
     def _select_tests(self, changed_files: list[str]) -> Selection:
         """Partition *changed_files* into per-plane test selections (design §3).
@@ -672,9 +665,7 @@ class ScopedTestRunner:
             untested=sorted(untested),
         )
 
-
     # -- private helpers: full suite ----------------------------------------
-
 
     def _run_full_suite(self, start: float) -> RunResult:
         """Run the complete backend and frontend suites (``--full``)."""
@@ -696,41 +687,28 @@ class ScopedTestRunner:
         result.duration_seconds = round(time.monotonic() - start, 2)
         return result
 
-
     # -- private helpers: dependency map loading ----------------------------
 
-
     def _load_dependency_map(self) -> None:
-
         """Load the dependency map JSON, or set fallback mode on failure."""
 
         path = Path(self._map_path)
 
         if not path.is_file():
-
             logger.warning(
-
                 "Dependency map not found at %s — exact self-selection only "
                 "(source changes will be refused).",
-
                 self._map_path,
-
             )
             return
 
-
         try:
-
             data = json.loads(path.read_text(encoding="utf-8"))
 
             self._dep_map = DependencyMap(
-
                 backend=data.get("backend", {}),
-
                 frontend=data.get("frontend", {}),
-
                 untested=data.get("untested", []),
-
             )
 
             self._map_loaded = True
@@ -738,22 +716,13 @@ class ScopedTestRunner:
             logger.info("Loaded dependency map (version %s).", data.get("version"))
 
         except (json.JSONDecodeError, KeyError, TypeError) as exc:
-
             logger.warning(
-
                 "Failed to parse dependency map at %s (%s) — treated as absent.",
-
                 self._map_path,
-
                 exc,
-
             )
 
-
-
-
     # -- private helpers: utilities -----------------------------------------
-
 
     @staticmethod
     def _normalise(path: str) -> str:
@@ -772,7 +741,6 @@ class ScopedTestRunner:
         return _normalise_path(path)
 
 
-
 # ---------------------------------------------------------------------------
 
 # Output parsers
@@ -781,7 +749,6 @@ class ScopedTestRunner:
 
 
 def _parse_pytest_summary(output: str) -> tuple[int, int, int]:
-
     """Extract (executed, passed, failed) from pytest ``-q`` output.
 
 
@@ -794,11 +761,9 @@ def _parse_pytest_summary(output: str) -> tuple[int, int, int]:
 
     failed = 0
 
-
     # Match patterns like "5 passed", "2 failed", "1 error"
 
     for match in re.finditer(r"(\d+)\s+(passed|failed|error)", output):
-
         count = int(match.group(1))
 
         kind = match.group(2)
@@ -806,20 +771,15 @@ def _parse_pytest_summary(output: str) -> tuple[int, int, int]:
         executed += count
 
         if kind == "passed":
-
             passed += count
 
         elif kind in ("failed", "error"):
-
             failed += count
-
 
     return executed, passed, failed
 
 
-
 def _parse_vitest_summary(output: str) -> tuple[int, int, int]:
-
     """Extract (executed, passed, failed) from vitest output.
 
 
@@ -836,33 +796,25 @@ def _parse_vitest_summary(output: str) -> tuple[int, int, int]:
 
     failed = 0
 
-
     pass_match = re.search(r"(\d+)\s+passed", output)
 
     fail_match = re.search(r"(\d+)\s+failed", output)
 
     total_match = re.search(r"\((\d+)\)", output)
 
-
     if pass_match:
-
         passed = int(pass_match.group(1))
 
     if fail_match:
-
         failed = int(fail_match.group(1))
 
     if total_match:
-
         executed = int(total_match.group(1))
 
     else:
-
         executed = passed + failed
 
-
     return executed, passed, failed
-
 
 
 # ---------------------------------------------------------------------------
@@ -873,51 +825,32 @@ def _parse_vitest_summary(output: str) -> tuple[int, int, int]:
 
 
 def _get_git_changed_files() -> list[str]:
-
     """Return files changed relative to HEAD using ``git diff``."""
 
     try:
-
         proc = subprocess.run(
-
             ["git", "diff", "--name-only", "HEAD"],
-
             capture_output=True,
-
             text=True,
-
             timeout=30,
-
         )
 
         if proc.returncode != 0:
-
             logger.error("git diff failed: %s", proc.stderr.strip())
 
             return []
 
-        return [
-
-            line.strip()
-
-            for line in proc.stdout.splitlines()
-
-            if line.strip()
-
-        ]
+        return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
 
     except FileNotFoundError:
-
         logger.error("git is not installed or not on PATH.")
 
         return []
 
     except subprocess.TimeoutExpired:
-
         logger.error("git diff timed out.")
 
         return []
-
 
 
 # ---------------------------------------------------------------------------
@@ -947,6 +880,7 @@ def _build_and_save_map(map_path: str | Path | None = None) -> int:
 
     print(f"saved {target} ({len(dep_map.backend)} entries)")
     return 0
+
 
 def _summary_lines(result: RunResult) -> list[str]:
     """Return the frozen summary lines (design §4) for *result*.
@@ -994,85 +928,54 @@ def _summary_lines(result: RunResult) -> list[str]:
     lines.append(f"  exit={result.exit_code}")
     return lines
 
-def _build_parser() -> argparse.ArgumentParser:
 
+def _build_parser() -> argparse.ArgumentParser:
     """Build the argument parser for the CLI."""
 
     parser = argparse.ArgumentParser(
-
         prog="scoped_runner",
-
         description="Run tests scoped to changed files.",
-
     )
 
     parser.add_argument(
-
         "files",
-
         nargs="*",
-
         help="Changed file paths (relative to project root).",
-
     )
 
     parser.add_argument(
-
         "--full",
-
         action="store_true",
-
         default=False,
-
         help="Run the complete test suite instead of scoped tests.",
-
     )
 
     parser.add_argument(
-
         "--git-diff",
-
         action="store_true",
-
         default=False,
-
         dest="git_diff",
-
         help="Auto-detect changed files from git diff HEAD.",
-
     )
 
     parser.add_argument(
-
         "--map",
-
         default=None,
-
         dest="map_path",
-
         help="Path to the dependency map JSON file.",
-
     )
 
     parser.add_argument(
-
         "--build-map",
-
         action="store_true",
-
         default=False,
-
         dest="build_map",
-
         help="Build and persist the dependency map, then exit.",
-
     )
     return parser
 
 
-
 def main(argv: list[str] | None = None) -> int:
-
     """CLI entry point.
 
 
@@ -1082,23 +985,16 @@ def main(argv: list[str] | None = None) -> int:
     """
 
     logging.basicConfig(
-
         level=logging.INFO,
-
         format="%(levelname)s: %(message)s",
-
     )
-
 
     parser = _build_parser()
 
     args = parser.parse_args(argv)
 
-
     if args.build_map:
-
         if args.full:
-
             parser.print_usage()
 
             print("error: --build-map and --full are mutually exclusive")
@@ -1107,22 +1003,18 @@ def main(argv: list[str] | None = None) -> int:
 
         return _build_and_save_map(args.map_path)
 
-
     # Determine changed files.
 
     changed_files: list[str] = []
 
     if args.full:
-
         # --full ignores file arguments.
         pass
 
     elif args.git_diff:
-
         changed_files = _get_git_changed_files()
 
         if not changed_files:
-
             print("No changed files detected from git diff.")
 
             return 0
@@ -1130,20 +1022,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Detected {len(changed_files)} changed file(s) from git.")
 
     elif args.files:
-
         changed_files = args.files
 
     else:
-
         parser.print_help()
 
         return 2
 
-
     runner = ScopedTestRunner(dependency_map_path=args.map_path)
 
     result = runner.run(changed_files=changed_files, full=args.full)
-
 
     # Print the frozen summary block (design §4): stdout, `exit=` last.
     print()
@@ -1157,8 +1045,5 @@ def main(argv: list[str] | None = None) -> int:
     return result.exit_code
 
 
-
 if __name__ == "__main__":
-
     sys.exit(main())
-

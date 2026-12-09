@@ -83,6 +83,7 @@ logger = logging.getLogger(__name__)
 # Data models
 # ---------------------------------------------------------------------------
 
+
 @dataclass
 class CategorySummary:
     """Test counts for a single category (unit, integration, etc.)."""
@@ -130,12 +131,8 @@ class ScanReport:
     summary: ScanSummary = field(default_factory=ScanSummary)
     mock_violations: List[MockViolation] = field(default_factory=list)
     drift_issues: List[DriftIssue] = field(default_factory=list)
-    keyset_drift_issues: List[KeySetDriftIssue] = field(
-        default_factory=list
-    )
-    compliance_violations: List[ComplianceViolation] = field(
-        default_factory=list
-    )
+    keyset_drift_issues: List[KeySetDriftIssue] = field(default_factory=list)
+    compliance_violations: List[ComplianceViolation] = field(default_factory=list)
     frontend_violations: List[FrontendViolation] = field(default_factory=list)
     untested_sources: List[str] = field(default_factory=list)
     stale_failures: List[StaleFailure] = field(default_factory=list)
@@ -208,6 +205,7 @@ _ROOT_CAUSE_MAP = {
 # Public API
 # ---------------------------------------------------------------------------
 
+
 class TestHealthScanner:
     """Main orchestrator for test health analysis.
 
@@ -230,9 +228,7 @@ class TestHealthScanner:
                 Defaults to ``backend/tests/test-classification-registry.json``.
         """
         if config_path is None:
-            config_path = os.path.join(
-                "backend", "tests", "test-compliance-rules.json"
-            )
+            config_path = os.path.join("backend", "tests", "test-compliance-rules.json")
         if registry_path is None:
             registry_path = os.path.join(
                 "backend", "tests", "test-classification-registry.json"
@@ -276,13 +272,8 @@ class TestHealthScanner:
         )
 
         # --- Mock violations -----------------------------------------------
-        backend_test_files = self._collect_test_files(
-            backend_test_dir, suffix=".py"
-        )
-        unit_test_files = [
-            f for f in backend_test_files
-            if _is_unit_test(f)
-        ]
+        backend_test_files = self._collect_test_files(backend_test_dir, suffix=".py")
+        unit_test_files = [f for f in backend_test_files if _is_unit_test(f)]
 
         for test_file in unit_test_files:
             violations = self._mock_detector.analyze_file(test_file)
@@ -298,9 +289,7 @@ class TestHealthScanner:
         if os.path.isdir(route_dir):
             route_files = self._collect_test_files(route_dir, suffix=".py")
             for route_file in route_files:
-                violations = self._compliance_checker.check_backend_route(
-                    route_file
-                )
+                violations = self._compliance_checker.check_backend_route(route_file)
                 report.compliance_violations.extend(violations)
 
         # --- Dependency mapping (untested sources) -------------------------
@@ -347,9 +336,7 @@ class TestHealthScanner:
 
         # --- Frontend scanning ---------------------------------------------
         try:
-            frontend_report = self._frontend_scanner.scan_directory(
-                frontend_src_dir
-            )
+            frontend_report = self._frontend_scanner.scan_directory(frontend_src_dir)
             report.frontend_violations = frontend_report.violations
         except Exception as exc:
             logger.warning(
@@ -372,22 +359,17 @@ class TestHealthScanner:
                 )
                 report.stale_failures.append(sf)
         except Exception as exc:
-            logger.warning(
-                "Stale failure detection failed: %s — skipping", exc
-            )
+            logger.warning("Stale failure detection failed: %s — skipping", exc)
 
         # --- Untriaged warning ---------------------------------------------
         try:
             untriaged_count = self._registry.get_untriaged_count()
             if untriaged_count > 10:
                 report.summary.warnings.append(
-                    f"WARNING: {untriaged_count} failing tests have no "
-                    f"triage decision"
+                    f"WARNING: {untriaged_count} failing tests have no triage decision"
                 )
         except Exception as exc:
-            logger.warning(
-                "Untriaged count check failed: %s — skipping", exc
-            )
+            logger.warning("Untriaged count check failed: %s — skipping", exc)
 
         report.scan_duration_seconds = round(time.monotonic() - start, 3)
 
@@ -443,18 +425,19 @@ class TestHealthScanner:
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
         for test_id, reason in failing.items():
             try:
-                self._registry.add_test(test_id, {
-                    "category": "unit",
-                    "status": "failing",
-                    "failure_reason": reason,
-                    "triage_decision": "fix",
-                    "triage_date": today,
-                    "notes": "Auto-populated by baseline snapshot",
-                })
-            except Exception as exc:
-                logger.warning(
-                    "Failed to add %s to registry: %s", test_id, exc
+                self._registry.add_test(
+                    test_id,
+                    {
+                        "category": "unit",
+                        "status": "failing",
+                        "failure_reason": reason,
+                        "triage_decision": "fix",
+                        "triage_date": today,
+                        "notes": "Auto-populated by baseline snapshot",
+                    },
                 )
+            except Exception as exc:
+                logger.warning("Failed to add %s to registry: %s", test_id, exc)
 
         try:
             self._registry.save()
@@ -610,9 +593,7 @@ class TestHealthScanner:
         fixed_compliance = before_compliance - after_compliance
         new_compliance = after_compliance - before_compliance
 
-        remaining = (
-            len(after.mock_violations) + len(after.compliance_violations)
-        )
+        remaining = len(after.mock_violations) + len(after.compliance_violations)
 
         return SessionSummary(
             tests_fixed=len(fixed_mock) + len(fixed_compliance),
@@ -626,9 +607,7 @@ class TestHealthScanner:
     # Maintenance session lifecycle
     # ------------------------------------------------------------------
 
-    def run_maintenance_session(
-        self, before_report: ScanReport
-    ) -> MaintenanceWorkList:
+    def run_maintenance_session(self, before_report: ScanReport) -> MaintenanceWorkList:
         """Start a maintenance session: generate and save the work list.
 
         This is the entry point for the maintenance session workflow.
@@ -746,18 +725,14 @@ class TestHealthScanner:
     # Internal: root cause counting
     # ------------------------------------------------------------------
 
-    def _violations_by_root_cause(
-        self, report: ScanReport
-    ) -> Dict[str, int]:
+    def _violations_by_root_cause(self, report: ScanReport) -> Dict[str, int]:
         """Count violations per root cause in a report."""
         counts: Dict[str, int] = {}
         for v in report.mock_violations:
             cause = _ROOT_CAUSE_MAP.get(v.violation_type, "other")
             counts[cause] = counts.get(cause, 0) + 1
         for v in report.compliance_violations:
-            counts["convention_violation"] = (
-                counts.get("convention_violation", 0) + 1
-            )
+            counts["convention_violation"] = counts.get("convention_violation", 0) + 1
         for v in report.drift_issues:
             drift_map = {
                 "signature_change": "signature_change",
@@ -775,9 +750,7 @@ class TestHealthScanner:
     # Internal helpers
     # ------------------------------------------------------------------
 
-    def _collect_test_files(
-        self, directory: str, suffix: str = ".py"
-    ) -> List[str]:
+    def _collect_test_files(self, directory: str, suffix: str = ".py") -> List[str]:
         """Recursively collect files with *suffix* under *directory*."""
         files: List[str] = []
         dir_path = Path(directory)
@@ -789,8 +762,7 @@ class TestHealthScanner:
         for root, _dirs, filenames in os.walk(directory):
             # Skip __pycache__ and hidden directories
             _dirs[:] = [
-                d for d in _dirs
-                if not d.startswith(".") and d != "__pycache__"
+                d for d in _dirs if not d.startswith(".") and d != "__pycache__"
             ]
             for fname in filenames:
                 if fname.endswith(suffix) and not fname.startswith("."):
@@ -807,9 +779,7 @@ class TestHealthScanner:
         issues_by_severity: Dict[str, int] = {}
 
         for v in report.mock_violations:
-            issues_by_severity[v.severity] = (
-                issues_by_severity.get(v.severity, 0) + 1
-            )
+            issues_by_severity[v.severity] = issues_by_severity.get(v.severity, 0) + 1
 
         for v in report.compliance_violations:
             sev = v.severity
@@ -862,6 +832,7 @@ class TestHealthScanner:
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _is_unit_test(file_path: str) -> bool:
     """Return ``True`` if *file_path* is inside a ``unit/`` test directory."""
     normalised = file_path.replace("\\", "/")
@@ -871,6 +842,7 @@ def _is_unit_test(file_path: str) -> bool:
 # ---------------------------------------------------------------------------
 # CLI interface
 # ---------------------------------------------------------------------------
+
 
 def _build_cli_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -918,8 +890,10 @@ def main(argv: Optional[List[str]] = None) -> int:
 
         if args.baseline:
             snapshot = scanner.generate_baseline()
-            print(f"\nBaseline snapshot created: {snapshot.total_failing} "
-                  f"failing tests recorded.")
+            print(
+                f"\nBaseline snapshot created: {snapshot.total_failing} "
+                f"failing tests recorded."
+            )
             return 0
 
         if args.maintenance_session:
@@ -932,8 +906,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
             for cause, items in worklist.items_by_root_cause.items():
                 effort = worklist.effort_by_category.get(cause, "unknown")
-                print(f"  [{cause}] — {len(items)} item(s), "
-                      f"effort: {effort}")
+                print(f"  [{cause}] — {len(items)} item(s), effort: {effort}")
                 for item in items:
                     print(f"    [{item.severity:8s}] {item.file_path}")
                     print(f"             {item.description}")
@@ -941,9 +914,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
             if worklist.effort_by_category:
                 print("Effort estimates by category:")
-                for cat, est in sorted(
-                    worklist.effort_by_category.items()
-                ):
+                for cat, est in sorted(worklist.effort_by_category.items()):
                     print(f"  {cat}: {est}")
 
             return 0
@@ -953,6 +924,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
         # Save JSON + Markdown reports
         from .report_generator import ReportGenerator
+
         gen = ReportGenerator(report)
         saved = gen.save()
         if saved.get("json"):
@@ -967,8 +939,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"Test files scanned: {report.summary.total_test_files}")
         print(f"\nMock violations:       {len(report.mock_violations)}")
         print(f"Drift issues:          {len(report.drift_issues)}")
-        print(f"Key-set drift issues:  "
-              f"{len(report.keyset_drift_issues)}")
+        print(f"Key-set drift issues:  {len(report.keyset_drift_issues)}")
         print(f"Compliance violations: {len(report.compliance_violations)}")
         print(f"Frontend violations:   {len(report.frontend_violations)}")
         print(f"Untested sources:      {len(report.untested_sources)}")
@@ -977,8 +948,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         if report.stale_failures:
             print("\nStale failures (> 14 days):")
             for sf in report.stale_failures:
-                print(f"  {sf.test_id} — {sf.days_failing} days "
-                      f"(since {sf.first_failure_date})")
+                print(
+                    f"  {sf.test_id} — {sf.days_failing} days "
+                    f"(since {sf.first_failure_date})"
+                )
 
         if report.summary.warnings:
             print()
@@ -988,8 +961,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         if report.summary.issues_by_severity:
             print("\nIssues by severity:")
             _SEVERITY_DISPLAY_ORDER = [
-                "critical", "forbidden", "high", "medium",
-                "required", "recommended", "low",
+                "critical",
+                "forbidden",
+                "high",
+                "medium",
+                "required",
+                "recommended",
+                "low",
             ]
             for sev in _SEVERITY_DISPLAY_ORDER:
                 count = report.summary.issues_by_severity.get(sev, 0)
