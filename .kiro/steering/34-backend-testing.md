@@ -68,20 +68,24 @@ Target 80% for new code (`pytest --cov=src tests/`). Test service-layer business
 edge cases, error paths, and tenant isolation (queries carry the tenant key). Do NOT test route
 wiring (API tests cover it), third-party internals, or trivial getters/setters.
 
-## Test Maintenance Framework (Flask/MySQL + frontend; NOT `sam/tests`)
+## Test Maintenance Framework (Flask/MySQL + frontend; + plane-safe Scoped Runner)
 
-`backend/scripts/test_maintenance/` provides test-health analysis: Scanner (all reports), Scoped
-Runner (tests affected by a change), Dependency Mapper, Mock Violation Detector, Compliance Checker,
-Drift Detector, Frontend Scanner, Flaky Quarantine, Report Generator.
-
+`backend/scripts/test_maintenance/` provides test-health analysis (Scanner, Scoped Runner, Dependency
+Mapper, compliance/mock/drift detectors, Frontend Scanner, Flaky Quarantine, Report Generator); the
+Scoped Runner also executes `sam/tests` in its own child.
 ```bash
 python -m backend.scripts.test_maintenance.scanner                    # full health scan
 python -m backend.scripts.test_maintenance.scanner --maintenance-session
-python -m backend.scripts.test_maintenance.scanner --baseline
+python -m backend.scripts.test_maintenance.scanner --baseline         # also persists the dep map
 python -m backend.scripts.test_maintenance.scanner --frontend-only
 python -m backend.scripts.test_maintenance.scoped_runner --git-diff   # changed files only
 python -m backend.scripts.test_maintenance.scoped_runner --full
 ```
+
+**Scoped Runner** — map anchored at the repo root (`--build-map`, or any `scanner --baseline`); a
+changed *test* file runs itself, a *source* change without a map is **refused** (never expanded); one
+child per plane (FLASK/SAM); exit `0` passed / `1` tests failed / `2` tooling / `3` refused. Rules:
+`Common/Frameworks/test-maintenance-framework/scoped-runner-plane-safe-selection/`.
 
 Reports land in `backend/tests/reports/` (timestamped; trends vs the previous report).
 `backend/tests/test-classification-registry.json` tracks status/triage: a failing test needs a

@@ -27,6 +27,10 @@ from scripts.test_maintenance.scanner import (
     TestHealthScanner,
     main,
 )
+from scripts.test_maintenance.dependency_mapper import (
+    DependencyMap,
+    DependencyMapper,
+)
 from scripts.test_maintenance.mock_violation_detector import MockViolation
 from scripts.test_maintenance.compliance_checker import ComplianceViolation
 
@@ -872,3 +876,57 @@ class TestViolationsByRootCause:
         scanner = TestHealthScanner(config_path=rules_file)
         counts = scanner._violations_by_root_cause(ScanReport())
         assert counts == {}
+
+
+@pytest.mark.unit
+class TestBaselineMapPersistence:
+    """--baseline persists the map the scan already built (T3.3)."""
+
+    def _scanner(self, rules_file, tmp_path):
+        return TestHealthScanner(
+            config_path=rules_file,
+            registry_path=str(tmp_path / "registry.json"),
+        )
+
+    def test_baseline_persists_the_map_it_built(self, rules_file, test_dir, tmp_path):
+        scanner = self._scanner(rules_file, tmp_path)
+        canned = DependencyMap(
+            backend={"backend/src/a.py": ["backend/tests/unit/test_a.py"]}
+        )
+
+        with patch.object(
+            DependencyMapper, "build_backend_map", return_value=canned
+        ), patch(
+            "scripts.test_maintenance.scanner.save_dependency_map"
+        ) as save, patch.object(scanner, "_save_report"):
+            scanner.generate_baseline(backend_test_dir=test_dir)
+
+        save.assert_called_once()
+        assert save.call_args.args[0] is scanner._dep_mapper
+
+    def test_baseline_skips_when_the_map_could_not_be_built(
+        self, rules_file, test_dir, tmp_path
+    ):
+        scanner = self._scanner(rules_file, tmp_path)
+
+        with patch.object(
+            DependencyMapper, "build_backend_map", side_effect=RuntimeError("boom")
+        ), patch(
+            "scripts.test_maintenance.scanner.save_dependency_map"
+        ) as save, patch.object(scanner, "_save_report"):
+            scanner.generate_baseline(backend_test_dir=test_dir)
+
+        save.assert_not_called()
+
+    def test_baseline_skips_an_empty_map(self, rules_file, test_dir, tmp_path):
+        scanner = self._scanner(rules_file, tmp_path)
+
+        with patch.object(
+            DependencyMapper, "build_backend_map", return_value=DependencyMap()
+        ), patch(
+            "scripts.test_maintenance.scanner.save_dependency_map"
+        ) as save, patch.object(scanner, "_save_report"):
+            scanner.generate_baseline(backend_test_dir=test_dir)
+
+        save.assert_not_called()
+

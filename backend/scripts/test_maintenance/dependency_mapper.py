@@ -71,6 +71,54 @@ logger = logging.getLogger(__name__)
 
 _MAP_VERSION = "1.0.0"
 
+# Default location of the persisted dependency map, repository-root-relative.
+DEFAULT_MAP_PATH = "backend/tests/reports/dependency-map.json"
+
+
+# ---------------------------------------------------------------------------
+# Workspace paths
+# ---------------------------------------------------------------------------
+
+
+def repo_root() -> Path:
+    """Return the repository root, derived from this module's location.
+
+    Never ``os.getcwd()``: the map must resolve to the same file whoever the
+    caller is and from whichever directory it runs (design §4 "Path base").
+    """
+    # backend/scripts/test_maintenance/dependency_mapper.py -> <repo>
+    return Path(__file__).resolve().parents[3]
+
+
+def resolve_map_path(map_path: str | Path | None = None) -> Path:
+    """Resolve *map_path* (default :data:`DEFAULT_MAP_PATH`) against the repo root.
+
+    A relative override is repository-root-relative, never cwd-relative, so
+    ``--map`` behaves identically from ``<repo>``, ``<repo>/backend`` and
+    ``<repo>/sam``.
+    """
+    candidate = Path(map_path) if map_path is not None else Path(DEFAULT_MAP_PATH)
+    return candidate if candidate.is_absolute() else repo_root() / candidate
+
+
+def save_dependency_map(
+    mapper: DependencyMapper,
+    map_path: str | Path | None = None,
+) -> Path:
+    """Persist *mapper*'s current map at the resolved target; return the target.
+
+    Shared by ``scoped_runner --build-map`` and ``scanner --baseline`` so both
+    write to one place and a baseline does not scan twice (T3.2/T3.3).
+
+    The caller must pass the mapper that *built* the map: ``build_backend_map()``
+    leaves the result on the instance and ``save_map()`` serialises that.
+    """
+    target = resolve_map_path(map_path)
+    mapper.save_map(str(target))
+    return target
+
+
+
 
 
 # ---------------------------------------------------------------------------
@@ -674,22 +722,23 @@ class DependencyMapper:
 
 
     @staticmethod
-
     def _to_relative(path: str) -> str:
+        """Normalise *path* to a forward-slash path relative to the repo root.
 
-        """Normalise *path* to a forward-slash relative path from the project root."""
-
-        p = Path(path)
+        Relative input is taken as root-relative already (the documented form);
+        absolute input under the repository is re-rooted.  Never consults the
+        cwd, so a map built from ``backend/`` keeps the same keys as one built
+        from the repo root.
+        """
+        candidate = Path(path)
+        if not candidate.is_absolute():
+            return str(candidate).replace("\\", "/")
 
         try:
-
-            rel = p.resolve().relative_to(Path.cwd().resolve())
-
+            rel = candidate.resolve().relative_to(repo_root())
         except ValueError:
-
-            # Already relative or outside cwd — just normalise separators
-
-            rel = p
+            # Outside the repository — keep it as given (absolute)
+            rel = candidate.resolve()
 
         return str(rel).replace("\\", "/")
 

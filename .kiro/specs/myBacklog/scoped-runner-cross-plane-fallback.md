@@ -1,3 +1,11 @@
+# Backlog candidate — GRADUATED
+
+**Status:** GRADUATED (2026-12-09) →
+`.kiro/specs/Common/Frameworks/test-maintenance-framework/scoped-runner-plane-safe-selection/`.
+The plan (requirements / design / tasks, decisions **D1–D6**) now lives in that spec — this file is
+kept only as the historical origin plus the evidence the spec was built from. **Do not edit the plan
+here**; the single source is the spec.
+
 ## Scoped runner: cross-plane fallback can never pass
 
 **Where:** `backend/scripts/test_maintenance/scoped_runner.py` (+ `dependency_mapper.py`)
@@ -37,3 +45,24 @@ map present, either by correct plane separation or by a clear, actionable refusa
 
 **Related:** `34-backend-testing.md` (Test Maintenance Framework), `43-cicd-deploys.md` (the nightly
 FTS as the authoritative full-suite gate — the runner is a convenience, not the gate).
+
+## What the graduation verified beyond the note above
+
+Verified in code while writing the spec (dated 2026-12-09); the detail lives in the spec's
+`design.md` §1, not here:
+
+- `_fallback_tests` is a **flat per-directory** scan of `Path(changed_file).parent`
+  (`scoped_runner.py:380-402`) — so the "entire tree" is really "every directory that the change
+  touched, each expanded to its whole directory", and a source-file change (`backend/src/**`) selects
+  **nothing** there.
+- The default map path is repo-root-relative but resolved against the **cwd**
+  (`scoped_runner.py:54` vs `:494-504`), so the pre-push invocation (`cd backend && …`,
+  `scripts/hooks/pre-push:267-268`) always misses it.
+- `save_map()` has **zero** callers; `scanner.py:307` builds the map and discards it — so fix **C**
+  needed a caller added, not just a flag.
+- `_aggregate_counts` regex-counts `N error` as a failure and `main()` returns `1` from the text
+  count (`scoped_runner.py:619-634`, `:906-909`), ignoring the child's return code — which is how a
+  **collection error** became `Failed: 1`.
+- The map never covers `sam/` (`dependency_mapper.build_backend_map` defaults to
+  `backend/src`/`backend/tests`) — so SAM-plane coverage is an explicit design decision (**D4**), not
+  an implied gap.

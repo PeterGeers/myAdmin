@@ -3,45 +3,42 @@
 
 Tests the ScopedTestRunner class, CLI argument parsing, output parsers,
 
-dependency map loading, and fallback behavior.
+dependency map loading, plane-partitioned selection, and refusal behaviour.
 
 
-Requirements: 3.1, 3.5
+Requirements: framework 3.1, 3.5 (superseded) + plane-safe selection 1.1-1.5, 3.4, 4.1
 """
 
 
 import json
-
+import os
 import subprocess
-
-import textwrap
-
+import sys
 from pathlib import Path
-
 from unittest.mock import MagicMock, patch
-
 
 import pytest
 
-
-from scripts.test_maintenance.scoped_runner import (
-
-    ScopedTestRunner,
-    RunResult,
-
-    _build_parser,
-
-    _get_git_changed_files,
-
-    _parse_pytest_summary,
-
-    _parse_vitest_summary,
-
-    main,
-
+from scripts.test_maintenance.dependency_mapper import (
+    DependencyMap,
+    DependencyMapper,
 )
 
+from scripts.test_maintenance.scoped_runner import (
+    Plane,
+    RunResult,
+    ScopedTestRunner,
+    _build_parser,
+    _get_git_changed_files,
+    _parse_pytest_summary,
+    _parse_vitest_summary,
+    _repo_root,
 
+    resolve_map_path,
+    classify,
+    is_test,
+    main,
+)
 
 # ---------------------------------------------------------------------------
 
@@ -255,232 +252,630 @@ class TestDependencyMapLoading:
 
 
 # ---------------------------------------------------------------------------
-
-# 3. Fallback behavior
-
+# 3. Plane classification (design §3, Requirement 1.1)
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.unit
+class TestPlaneClassification:
+    """The path prefix decides the plane; the process cwd is irrelevant."""
 
-class TestFallbackBehavior:
+    @pytest.mark.parametrize(
+        ("path", "expected"),
+        [
+            ("backend/src/services/banking.py", Plane.FLASK),
+            ("backend/tests/unit/test_banking.py", Plane.FLASK),
+            ("sam/members/domain/config_status.py", Plane.SAM),
+            ("sam/tests/test_scope_access.py", Plane.SAM),
+            ("frontend/src/components/Widget.tsx", Plane.FRONTEND),
+            (".kiro/specs/x/design.md", Plane.OTHER),
+            ("scripts/hooks/pre-push", Plane.OTHER),
+        ],
+    )
+    def test_classify_by_prefix(self, path: str, expected: Plane) -> None:
+        assert classify(path) is expected
 
-    """When dependency map is missing, fallback finds tests in the same dir."""
+    def test_classify_strips_dot_slash(self) -> None:
+        assert classify("./sam/tests/test_x.py") is Plane.SAM
+        assert classify("./backend/src/mod.py") is Plane.FLASK
+
+    @pytest.mark.parametrize(
+        ("path", "plane", "expected"),
+        [
+            ("backend/tests/unit/test_mod.py", Plane.FLASK, True),
+            ("backend/tests/unit/helper.py", Plane.FLASK, False),
+            ("backend/tests/test_mod.py", Plane.FLASK, True),
+            ("backend/src/tests/test_mod.py", Plane.FLASK, False),
+            ("sam/tests/test_mod.py", Plane.SAM, True),
+            ("sam/tests/fixtures/seed.py", Plane.SAM, False),
+            ("frontend/src/A.test.tsx", Plane.FRONTEND, True),
+            ("frontend/src/A.test.ts", Plane.FRONTEND, True),
+            ("frontend/src/A.tsx", Plane.FRONTEND, False),
+            (".kiro/specs/a.md", Plane.OTHER, False),
+        ],
+    )
+    def test_is_test(self, path: str, plane: Plane, expected: bool) -> None:
+        assert is_test(path, plane) is expected
 
 
-    def test_fallback_finds_tests_in_same_directory(self, tmp_path: Path) -> None:
-
-        """Without a map, tests in the same directory as the changed file are found."""
-
-        # Create a source file and a test file in the same directory
-
-        src_dir = tmp_path / "backend" / "src"
-
-        src_dir.mkdir(parents=True)
-
-        (src_dir / "module.py").write_text("# source\n", encoding="utf-8")
-
-        (src_dir / "test_module.py").write_text("# test\n", encoding="utf-8")
+# ---------------------------------------------------------------------------
+# 3b. Exact self-selection and refusal (Requirements 1.2, 1.5, 3.4, 4.1)
+# ---------------------------------------------------------------------------
 
 
-        runner = ScopedTestRunner(
+@pytest.mark.unit
+class TestExactSelfSelection:
+    """A changed test file runs itself; a source change is never expanded."""
 
-            dependency_map_path=str(tmp_path / "nonexistent.json")
+    def test_two_planes_two_buckets_no_map(self, tmp_path: Path) -> None:
+        """2026-12-09 regression: test files in both planes, no map.
 
-        )
-
+        The incident came from one mixed invocation; selection must hand the
+        two planes two separate buckets, with no map present at all.
+        """
+        runner = ScopedTestRunner(dependency_map_path=str(tmp_path / "missing.json"))
         assert runner._map_loaded is False
 
-
-        fallback = runner._fallback_tests(str(src_dir / "module.py"))
-
-        assert len(fallback) == 1
-
-        assert "test_module" in fallback[0]
-
-
-    def test_fallback_no_tests_in_directory(self, tmp_path: Path) -> None:
-
-        src_dir = tmp_path / "backend" / "src"
-
-        src_dir.mkdir(parents=True)
-
-        (src_dir / "lonely.py").write_text("# no tests here\n", encoding="utf-8")
-
-
-        runner = ScopedTestRunner(
-
-            dependency_map_path=str(tmp_path / "nonexistent.json")
-
+        selection = runner._select_tests(
+            [
+                "backend/tests/unit/test_maintenance/test_scoped_runner.py",
+                "sam/tests/test_applicant_locale.py",
+            ]
         )
 
+        assert selection.backend == {
+            "backend/tests/unit/test_maintenance/test_scoped_runner.py"
+        }
+        assert selection.sam == {"sam/tests/test_applicant_locale.py"}
+        assert selection.frontend == set()
+        assert selection.refusal is None
+        assert not (selection.backend & selection.sam)
 
-        fallback = runner._fallback_tests(str(src_dir / "lonely.py"))
+    def test_frontend_test_file_selects_itself(self, tmp_path: Path) -> None:
+        runner = ScopedTestRunner(dependency_map_path=str(tmp_path / "missing.json"))
 
-        assert fallback == []
+        selection = runner._select_tests(["frontend/src/components/Widget.test.tsx"])
 
+        assert selection.frontend == {"frontend/src/components/Widget.test.tsx"}
+        assert selection.is_empty is False
 
-    def test_fallback_nonexistent_directory(self, tmp_path: Path) -> None:
+    def test_source_change_without_map_is_refused(self, tmp_path: Path) -> None:
+        runner = ScopedTestRunner(dependency_map_path=str(tmp_path / "missing.json"))
 
-        runner = ScopedTestRunner(
+        selection = runner._select_tests(["backend/src/services/banking.py"])
 
-            dependency_map_path=str(tmp_path / "nonexistent.json")
+        assert selection.refusal is not None
+        assert selection.refusal.startswith("REFUSED: no dependency map at ")
+        assert "--build-map" in selection.refusal
+        assert "--baseline" in selection.refusal
+        assert selection.is_empty is True
 
+    def test_sam_source_is_reported_not_guessed(self, tmp_path: Path) -> None:
+        """SAM sources never resolve through the Flask heuristics (design D4)."""
+        runner = ScopedTestRunner(dependency_map_path=str(tmp_path / "missing.json"))
+
+        selection = runner._select_tests(["sam/members/domain/config_status.py"])
+
+        assert selection.refusal is None
+        assert selection.is_empty is True
+        assert selection.untested == [
+            (
+                "sam/members/domain/config_status.py",
+                "SAM plane: not covered by the dependency map",
+            )
+        ]
+
+    def test_non_code_path_is_informational_only(self, tmp_path: Path) -> None:
+        """Docs/config changes run nothing and do not force a refusal."""
+        runner = ScopedTestRunner(dependency_map_path=str(tmp_path / "missing.json"))
+
+        selection = runner._select_tests(
+            [".kiro/specs/x/design.md", "scripts/hooks/pre-push"]
         )
 
+        assert selection.refusal is None
+        assert selection.is_empty is True
+        assert [path for path, _reason in selection.untested] == [
+            ".kiro/specs/x/design.md",
+            "scripts/hooks/pre-push",
+        ]
 
-        fallback = runner._fallback_tests("nonexistent/dir/file.py")
+    def test_run_surfaces_the_refusal_without_running(self, tmp_path: Path) -> None:
+        """Before T4.1 the refusal is recorded and logged, never silent."""
+        runner = ScopedTestRunner(dependency_map_path=str(tmp_path / "missing.json"))
 
-        assert fallback == []
+        result = runner.run(["backend/src/services/banking.py"])
 
-
+        assert result.refusal is not None
+        assert result.backend_result is None
+        assert result.tests_executed == 0
 
 # ---------------------------------------------------------------------------
-
-# 4. Test selection with map
-
+# 4. Selection with a dependency map (plane-confined)
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.unit
-
 class TestSelectTestsWithMap:
-
-    """Create a dependency map JSON, load it, verify _select_tests()."""
-
+    """A loaded map fills only the bucket of the plane that produced it."""
 
     def test_backend_selection(self, tmp_path: Path) -> None:
-
         map_path = _write_dep_map(
-
             tmp_path / "dep-map.json",
-
             backend={
-
                 "backend/src/banking.py": [
-
                     "backend/tests/unit/test_banking.py",
-
                     "backend/tests/integration/test_banking_int.py",
-
                 ],
-
                 "backend/src/config.py": [
-
                     "backend/tests/unit/test_config.py",
-
                 ],
-
             },
-
         )
-
 
         runner = ScopedTestRunner(dependency_map_path=map_path)
+        selection = runner._select_tests(["backend/src/banking.py"])
 
-        be_tests, fe_files, untested = runner._select_tests(
-
-            ["backend/src/banking.py"]
-
-        )
-
-
-        assert len(be_tests) == 2
-
-        assert "backend/tests/unit/test_banking.py" in be_tests
-
-        assert "backend/tests/integration/test_banking_int.py" in be_tests
-
-        assert len(fe_files) == 0
-
-        assert len(untested) == 0
-
+        assert selection.backend == {
+            "backend/tests/unit/test_banking.py",
+            "backend/tests/integration/test_banking_int.py",
+        }
+        assert selection.sam == set()
+        assert selection.frontend == set()
+        assert selection.untested == []
+        assert selection.refusal is None
 
     def test_frontend_selection(self, tmp_path: Path) -> None:
-
         map_path = _write_dep_map(
-
             tmp_path / "dep-map.json",
-
             frontend={
-
                 "frontend/src/components/Widget.tsx": [
-
                     "frontend/src/components/Widget.test.tsx",
-
                 ],
-
             },
-
         )
-
 
         runner = ScopedTestRunner(dependency_map_path=map_path)
+        selection = runner._select_tests(["frontend/src/components/Widget.tsx"])
 
-        be_tests, fe_files, untested = runner._select_tests(
-
-            ["frontend/src/components/Widget.tsx"]
-
-        )
-
-
-        assert len(be_tests) == 0
-
-        assert "frontend/src/components/Widget.tsx" in fe_files
-
-        assert len(untested) == 0
-
+        assert selection.backend == set()
+        # vitest --related receives the *source* file, as before.
+        assert selection.frontend == {"frontend/src/components/Widget.tsx"}
+        assert selection.untested == []
 
     def test_unmapped_file_goes_to_untested(self, tmp_path: Path) -> None:
-
         map_path = _write_dep_map(tmp_path / "dep-map.json")
 
-
         runner = ScopedTestRunner(dependency_map_path=map_path)
+        selection = runner._select_tests(["backend/src/unknown.py"])
 
-        be_tests, fe_files, untested = runner._select_tests(
+        assert selection.is_empty is True
+        assert selection.untested == [
+            ("backend/src/unknown.py", "no test mapped in the dependency map")
+        ]
+        assert selection.refusal is None
 
-            ["backend/src/unknown.py"]
-
+    def test_backend_map_entries_never_land_in_the_sam_bucket(self, tmp_path: Path) -> None:
+        """P2 at the selection level: a bucket only holds its own plane."""
+        map_path = _write_dep_map(
+            tmp_path / "dep-map.json",
+            backend={"backend/src/a.py": ["backend/tests/unit/test_a.py"]},
         )
 
+        runner = ScopedTestRunner(dependency_map_path=map_path)
+        selection = runner._select_tests(["backend/src/a.py"])
 
-        assert len(be_tests) == 0
-
-        assert len(fe_files) == 0
-
-        assert "backend/src/unknown.py" in untested
-
+        assert selection.backend == {"backend/tests/unit/test_a.py"}
+        assert selection.sam == set()
 
     def test_mixed_backend_frontend_and_unmapped(self, tmp_path: Path) -> None:
-
         map_path = _write_dep_map(
-
             tmp_path / "dep-map.json",
-
             backend={"backend/src/a.py": ["backend/tests/unit/test_a.py"]},
-
             frontend={"frontend/src/B.tsx": ["frontend/src/B.test.tsx"]},
-
         )
-
 
         runner = ScopedTestRunner(dependency_map_path=map_path)
-
-        be_tests, fe_files, untested = runner._select_tests(
-
+        selection = runner._select_tests(
             ["backend/src/a.py", "frontend/src/B.tsx", "unknown/file.py"]
+        )
 
+        assert selection.backend == {"backend/tests/unit/test_a.py"}
+        assert selection.frontend == {"frontend/src/B.tsx"}
+        assert [path for path, _reason in selection.untested] == ["unknown/file.py"]
+
+
+
+# ---------------------------------------------------------------------------
+# 4b. One child per plane (Requirements 2.1-2.4, design D2)
+# ---------------------------------------------------------------------------
+
+
+class _RecordingRun:
+    """`subprocess.run` stand-in that records argv/kwargs per child."""
+
+    def __init__(self, outputs=None, returncodes=None):
+        self.calls = []
+        self._outputs = list(outputs or [])
+        self._returncodes = list(returncodes or [])
+
+    def __call__(self, argv, **kwargs):
+        index = len(self.calls)
+        self.calls.append((list(argv), dict(kwargs)))
+        stdout = self._outputs[index] if index < len(self._outputs) else "2 passed in 0.1s"
+        rc = self._returncodes[index] if index < len(self._returncodes) else 0
+        return subprocess.CompletedProcess(
+            args=argv, returncode=rc, stdout=stdout, stderr=""
         )
 
 
-        assert "backend/tests/unit/test_a.py" in be_tests
+@pytest.mark.unit
+class TestOneChildPerPlane:
+    """The incident's shape: two planes, two test files, two processes."""
 
-        assert "frontend/src/B.tsx" in fe_files
+    def test_backend_and_sam_run_in_separate_processes(self, tmp_path: Path) -> None:
+        runner = ScopedTestRunner(dependency_map_path=str(tmp_path / "missing.json"))
+        recorder = _RecordingRun()
 
-        assert "unknown/file.py" in untested
+        with patch(
+            "scripts.test_maintenance.scoped_runner.subprocess.run", new=recorder
+        ):
+            result = runner.run(
+                [
+                    "backend/tests/unit/test_alpha.py",
+                    "sam/tests/test_beta.py",
+                ]
+            )
+
+        assert len(recorder.calls) == 2
+        (be_argv, be_kwargs), (sam_argv, sam_kwargs) = recorder.calls
+
+        assert be_kwargs["cwd"].endswith("/backend")
+        assert sam_kwargs["cwd"].endswith("/sam")
+        assert be_kwargs["env"] is None
+        assert sam_kwargs["env"]["PYTHONPATH"].split(os.pathsep)[0] == str(_repo_root())
+
+        # P1 at the process level: each argv holds only its own plane's paths.
+        assert be_argv[:3] == [sys.executable, "-m", "pytest"]
+        assert sam_argv[:3] == [sys.executable, "-m", "pytest"]
+
+        be_paths = [arg for arg in be_argv if arg.endswith(".py")]
+        sam_paths = [arg for arg in sam_argv if arg.endswith(".py")]
+        assert be_paths == ["tests/unit/test_alpha.py"]
+        assert sam_paths == ["tests/test_beta.py"]
+
+        assert [plane.plane for plane in result.planes] == [Plane.FLASK, Plane.SAM]
+        assert result.tests_executed == 4
+        assert result.tests_failed == 0
+
+    def test_only_the_selected_plane_is_spawned(self, tmp_path: Path) -> None:
+        runner = ScopedTestRunner(dependency_map_path=str(tmp_path / "missing.json"))
+        recorder = _RecordingRun()
+
+        with patch(
+            "scripts.test_maintenance.scoped_runner.subprocess.run", new=recorder
+        ):
+            result = runner.run(["backend/tests/unit/test_solo.py"])
+
+        assert len(recorder.calls) == 1
+        assert result.planes[0].plane is Plane.FLASK
+
+    def test_frontend_child_rebases_and_uses_frontend_cwd(self, tmp_path: Path) -> None:
+        runner = ScopedTestRunner(dependency_map_path=str(tmp_path / "missing.json"))
+        recorder = _RecordingRun(outputs=["3 passed (3)"])
+
+        with patch(
+            "scripts.test_maintenance.scoped_runner.subprocess.run", new=recorder
+        ):
+            result = runner.run(["frontend/src/components/Widget.test.tsx"])
+
+        (argv, kwargs), = recorder.calls
+        assert kwargs["cwd"].endswith("/frontend")
+        assert "src/components/Widget.test.tsx" in argv
+        assert not any(arg.startswith("frontend/") for arg in argv)
+        assert result.planes[0].plane is Plane.FRONTEND
+
+    def test_both_planes_attempted_when_the_first_fails(self, tmp_path: Path) -> None:
+        runner = ScopedTestRunner(dependency_map_path=str(tmp_path / "missing.json"))
+        recorder = _RecordingRun(
+            outputs=["3 failed in 0.1s", "2 passed in 0.1s"],
+            returncodes=[1, 0],
+        )
+
+        with patch(
+            "scripts.test_maintenance.scoped_runner.subprocess.run", new=recorder
+        ):
+            result = runner.run(
+                ["backend/tests/unit/test_alpha.py", "sam/tests/test_beta.py"]
+            )
+
+        assert len(recorder.calls) == 2
+        assert [plane.returncode for plane in result.planes] == [1, 0]
+        assert result.tests_failed == 3
+        assert result.tests_passed == 2
+
+    def test_refusal_spawns_no_child_and_exits_3(self, tmp_path: Path) -> None:
+        runner = ScopedTestRunner(dependency_map_path=str(tmp_path / "missing.json"))
+        recorder = _RecordingRun()
+
+        with patch(
+            "scripts.test_maintenance.scoped_runner.subprocess.run", new=recorder
+        ):
+            result = runner.run(
+                ["backend/src/services/thing.py", "backend/tests/unit/test_alpha.py"]
+            )
+
+        assert recorder.calls == []
+        assert result.exit_code == 3
+        assert result.refusal is not None
+        assert result.planes == []
+
+    def test_cli_returns_the_refusal_code(self, tmp_path: Path) -> None:
+        recorder = _RecordingRun()
+
+        with patch(
+            "scripts.test_maintenance.scoped_runner.subprocess.run", new=recorder
+        ):
+            exit_code = main(
+                ["--map", str(tmp_path / "missing.json"), "backend/src/thing.py"]
+            )
+
+        assert exit_code == 3
+        assert recorder.calls == []
+
+# ---------------------------------------------------------------------------
+
+# 4c. Map lifecycle: resolve, build, persist (Requirements 3.1-3.3)
+# ---------------------------------------------------------------------------
 
 
+@pytest.mark.unit
+class TestMapPathResolution:
+    """The dependency-map path is anchored at the repository root."""
+
+    def test_default_map_path_is_repo_rooted(self) -> None:
+        expected = _repo_root() / "backend/tests/reports/dependency-map.json"
+        assert resolve_map_path() == expected
+        assert resolve_map_path(None) == expected
+        assert ScopedTestRunner()._map_path == str(expected)
+
+    def test_relative_override_resolves_against_the_root(self, monkeypatch) -> None:
+        root = _repo_root()
+        seen = set()
+
+        for cwd in (root, root / "backend", root / "sam"):
+            monkeypatch.chdir(cwd)
+            seen.add(resolve_map_path("custom/map.json"))
+
+        assert seen == {root / "custom/map.json"}
+
+    def test_absolute_override_is_kept(self, tmp_path: Path) -> None:
+        absolute = tmp_path / "map.json"
+        assert resolve_map_path(absolute) == absolute
+
+    def test_absolute_changed_path_is_rerooted(self) -> None:
+        runner = ScopedTestRunner(dependency_map_path="/nonexistent/x.json")
+        absolute = _repo_root() / "backend" / "tests" / "unit" / "test_alpha.py"
+
+        assert runner._normalise(str(absolute)) == "backend/tests/unit/test_alpha.py"
+
+
+@pytest.mark.unit
+class TestBuildMapMode:
+    """``--build-map`` writes the map the runner then finds (T3.2)."""
+
+    def test_build_map_persists_a_parseable_map(self, tmp_path: Path, capsys) -> None:
+        target = tmp_path / "map.json"
+        canned = DependencyMap(
+            backend={"backend/src/a.py": ["backend/tests/unit/test_a.py"]}
+        )
+
+        def fake_build(self, *args, **kwargs):
+            # The real method leaves the built map on the mapper for save_map().
+            self._map = canned
+            return canned
+
+        with patch.object(DependencyMapper, "build_backend_map", new=fake_build):
+            exit_code = main(["--build-map", "--map", str(target)])
+
+        assert exit_code == 0
+        data = json.loads(target.read_text(encoding="utf-8"))
+        assert data["backend"] == {
+            "backend/src/a.py": ["backend/tests/unit/test_a.py"]
+        }
+        assert "version" in data and "generated_at" in data
+        assert f"saved {target} (1 entries)" in capsys.readouterr().out
+
+    def test_build_map_rejects_full(self) -> None:
+        assert main(["--build-map", "--full"]) == 2
+
+    def test_build_map_write_failure_returns_2(self, tmp_path: Path) -> None:
+        canned = DependencyMap(backend={"backend/src/a.py": []})
+
+        with patch.object(
+            DependencyMapper, "build_backend_map", return_value=canned
+        ), patch.object(DependencyMapper, "save_map", side_effect=OSError("disk full")):
+            exit_code = main(["--build-map", "--map", str(tmp_path / "m.json")])
+
+        assert exit_code == 2
+
+
+# ---------------------------------------------------------------------------
+
+# 4d. Honest exit codes and the frozen summary (Requirements 4.3-4.6)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.unit
+class TestExitClassification:
+    """The class comes from counts *and* rc - never from text alone (T0.2 §4)."""
+
+    def _run_with(self, tmp_path: Path, output: str, returncode: int):
+        runner = ScopedTestRunner(dependency_map_path=str(tmp_path / "missing.json"))
+        recorder = _RecordingRun(outputs=[output], returncodes=[returncode])
+
+        with patch(
+            "scripts.test_maintenance.scoped_runner.subprocess.run", new=recorder
+        ):
+            return runner.run(["backend/tests/unit/test_alpha.py"])
+
+    def test_rc1_with_failed_tests_is_exit_1(self, tmp_path: Path) -> None:
+        result = self._run_with(tmp_path, "2 failed, 3 passed in 0.1s", returncode=1)
+
+        assert result.exit_code == 1
+        assert result.tests_failed == 2
+        assert result.planes[0].outcome == "failed"
+
+    def test_rc1_with_only_errors_is_exit_2(self, tmp_path: Path) -> None:
+        """The T0.2 finding: a collection error can arrive as rc 1."""
+        result = self._run_with(tmp_path, "1 error in 0.1s", returncode=1)
+
+        assert result.exit_code == 2
+        assert result.tests_failed == 0
+        assert result.tests_errors == 1
+        assert result.planes[0].outcome == "tooling_error"
+
+    def test_rc2_is_exit_2(self, tmp_path: Path) -> None:
+        result = self._run_with(tmp_path, "5 passed in 0.1s", returncode=2)
+
+        assert result.exit_code == 2
+        assert result.planes[0].outcome == "tooling_error"
+
+    def test_rc1_without_counts_is_exit_2(self, tmp_path: Path) -> None:
+        result = self._run_with(tmp_path, "", returncode=1)
+
+        assert result.exit_code == 2
+
+    def test_green_run_is_exit_0(self, tmp_path: Path) -> None:
+        result = self._run_with(tmp_path, "5 passed in 0.1s", returncode=0)
+
+        assert result.exit_code == 0
+        assert result.planes[0].outcome == "passed"
+
+    def test_tooling_error_outranks_a_failing_plane(self, tmp_path: Path) -> None:
+        runner = ScopedTestRunner(dependency_map_path=str(tmp_path / "missing.json"))
+        recorder = _RecordingRun(
+            outputs=["1 failed in 0.1s", "3 passed in 0.1s"],
+            returncodes=[1, 2],
+        )
+
+        with patch(
+            "scripts.test_maintenance.scoped_runner.subprocess.run", new=recorder
+        ):
+            result = runner.run(
+                ["backend/tests/unit/test_alpha.py", "sam/tests/test_beta.py"]
+            )
+
+        assert result.exit_code == 2
+        assert [plane.outcome for plane in result.planes] == ["failed", "tooling_error"]
+
+    def test_suppressed_child_output_warns(self, tmp_path: Path, caplog) -> None:
+        """A green rc with no summary line is a warning, not a silent zero."""
+        with caplog.at_level("WARNING"):
+            self._run_with(tmp_path, "", returncode=0)
+
+        assert any("reported no results" in record.message for record in caplog.records)
+
+
+@pytest.mark.unit
+class TestSummaryBlock:
+    """The frozen summary shape (design §4)."""
+
+    def _summary_key_lines(self, out: str) -> list[str]:
+        prefixes = ("plane=", "untested=", "Failed:", "duration=", "exit=")
+        return [
+            line.strip()
+            for line in out.splitlines()
+            if line.strip().startswith(prefixes)
+        ]
+
+    def test_three_plane_lines_and_exit_last(self, tmp_path: Path, capsys) -> None:
+        recorder = _RecordingRun(outputs=["2 passed in 0.1s"])
+
+        with patch(
+            "scripts.test_maintenance.scoped_runner.subprocess.run", new=recorder
+        ):
+            exit_code = main(
+                [
+                    "--map",
+                    str(tmp_path / "missing.json"),
+                    "backend/tests/unit/test_alpha.py",
+                ]
+            )
+
+        out = capsys.readouterr().out
+        keys = self._summary_key_lines(out)
+
+        assert [k.split()[0] for k in keys if k.startswith("plane=")] == [
+            "plane=flask",
+            "plane=sam",
+            "plane=frontend",
+        ]
+        assert keys[-1] == "exit=0"
+        assert "Failed:" not in out
+        assert exit_code == 0
+
+    def test_tooling_result_has_no_failed_line(self, tmp_path: Path, capsys) -> None:
+        recorder = _RecordingRun(outputs=["1 error in 0.1s"], returncodes=[1])
+
+        with patch(
+            "scripts.test_maintenance.scoped_runner.subprocess.run", new=recorder
+        ):
+            exit_code = main(
+                [
+                    "--map",
+                    str(tmp_path / "missing.json"),
+                    "backend/tests/unit/test_alpha.py",
+                ]
+            )
+
+        out = capsys.readouterr().out
+
+        assert exit_code == 2
+        assert "Failed: 1" not in out
+        assert "outcome=tooling_error" in out
+        assert "exit=2" in out
+
+    def test_failing_run_prints_the_failed_line(self, tmp_path: Path, capsys) -> None:
+        recorder = _RecordingRun(outputs=["1 failed, 2 passed in 0.1s"], returncodes=[1])
+
+        with patch(
+            "scripts.test_maintenance.scoped_runner.subprocess.run", new=recorder
+        ):
+            exit_code = main(
+                [
+                    "--map",
+                    str(tmp_path / "missing.json"),
+                    "backend/tests/unit/test_alpha.py",
+                ]
+            )
+
+        out = capsys.readouterr().out
+
+        assert exit_code == 1
+        assert "Failed: 1" in out
+        assert "exit=1" in out
+
+    def test_refusal_block_shape(self, tmp_path: Path, capsys) -> None:
+        recorder = _RecordingRun()
+
+        with patch(
+            "scripts.test_maintenance.scoped_runner.subprocess.run", new=recorder
+        ):
+            exit_code = main(
+                ["--map", str(tmp_path / "missing.json"), "backend/src/services/a.py"]
+            )
+
+        out = capsys.readouterr().out
+        keys = self._summary_key_lines(out)
+
+        assert exit_code == 3
+        assert recorder.calls == []
+        assert "REFUSED: no dependency map at " in out
+        assert "--build-map" in out and "--baseline" in out
+        assert "reason=no usable dependency map" in out
+        assert keys[-1] == "exit=3"
+        assert "Failed:" not in out
 
 # ---------------------------------------------------------------------------
 
@@ -794,39 +1189,23 @@ class TestEdgeCases:
 
 
     def test_empty_changed_files(self, tmp_path: Path) -> None:
-
         map_path = _write_dep_map(tmp_path / "dep-map.json")
-
         runner = ScopedTestRunner(dependency_map_path=map_path)
 
+        selection = runner._select_tests([])
 
-        be_tests, fe_files, untested = runner._select_tests([])
-
-        assert be_tests == set()
-
-        assert fe_files == set()
-
-        assert untested == []
-
+        assert selection.is_empty is True
+        assert selection.untested == []
+        assert selection.refusal is None
 
     def test_all_files_unmapped(self, tmp_path: Path) -> None:
-
         map_path = _write_dep_map(tmp_path / "dep-map.json")
-
         runner = ScopedTestRunner(dependency_map_path=map_path)
 
+        selection = runner._select_tests(["a.py", "b.py", "c.py"])
 
-        be_tests, fe_files, untested = runner._select_tests(
-
-            ["a.py", "b.py", "c.py"]
-
-        )
-
-        assert be_tests == set()
-
-        assert fe_files == set()
-
-        assert len(untested) == 3
+        assert selection.is_empty is True
+        assert len(selection.untested) == 3
 
 
     def test_duplicate_tests_deduplicated(self, tmp_path: Path) -> None:
@@ -850,18 +1229,11 @@ class TestEdgeCases:
 
         runner = ScopedTestRunner(dependency_map_path=map_path)
 
-        be_tests, _, _ = runner._select_tests(
-
-            ["backend/src/a.py", "backend/src/b.py"]
-
-        )
-
+        selection = runner._select_tests(["backend/src/a.py", "backend/src/b.py"])
 
         # Should be a set with one entry, not duplicated
-
-        assert len(be_tests) == 1
-
-        assert "backend/tests/unit/test_shared.py" in be_tests
+        assert len(selection.backend) == 1
+        assert "backend/tests/unit/test_shared.py" in selection.backend
 
 
     def test_test_run_result_defaults(self) -> None:
@@ -882,6 +1254,11 @@ class TestEdgeCases:
         assert result.backend_result is None
 
         assert result.frontend_result is None
+        assert result.refusal is None
+
+        assert result.planes == []
+
+        assert result.exit_code == 0
 
 
 

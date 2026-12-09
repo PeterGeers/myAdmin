@@ -482,3 +482,12 @@ All tools are Python modules in `backend/scripts/test_maintenance/`. All propert
 - Unit tests validate specific examples and edge cases
 - Phase 1 delivers immediate ROI by fixing the root cause of most test failures
 - All tools produce JSON output for machine consumption and console/markdown for humans
+
+## Superseded by a follow-up spec (2026-12-09)
+
+Requirement 3.5 (the same-directory fallback) is **superseded** by
+`.kiro/specs/Common/Frameworks/test-maintenance-framework/scoped-runner-plane-safe-selection/`:
+selection is plane-partitioned, a changed test file selects itself, a source change that cannot be
+resolved is **refused** (`exit 3`) with the command that builds the map, and the runner executes one
+child per plane (`backend/`, `sam/`). Do not re-implement 3.5 here; the replacement contract is that
+spec's `design.md` §4 (frozen v1).

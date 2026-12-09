@@ -58,6 +58,7 @@ from .compliance_checker import (
 from .dependency_mapper import (
     DependencyMapper,
     DependencyMap,
+    save_dependency_map,
 )
 from .drift_detector import (
     DriftDetector,
@@ -241,6 +242,7 @@ class TestHealthScanner:
         self._mock_detector = MockViolationDetector()
         self._compliance_checker = ComplianceChecker(config_path)
         self._dep_mapper = DependencyMapper()
+        self._last_dependency_map: Optional[DependencyMap] = None
         self._drift_detector: Optional[DriftDetector] = None
         self._keyset_drift_detector = KeySetDriftDetector()
         self._frontend_scanner = FrontendScanner()
@@ -305,6 +307,7 @@ class TestHealthScanner:
         dep_map = None
         try:
             dep_map = self._dep_mapper.build_backend_map()
+            self._last_dependency_map = dep_map
             report.untested_sources = list(dep_map.untested)
         except Exception as exc:
             logger.warning(
@@ -416,6 +419,16 @@ class TestHealthScanner:
             frontend_src_dir=frontend_src_dir,
             frontend_test_dir=frontend_test_dir,
         )
+        # Persist the dependency map this scan already built (T3.3; no second
+        # scan). A scan that could not build a map, or built an empty one (no
+        # sources found), leaves the existing artifact untouched.
+        if self._last_dependency_map is not None and self._last_dependency_map.backend:
+            try:
+                target = save_dependency_map(self._dep_mapper)
+                logger.info("Dependency map saved: %s", target)
+            except OSError as exc:
+                logger.warning("Could not persist the dependency map: %s", exc)
+
         failing: Dict[str, str] = {}
 
         for v in report.mock_violations:
