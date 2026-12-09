@@ -32,9 +32,8 @@ Zero bypass actors; **0 required approvals** by decision (a solo maintainer cann
 isn't protected" banner is a FALSE POSITIVE — do NOT add a classic rule; it forks the truth.
 
 Drift check (owner-run; CI has no Administration token): `python3 scripts/check_branch_rulesets.py
-[--strict | --offline]`. CI gates the COMMITTED config via
-`backend/tests/unit/test_branch_ruleset_drift.py` (`pr-gate.yml` + nightly). Change a ruleset in a
-reviewed PR, then OWNER-RUN `scripts/apply_branch_rulesets.sh --dry-run` → the same script.
+[--strict | --offline]`; CI gates the COMMITTED config via `backend/tests/unit/test_branch_ruleset_drift.py`
+(`pr-gate.yml` + nightly). Change a ruleset in a reviewed PR, then OWNER-RUN the apply script.
 
 > **Known gap:** on `main` only the security scans are required — no per-PR lint/test gate blocks a
 > `test → main` merge (dropped `Backend Gate` 2026-12-02 for dispatch lag).
@@ -69,10 +68,9 @@ only**; the Pre-Token-Gen trigger is an identity-account manual step (`sam/preto
 
 ## Infrastructure-as-Code (Terraform)
 
-**No Terraform workflow exists** (SAM + frontend only); `infrastructure/*.tf` is applied manually.
-State/provider facts, the plan-first runbook, the stateful-resource STOP rule and the deploy ordering
-live in `infrastructure/README.md` → "Terraform apply runbook". Owner-run only: `destroy`,
-`-replace=`, state surgery.
+**No Terraform workflow exists** (SAM + frontend only); `infrastructure/*.tf` is applied manually —
+plan-first, owner-run (`destroy`, `-replace=`, state surgery). State/provider facts, the stateful-resource
+STOP rule and the deploy ordering live in `infrastructure/README.md` → "Terraform apply runbook".
 
 ## Promote `test` → `main` (production)
 
@@ -94,6 +92,8 @@ live in `infrastructure/README.md` → "Terraform apply runbook". Owner-run only
 - **The `main` merge is OWNER-RUN:** an agent opens the promotion PR, watches the gates and reports
   it ready, but must NOT `gh pr merge` a `main` base (GitHub records the token holder as `merged_by`,
   so an agent merge ships unreviewed). Merging into `test` stays allowed.
+- **Docs are not a release.** Auto-merge is ON (`gh pr merge <n> --auto --merge`) for `test`-based PRs,
+  and spec status/archive bookkeeping RIDES the next promote — a `main` promote still needs an explicit merge.
 - **A stuck promote has ONE scripted escape hatch:** `release-main.json` `enforcement: "disabled"` →
   `apply_branch_rulesets.sh` → merge → restore `active` → `--strict` check. Treat the window as a
   production hazard.
