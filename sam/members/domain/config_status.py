@@ -2,12 +2,17 @@
 Phase 0 step 3 (Members config redesign impact-analysis §2 / risk #6) — the **config
 delivered/loaded status seam**.
 
-The ``members.*`` config is authored on the Flask/MySQL plane and projected one-directionally
-into ``governance_projection`` as the ``config#scope`` / ``config#fields`` /
-``config#mail`` rows (steering 36, ADR 0005/0006). Until now the Members plane read those rows
-but never exposed *which version it is serving*, so a stale or never-delivered config was
-invisible: a Tenant Admin edits a param and has no way to see whether that edit has been
-projected (delivered) and is what the module reads (loaded).
+The ``config#scope`` / ``config#fields`` / ``config#mail`` rows are authored DIRECTLY by this module
+on the SAM plane (``PUT /members/config/{scope,fields,mail}`` → ``MembersConfigWriteRepository``,
+steering 38 rule 4 / ADR 0009). They are **not projected** from the Flask/MySQL plane — Members/04
+retired the Flask ``config#*`` builders, so ``ProjectionSync`` emits ZERO such rows (steering 39
+"Flask authorship — structural"; spec Members/04).
+
+What this seam therefore reports is the module's OWN loaded version per config row — "which version
+am I serving" — not a Flask→SAM delivery. That is still the useful fact: a row written by a direct
+datastore migration, or a tenant whose row is absent, shows up instead of silently resolving to
+defaults. (A *projection* status is a different question, and it applies only to the record classes
+that are still Flasked-projected — ``role#`` / ``scopegrant#``, Members/05.)
 
 This module owns only the **seam** — the ``Protocol`` the domain depends on plus a static
 reference provider — so the service that surfaces the status (``get_field_config``) stays
@@ -61,10 +66,13 @@ class StaticConfigStatusProvider:
     empty provider: every tenant reports every config id as un-delivered.
     """
 
-    #: The config ids the status always reports (the four projected ``config#*`` rows), so a
-    #: tenant with no entry still yields a complete, explicit all-``None`` status rather than an
+    #: The config ids the status always reports — the three ``config#*`` rows the module authors and
+    #: reads itself (``config#views`` was RETIRED and is never reportable; see
+    #: ``services.projection_schema.CONFIG_ID_VIEWS``). Pinned to the reader's id set by a test, so
+    #: the static provider and production can never disagree about what a row can be rendered for.
+    #: A tenant with no entry still yields a complete, explicit all-``None`` status rather than an
     #: empty dict — the SPA can always render a row per config id.
-    _CONFIG_IDS = ("scope", "fields", "views", "mail")
+    _CONFIG_IDS = ("scope", "fields", "mail")
 
     def __init__(
         self, status_by_tenant: Mapping[str, Mapping[str, Any]] | None = None

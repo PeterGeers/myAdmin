@@ -6,6 +6,7 @@
 
 import { fetchAuthSession } from 'aws-amplify/auth';
 import type { ScopeGrant, ScopeDimensionOption } from '../types/members';
+import type { ProjectionStatus } from '../types/members/projectionStatus';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -411,6 +412,40 @@ export interface ResyncResponse extends ApiResponse {
   written?: number;
   /** Number of obsolete projection rows removed. */
   removed?: number;
+}
+
+/** Response shape of `GET /api/tenant-admin/projection/status` (Members/05). */
+export interface ProjectionStatusResponse extends ApiResponse, ProjectionStatus {
+  tenant?: string;
+}
+
+/**
+ * Fetch the current tenant's projection DELIVERED-vs-EXPECTED status (Members/05).
+ *
+ * `GET /api/tenant-admin/projection/status` answers *is the module in sync with the MySQL system
+ * of record?* for the two record classes that are actually projected (`roles`,
+ * `scope_grants`). It is READ-ONLY server-side — the remedy for drift remains
+ * `resyncProjection()`.
+ *
+ * Best-effort: an auth/fetch failure or a 404 (a backend build that predates the endpoint)
+ * resolves to `null`, so the banner claims nothing rather than showing a false "not delivered"
+ * (the same posture the retired config-status banner took). A resolved payload always carries
+ * `record_classes`; anything else is treated as unavailable.
+ */
+export async function getProjectionStatus(): Promise<ProjectionStatus | null> {
+  try {
+    const headers = await getAuthHeaders();
+    const response = await fetch(`${API_BASE_URL}/api/tenant-admin/projection/status`, {
+      headers,
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const data = await handleResponse<ProjectionStatusResponse>(response);
+    return data?.record_classes ? data : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
