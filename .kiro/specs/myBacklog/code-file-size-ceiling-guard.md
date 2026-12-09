@@ -1,10 +1,12 @@
 # Backlog candidate — GRADUATED
 
-**Status:** GRADUATED (2026-12-09) →
-`.kiro/specs/code-quality-maintenance/file-size-ceiling-guard/` (`requirements.md` / `design.md` /
-`tasks.md`). The enforcement plan — the scan-set rules, the reviewed allow-list contract, the
-output/CLI contract, the CI wiring and the baseline split — now lives in that spec. This file is kept
-only as the historical origin pointer. **Do not edit the plan here**; the single source is the spec.
+**Status:** GRADUATED (2026-12-09) → **COMPLETE + ARCHIVED** →
+`.kiro/specs/code-quality-maintenance/_archive/file-size-ceiling-guard/` (`requirements.md` /
+`design.md` / `tasks.md`; `.config.kiro` is `"status": "done"`). The enforcement plan — the scan-set
+rules, the reviewed allow-list contract, the output/CLI contract, the CI wiring and the baseline split —
+lives in that spec, and the whole thing has shipped: `test` as PR #348 (`d9b919d0`), PRODUCTION as the
+`test → main` merge `7c71645e` (`sam-members` verified `UPDATE_COMPLETE`). This file is kept only as the
+historical origin pointer. **Do not edit the plan here**; the single source is the archived spec.
 
 ## Origin (historical)
 
@@ -30,7 +32,8 @@ a measurement nobody fails on decays at the speed of the next feature.
 
 ## Cross-reference
 
-- The graduated spec: `.kiro/specs/code-quality-maintenance/file-size-ceiling-guard/`.
+- The graduated + archived spec:
+  `.kiro/specs/code-quality-maintenance/_archive/file-size-ceiling-guard/`.
 - The closing record with the per-file before→after numbers:
   `.kiro/specs/code-quality-maintenance/code-quality-fixes/code-quality-fixes-2026-12-01/tasks.md`
   (task 14 + `## Completion` → "Residual ledger"); the re-measure: `...-2026-12-03/requirements.md`

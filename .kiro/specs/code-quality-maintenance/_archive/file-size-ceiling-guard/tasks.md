@@ -5,7 +5,7 @@
 Turn the 800-line ceiling from a scan measurement into a failing gate. Effort: **S** ≤ 30 min /
 **M** ≤ 2 h / **L** > 2 h. Total ≈ 1 day, most of it the one split.
 
-**Status: In Progress (2026-12-09)** — 13 of 15 tasks done; 14 (promote) and 15 (archive) wait on the release.
+**Status: Complete (2026-12-09)** — 15 of 15 tasks done; shipped to `test` then PRODUCTION and archived.
 
 Ordering rationale: the script and its tests come first so the baseline can be MEASURED with the real
 tool; the split (task 4) clears the only offender; only then do the blocking gates land (tasks 7–9 →
@@ -79,8 +79,21 @@ Done and verified this session — every claim below is backed by a run, not inf
   (an untracked CRLF copy of the pre-graduation candidate) was deleted: the GRADUATED pointer at
   `.kiro/specs/myBacklog/code-file-size-ceiling-guard.md` is the single surviving entry, so no duplicate
   plan text remains.
-- **14 (promote `test` → `main`) / 15 (archive): NOT DONE** — they need the PR merged and the release
-  shipped; per steering 40 archiving is the last bookkeeping step.
+- **14 (promote `test` → `main`): DONE (2026-12-09).** Landed on `test` as PR **#348** (merge commit
+  `d9b919d0`), whose `Backend Gate` ran the new guard green on CI; the TEST deploy of the split
+  succeeded (`Deploy SAM Members`, 1 m 33 s). The promotion rode the already-open `test → main` PR
+  **#347**, merged by the owner as **`7c71645e`** (22:40 UTC) after all 13 checks went green, with the
+  release contents recorded as a comment on that PR. PRODUCTION verified, not assumed:
+  `aws cloudformation describe-stacks --stack-name sam-members --profile nonprofit-deploy` →
+  **`UPDATE_COMPLETE`** (22:41:41 UTC); `Deploy SAM Members` (main) success; `Deploy Frontend to GitHub
+  Pages` success (a no-op rebuild — the only frontend edits were the two `@see` comments);
+  `CodeQL Advanced` on `main` success. Backend/Railway is a manual deploy and changed nothing runtime
+  (the guard is CI-only).
+- **15 (completion bookkeeping): DONE (2026-12-09).** `.config.kiro` → `"status": "done"`, the three
+  documents → `Complete`, and the folder `git mv`-ed to
+  `.kiro/specs/code-quality-maintenance/_archive/file-size-ceiling-guard/` (steering 40: archiving is
+  the last bookkeeping step, and the release has shipped). The `myBacklog` pointer now points at the
+  archive; the area README row was repointed to the archived path.
 
 ## Phase 1: The guard and a clean baseline (tasks 1–6)
 
@@ -217,14 +230,14 @@ Done and verified this session — every claim below is backed by a run, not inf
   Verification: every command's exit code recorded in the task note (0 for all); the guard's blocking form
   run on a deliberately over-ceiling scratch copy exits 1, and the copy is then removed.
 
-- [ ] 14. **Promote `test` → `main`.** [S]
+- [x] 14. **Promote `test` → `main`.** [S]
   Action: land phases 1–3 on `test`, confirm the PR gate and the nightly are green there, then promote per
   steering `43-cicd-deploys.md`. This spec changes NO deploy workflow, `samconfig.toml` or IAM wiring —
   the changed files are two quality-gate workflows + a hook + a script + tests + docs.
   Verification: `test` and `main` CI green; the `Static guards` step log shows the ceiling command; the
   nightly's `File length ceiling guard` step log shows `0 files over the 800-line ceiling`.
 
-- [ ] 15. **Completion bookkeeping.** [S]
+- [x] 15. **Completion bookkeeping.** [S]
   Files: this folder's `.config.kiro`, the folder itself, `.kiro/specs/myBacklog/code-file-size-ceiling-guard.md`.
   Action: set the top-of-file status to `Complete`, flip `.config.kiro` to `"status": "done"`, and — only
   once the release has shipped (steering 40: archiving is the last bookkeeping step) — `git mv` the folder
