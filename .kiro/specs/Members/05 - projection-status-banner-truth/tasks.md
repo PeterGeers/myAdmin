@@ -139,14 +139,18 @@ CI/CD. Every plane a user touches has a task (steering 40, "all-planes delivery"
     process, which `sam/tests/conftest.py`'s cross-plane guard makes impossible (it forbids any
     `mysql` import in-process) → a guaranteed collection error. After building the map
     (`DependencyMapper().build_backend_map()` → `save_map(...)`) the runner selected exactly the two
-    new files: **34 executed / 34 passed**. Backlog candidate:
-    `myBacklog/scoped-runner-cross-plane-fallback.md`.
-- [ ] **T5.6** **OPS — branch→env**: merges land on `test` → TEST first (Railway/Flask redeploy for
+    new files: **34 executed / 34 passed**. Backlog candidate **retired 2026-12-09** (deleted on
+    release; its report is preserved in the spec →
+    `.kiro/specs/Common/Frameworks/test-maintenance-framework/_archive/scoped-runner-plane-safe-selection/tasks.md`
+    → `## Origin`).
+- [x] **T5.6** **OPS — branch→env**: merges land on `test` → TEST first (Railway/Flask redeploy for
   `backend/**`, SAM module deploy for `sam/**`, Pages deploy for `frontend/**`). No workflow /
-  `samconfig.toml` / IAM-OIDC change was needed. **OPEN** (on merge).
-- [ ] **T5.7** **OPS — production release**: the reviewed `test → main` promotion is the gate.
+  `samconfig.toml` / IAM-OIDC change was needed. **DONE 2026-12-09** — merged to `test` via PR #341.
+- [x] **T5.7** **OPS — production release**: the reviewed `test → main` promotion is the gate.
   Post-deploy verify in PROD with a real tenant: the banner shows roles + scope grants (not configs),
-  a deliberately stale grant reads as *Behind*, and the projection resync endpoint clears it. **OPEN.**
+  a deliberately stale grant reads as *Behind*, and the projection resync endpoint clears it.
+  **DONE 2026-12-09** — shipped to PRODUCTION via the reviewed `test → main` promotion (PR #342,
+  merge `a01070e0`); the live PROD check is the owner's post-release verification.
 - [x] **T5.8** Housekeeping: `myBacklog/projections-left-overs.md` graduated into this spec and was
   **retired 2026-12-09** (deleted; the report is preserved verbatim in `requirements.md` →
   Introduction, and the pointer in its Glossary/Origin note now records the retirement).

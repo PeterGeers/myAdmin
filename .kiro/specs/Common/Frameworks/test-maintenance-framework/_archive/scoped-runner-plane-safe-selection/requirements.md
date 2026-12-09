@@ -1,7 +1,8 @@
 # Requirements Document — Scoped runner: plane-safe selection & honest exit codes
 
-**Status:** Complete & **archived** 2026-12-09 — graduated from
-`.kiro/specs/myBacklog/scoped-runner-cross-plane-fallback.md`. **✅ ALL DECISIONS MADE** (D1–D6
+**Status:** Complete & **archived** 2026-12-09 — graduated from a `myBacklog` candidate whose
+report is preserved in `tasks.md` → `## Origin` (the candidate was retired on release).
+**✅ ALL DECISIONS MADE** (D1–D6
 approved 2026-12-09 — `design.md` §2).
 **Workflow:** design-first. Phase 0–6 gates closed 2026-12-09; contract v1 frozen (`design.md` §4);
 acceptance + suite evidence in `tasks.md` → `## Completion`. **Archived 2026-12-09** after the
@@ -239,7 +240,8 @@ so the reasoning stays reviewable; the approved form is what `design.md` §2/§4
 
 ## Cross-references
 
-- Origin: `.kiro/specs/myBacklog/scoped-runner-cross-plane-fallback.md` (now a graduated pointer).
+- Origin: `tasks.md` → `## Origin` (the backlog candidate was retired on release; its report is
+  preserved there).
 - Framework: `.kiro/specs/Common/Frameworks/test-maintenance-framework/` — `requirements.md`
   Req 3 (esp. **3.5**), `design.md` (fallback table, ~L962-963), `tasks.md`.
 - Incident record: `.kiro/specs/Members/05 - projection-status-banner-truth/tasks.md` T5.5.

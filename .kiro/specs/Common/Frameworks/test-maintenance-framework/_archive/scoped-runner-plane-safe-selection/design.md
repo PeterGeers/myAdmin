@@ -464,8 +464,8 @@ symptom and breaks backend test import conventions.
 
 - Parent framework: `.kiro/specs/Common/Frameworks/test-maintenance-framework/` —
   `requirements.md` Requirement 3 (3.5 superseded here), `design.md` (fallback table), `tasks.md`.
-- Origin + evidence: `.kiro/specs/myBacklog/scoped-runner-cross-plane-fallback.md` (graduated
-  pointer), incident `.kiro/specs/Members/05 - projection-status-banner-truth/tasks.md` T5.5.
+- Origin + evidence: `tasks.md` → `## Origin` (the retired backlog candidate's report), incident
+  `.kiro/specs/Members/05 - projection-status-banner-truth/tasks.md` T5.5.
 - Code: `backend/scripts/test_maintenance/scoped_runner.py`,
   `backend/scripts/test_maintenance/dependency_mapper.py`,
   `backend/scripts/test_maintenance/scanner.py`, `sam/tests/conftest.py`, `backend/pytest.ini`,
