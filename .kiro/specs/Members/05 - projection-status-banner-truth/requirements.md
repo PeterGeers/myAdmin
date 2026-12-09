@@ -116,8 +116,9 @@ in Flask have actually reached the module, so that a user never silently keeps o
   residue that still grants access), `version_max`, and `in_sync` (`missing == 0 && stale == 0 &&
   orphaned == 0`).
 - 2.3 For `scope_grants` it SHALL additionally expose a per-dimension breakdown
-  (`{dimension: {expected, delivered}}`) so a single lagging dimension (e.g. `region`) is visible
-  instead of averaged away.
+  (`{dimension: {label, expected, delivered}}`), the `label` being the tenant-authored per-language
+  label from the `config#scope` vocabulary (empty when unauthored), so a single lagging dimension
+  (e.g. `region`, shown as *Regio*) is visible instead of averaged away.
 - 2.4 A class with `expected == 0` (tenant has no roles / no grants) SHALL resolve to a complete,
   explicit "0 / 0 — in sync" state, never a missing row and never an error (empty-is-valid).
 - 2.5 A missing or unreadable projection SHALL resolve to `delivered: 0` **with** the expected
@@ -161,7 +162,10 @@ language.
 **Acceptance criteria**
 
 - 4.1 The banner SHALL render exactly the classes returned by the status endpoint, in a fixed order
-  (`roles`, `scope_grants`), with Dutch and English labels and no hardcoded config ids.
+  (`roles`, `scope_grants`), with Dutch and English labels and no hardcoded config ids. The wording
+  SHALL address the Tenant Admin's own data — **Gebruikers rollen** / *User roles* and
+  **Gebruikers scope** / *User scope* — and a dimension SHALL be shown under its tenant-authored
+  label (resolve order active locale → `en` → `nl` → key), never the bare storage key.
 - 4.2 A class in sync SHALL show a green delivered state; drift SHALL show amber/grey with
   `delivered` **of** `expected` (e.g. `28 / 30`) and the missing/stale count, never a bare green.
 - 4.3 `status unavailable` (fetch failed, or the deployed Flask build predates the endpoint) SHALL

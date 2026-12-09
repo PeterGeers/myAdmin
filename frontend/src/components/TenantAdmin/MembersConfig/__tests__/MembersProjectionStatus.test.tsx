@@ -35,7 +35,9 @@ const IN_SYNC: ProjectionStatus = {
       orphaned: 0,
       in_sync: true,
       version_max: 3,
-      dimensions: { region: { expected: 1, delivered: 1 } },
+      dimensions: {
+        region: { label: { nl: 'Regio', en: 'Region' }, expected: 1, delivered: 1 },
+      },
     },
   },
 };
@@ -61,8 +63,12 @@ const DRIFT: ProjectionStatus = {
       in_sync: false,
       version_max: null,
       dimensions: {
-        region: { expected: 1, delivered: 0 },
-        team: { expected: 1, delivered: 0 },
+        region: {
+          label: { nl: 'Regio', en: 'Region' },
+          expected: 1,
+          delivered: 0,
+        },
+        team: { label: { nl: 'Ploeg', en: 'Team' }, expected: 1, delivered: 0 },
       },
     },
   },
@@ -91,13 +97,13 @@ describe('MembersProjectionStatus', () => {
     render(<MembersProjectionStatus status={IN_SYNC} lang="en" />);
 
     const roles = screen.getByTestId('members-projection-status-roles');
-    expect(within(roles).getByText('Roles')).toBeInTheDocument();
+    expect(within(roles).getByText('User roles')).toBeInTheDocument();
     expect(screen.getByTestId('members-projection-status-roles-badge')).toHaveTextContent(
       'Delivered',
     );
 
     const grants = screen.getByTestId('members-projection-status-scope_grants');
-    expect(within(grants).getByText('Scope grants')).toBeInTheDocument();
+    expect(within(grants).getByText('User scope')).toBeInTheDocument();
     expect(screen.getByTestId('members-projection-status-scope_grants-badge')).toHaveTextContent(
       'Delivered',
     );
@@ -167,8 +173,8 @@ describe('MembersProjectionStatus — drift', () => {
   it('renders Dutch labels when lang is nl', () => {
     render(<MembersProjectionStatus status={DRIFT} lang="nl" />);
     expect(screen.getByText('Projectiestatus')).toBeInTheDocument();
-    expect(screen.getByText('Rollen')).toBeInTheDocument();
-    expect(screen.getByText('Scopedoelen')).toBeInTheDocument();
+    expect(screen.getByText('Gebruikers rollen')).toBeInTheDocument();
+    expect(screen.getByText('Gebruikers scope')).toBeInTheDocument();
     expect(
       screen.getByTestId('members-projection-status-roles-badge'),
     ).toHaveTextContent('Achter');
@@ -219,4 +225,62 @@ describe('MembersProjectionStatus — version marker', () => {
       'future_class',
     );
   });
+describe('MembersProjectionStatus — dimension labels', () => {
+  it('renders the tenant label instead of the raw dimension key', () => {
+    render(<MembersProjectionStatus status={DRIFT} lang="en" />);
+    const region = screen.getByTestId('members-projection-status-scope_grants-dim-region');
+    expect(within(region).getByText('Region')).toBeInTheDocument();
+    // The storage key alone told an admin nothing — it must not be what is shown.
+    expect(within(region).queryByText('region')).not.toBeInTheDocument();
+  });
+
+  it('renders the Dutch label when lang is nl', () => {
+    render(<MembersProjectionStatus status={DRIFT} lang="nl" />);
+    const region = screen.getByTestId('members-projection-status-scope_grants-dim-region');
+    expect(within(region).getByText('Regio')).toBeInTheDocument();
+    const team = screen.getByTestId('members-projection-status-scope_grants-dim-team');
+    expect(within(team).getByText('Ploeg')).toBeInTheDocument();
+  });
+
+  it('falls back to the dimension key when the entry carries no label', () => {
+    const unlabelled: ProjectionStatus = {
+      record_classes: {
+        scope_grants: {
+          expected: 1,
+          delivered: 1,
+          missing: 0,
+          stale: 0,
+          orphaned: 0,
+          in_sync: true,
+          version_max: null,
+          dimensions: { region: { expected: 1, delivered: 1 } },
+        },
+      },
+    };
+    render(<MembersProjectionStatus status={unlabelled} lang="nl" />);
+    const region = screen.getByTestId('members-projection-status-scope_grants-dim-region');
+    expect(within(region).getByText('region')).toBeInTheDocument();
+  });
+
+  it('falls back active-locale → en → key for a half-translated label', () => {
+    const halfTranslated: ProjectionStatus = {
+      record_classes: {
+        scope_grants: {
+          expected: 1,
+          delivered: 1,
+          missing: 0,
+          stale: 0,
+          orphaned: 0,
+          in_sync: true,
+          version_max: null,
+          dimensions: { region: { label: { en: 'Region' }, expected: 1, delivered: 1 } },
+        },
+      },
+    };
+    // Dutch is the active locale, but only `en` is authored → the en label wins over the key.
+    render(<MembersProjectionStatus status={halfTranslated} lang="nl" />);
+    const region = screen.getByTestId('members-projection-status-scope_grants-dim-region');
+    expect(within(region).getByText('Region')).toBeInTheDocument();
+  });
+});
 });

@@ -32,10 +32,10 @@ A **scope dimension** ties a field to access: you assign values per user, and th
 
 Above the field configuration sits the **Projection status** block. Your changes are not only stored, they are also carried through to the application that shows your members. The block shows, per data type, whether that hand-over succeeded:
 
-| Row             | What it shows                                                              |
-| --------------- | -------------------------------------------------------------------------- |
-| **Roles**       | Your users' role assignments (who may administer which member administration) |
-| **Scope grants**| The scope assignments per user and per dimension (for example *region*)     |
+| Row                     | What it shows                                                              |
+| ----------------------- | -------------------------------------------------------------------------- |
+| **User roles**          | Your users' role assignments (who may administer which member administration) |
+| **User scope**          | The scope assignments per user and per dimension (for example *Region*)      |
 
 Each row shows one of three states:
 
@@ -45,7 +45,14 @@ Each row shows one of three states:
 | **Behind**          | Part has not arrived yet. You see `arrived / expected` with the number of missing, stale and orphaned assignments. |
 | **Not yet delivered** | Something is expected, but nothing has arrived yet.                                            |
 
-Under **Scope grants** you also see, per dimension, how many assignments have arrived — so you see at a glance **which** dimension is lagging instead of only a total.
+Under **User scope** you also see, per dimension, how many assignments have arrived. Each dimension
+appears under **the name you gave it yourself** (for example *Region*), never its technical key — so
+you see at a glance **which** dimension is lagging instead of only a total.
+
+!!! info
+If the **loaded version** line is absent for a row, no version is available there (for example
+because that data carries no timestamp). That is not an error: the *Delivered* / *Behind* status
+still stands.
 
 !!! info
 If the block is absent entirely, the status is not available at that moment. In that case nothing is deliberately claimed: you see neither a false "delivered" nor a false "not yet delivered".

@@ -162,7 +162,9 @@ const PROJECTION_STATUS = {
       orphaned: 0,
       in_sync: true,
       version_max: 3,
-      dimensions: { region: { expected: 1, delivered: 1 } },
+      dimensions: {
+        region: { label: { nl: 'Regio', en: 'Region' }, expected: 1, delivered: 1 },
+      },
     },
   },
 };

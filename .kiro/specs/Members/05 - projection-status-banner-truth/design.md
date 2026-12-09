@@ -101,7 +101,7 @@ tenant resolved from the verified context (mirrors `resync_projection`,
       "missing": 0,                            // expected - delivered, floored at 0
       "stale": 0,                              // delivered rows older than their source row
       "orphaned": 0,                           // present but no longer expected (residue)
-      "version_max": "2026-12-01T09:12:44"     // newest delivered version, or null
+      "version_max": "2026-12-01T09:12:44"     // newest real version; null when none/0-sentinel
     },
     "scope_grants": {
       "expected": 30,
@@ -122,7 +122,11 @@ tenant resolved from the verified context (mirrors `resync_projection`,
 
 - `dimensions` keys come from the union of the source vocabulary and the delivered rows, so a
   dimension that exists only in MySQL still appears (`delivered: 0`) — the failure mode the admin
-  most needs to see.
+  most needs to see. Each entry also carries the **tenant-authored `label` map** (`{nl, en}`, read
+  from the `config#scope` vocabulary) so the UI shows *Regio* instead of the raw `region` key; an
+  unlabelled dimension ships an empty map and the UI falls back to the key. `version_max` is `null`
+  when the only signal is the writer's `0` sentinel (a source table with no version column — every
+  `user_tenant_roles` row today), so the UI never renders a meaningless "loaded version: 0".
 - `delivered` counts rows that are BOTH present and still expected (the honest "N of M");
   `orphaned` counts present rows the source no longer expects — removed-grant residue the reconcile
   sweep has not yet deleted, which still grants access and therefore breaks `in_sync`.
@@ -171,7 +175,8 @@ caches per invocation). No per-user query loop.
   `getMembersProjectionStatus()` (`tenantAdminApi.ts`, next to `resyncProjection`).
 - Rows are **derived from `record_classes`**, never from a hardcoded id list — a class the server
   stops reporting disappears without a frontend change.
-- Labels: `roles` → *Rollen* / *Roles*; `scope_grants` → *Scopedoelen* / *Scope grants*; badges
+- Labels (chosen after the live TEST inspection rejected "Rollen"/"Scopedoelen"): `roles` →
+  **Gebruikers rollen** / *User roles*; `scope_grants` → **Gebruikers scope** / *User scope*; badges
   *Geleverd* / *Delivered* (in sync), *Achter* / *Behind* (drift), *Nog niet geleverd* / *Not yet
   delivered* (`delivered: 0`, `expected > 0`). Title stays *Projectiestatus* / *Projection status*.
 - Drift row renders `28 / 30` plus `2 ontbrekend, 1 verouderd` / `2 missing, 1 stale`; the

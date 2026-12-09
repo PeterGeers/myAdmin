@@ -16,6 +16,11 @@
 
 /** Per-dimension counts for the scope-grant class (e.g. `region`). */
 export interface RecordClassDimensionCounts {
+  /**
+   * The tenant's own per-language label for the dimension (`config#scope` `label` map, e.g.
+   * `{ nl: 'Regio', en: 'Region' }`). Absent/empty ⇒ the UI falls back to the dimension key.
+   */
+  label?: Record<string, string>;
   expected: number;
   delivered: number;
 }

@@ -32,10 +32,10 @@ Een **scope-dimensie** koppelt een veld aan toegang: je wijst per gebruiker waar
 
 Boven de veldconfiguratie staat het blok **Projectiestatus**. Je wijzigingen worden niet alleen opgeslagen, ze worden ook doorgezet naar de applicatie die je leden toont. Het blok laat per gegevenstype zien of dat doorzetten is gelukt:
 
-| Regel           | Wat het toont                                                                     |
-| --------------- | --------------------------------------------------------------------------------- |
-| **Rollen**      | De roltoewijzingen van je gebruikers (wie mag welke ledenadministratie beheren)    |
-| **Scopedoelen** | De scope-toewijzingen per gebruiker en per dimensie (bijvoorbeeld *regio*)         |
+| Regel                    | Wat het toont                                                                     |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| **Gebruikers rollen**    | De roltoewijzingen van je gebruikers (wie mag welke ledenadministratie beheren)    |
+| **Gebruikers scope**     | De scope-toewijzingen per gebruiker en per dimensie (bijvoorbeeld *Regio*)         |
 
 Per regel zie je één van drie statussen:
 
@@ -45,7 +45,14 @@ Per regel zie je één van drie statussen:
 | **Achter**             | Een deel is nog niet aangekomen. Je ziet `aangekomen / verwacht` met het aantal ontbrekende, verouderde en verweesde toewijzingen. |
 | **Nog niet geleverd**  | Er wordt iets verwacht, maar er is nog niets aangekomen.                                          |
 
-Onder **Scopedoelen** staat per dimensie hoeveel toewijzingen zijn aangekomen. Zo zie je meteen **welke** dimensie achterloopt in plaats van alleen een totaal.
+Onder **Gebruikers scope** staat per dimensie hoeveel toewijzingen zijn aangekomen. Elke dimensie
+verschijnt onder **de naam die je er zelf aan gaf** (bijvoorbeeld *Regio*), niet onder zijn technische
+naam — zo zie je meteen **welke** dimensie achterloopt in plaats van alleen een totaal.
+
+!!! info
+Blijft de regel **geladen versie** bij een rij weg, dan is daar geen versie beschikbaar (bijvoorbeeld
+omdat dat gegeven geen tijdstempel draagt). Dat is geen fout: de status *Geleverd* of *Achter* geldt
+onveranderd.
 
 !!! info
 Blijft het blok helemaal weg, dan is de status op dat moment niet beschikbaar. Er wordt dan bewust **niets** beweerd: je ziet geen valse "geleverd" en geen valse "nog niet geleverd".

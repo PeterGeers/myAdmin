@@ -36,8 +36,18 @@ USER_EMAIL = "user" + "@" + "test.local"
 OTHER_EMAIL = "other" + "@" + "test.local"
 
 DIMENSIONS = [
-    {"key": "region", "enabled": True, "values": ["Noord Holland", "Zuid Holland"]},
-    {"key": "team", "enabled": True, "values": ["Team A", "Team B"]},
+    {
+        "key": "region",
+        "enabled": True,
+        "values": ["Noord Holland", "Zuid Holland"],
+        "label": {"nl": "Regio", "en": "Region"},
+    },
+    {
+        "key": "team",
+        "enabled": True,
+        "values": ["Team A", "Team B"],
+        "label": {"nl": "Ploeg", "en": "Team"},
+    },
 ]
 
 TENANT_UPDATED_AT = datetime(2026, 1, 1, 12, 0, 0)
@@ -162,7 +172,13 @@ class TestInSync:
         grants = status["record_classes"][RECORD_CLASS_SCOPE_GRANTS]
         assert (grants["expected"], grants["delivered"]) == (1, 1)
         assert grants["in_sync"] is True
-        assert grants["dimensions"] == {"region": {"expected": 1, "delivered": 1}}
+        assert grants["dimensions"] == {
+            "region": {
+                "label": {"nl": "Regio", "en": "Region"},
+                "expected": 1,
+                "delivered": 1,
+            }
+        }
         assert reader.wrote is False
 
     def test_empty_source_is_valid_not_an_error(self):
@@ -281,8 +297,11 @@ class TestDrift:
 
         assert grants["orphaned"] == 1
         assert grants["in_sync"] is False
-        # The orphaned dimension is still visible (expected 0), never averaged away.
-        assert grants["dimensions"]["team"] == {"expected": 0, "delivered": 0}
+        # The orphaned dimension is still visible (expected 0), never averaged away — and it is
+        # labelled with the tenant's own wording rather than its storage key.
+        assert grants["dimensions"]["team"]["expected"] == 0
+        assert grants["dimensions"]["team"]["delivered"] == 0
+        assert grants["dimensions"]["team"]["label"] == {"nl": "Ploeg", "en": "Team"}
 
     def test_incomparable_versions_are_not_claimed_stale(self):
         """An int source version vs an ISO delivered version must not raise or false-positive."""
@@ -317,8 +336,16 @@ class TestDimensionBreakdown:
             "record_classes"
         ][RECORD_CLASS_SCOPE_GRANTS]
 
-        assert grants["dimensions"]["region"] == {"expected": 1, "delivered": 1}
-        assert grants["dimensions"]["team"] == {"expected": 1, "delivered": 0}
+        assert grants["dimensions"]["region"]["expected"] == 1
+        assert grants["dimensions"]["region"]["delivered"] == 1
+        assert grants["dimensions"]["region"]["label"] == {
+            "nl": "Regio",
+            "en": "Region",
+        }
+        # A MySQL-only dimension appears with zero delivered, under its own label.
+        assert grants["dimensions"]["team"]["expected"] == 1
+        assert grants["dimensions"]["team"]["delivered"] == 0
+        assert grants["dimensions"]["team"]["label"] == {"nl": "Ploeg", "en": "Team"}
         assert grants["missing"] == 1
 
     def test_wildcard_grant_counts_as_one_expected_row(self):
@@ -350,3 +377,74 @@ class TestSerialisation:
 
         assert roles["version_max"] == 7
         json.dumps(roles)  # must not raise (Flask jsonify uses the same encoder rules)
+
+
+class TestVersionMarker:
+    """The marker is only shown when it is a REAL version, not the writer's 0 sentinel."""
+
+    def test_default_version_marker_is_omitted(self):
+        """A source row with no version column (0) must not render as 'loaded version: 0'."""
+        source = _FakeSourceProvider(
+            TENANT_ROW, roles=[{"email": USER_EMAIL, "role": "Members_CRUD"}]
+        )
+        reader = _NoWriteReader([_role_item(USER_EMAIL, "Members_CRUD", version=0)])
+
+        roles = get_projection_status(TENANT, source_provider=source, reader=reader)[
+            "record_classes"
+        ][RECORD_CLASS_ROLES]
+
+        assert roles["version_max"] is None
+        # It is still a complete, in-sync class — only the meaningless marker is dropped.
+        assert roles["in_sync"] is True
+
+    def test_a_real_timestamp_marker_is_still_shown(self):
+        source = _FakeSourceProvider(
+            TENANT_ROW, roles=[{"email": USER_EMAIL, "role": "Members_CRUD"}]
+        )
+        reader = _NoWriteReader(
+            [_role_item(USER_EMAIL, "Members_CRUD", version="2026-12-08T16:13:16")]
+        )
+
+        roles = get_projection_status(TENANT, source_provider=source, reader=reader)[
+            "record_classes"
+        ][RECORD_CLASS_ROLES]
+
+        assert roles["version_max"] == "2026-12-08T16:13:16"
+
+
+class TestDimensionLabels:
+    """Dimensions are reported under the tenant's own wording, never only the storage key."""
+
+    def test_dimension_label_is_resolved_from_the_config_scope_vocabulary(self):
+        source = _FakeSourceProvider(
+            TENANT_ROW, scopes=[_scope_row(USER_EMAIL, {"region": ["Noord Holland"]})]
+        )
+        reader = _NoWriteReader([_grant_item(USER_EMAIL, "region")])
+
+        grants = get_projection_status(TENANT, source_provider=source, reader=reader)[
+            "record_classes"
+        ][RECORD_CLASS_SCOPE_GRANTS]
+
+        assert grants["dimensions"]["region"]["label"] == {
+            "nl": "Regio",
+            "en": "Region",
+        }
+
+    def test_unlabelled_dimension_falls_back_to_an_empty_label_map(self):
+        """No authored label → the UI falls back to the key; the entry still appears."""
+        source = _FakeSourceProvider(
+            TENANT_ROW, scopes=[_scope_row(USER_EMAIL, {"region": ["Noord Holland"]})]
+        )
+        reader = _NoWriteReader(
+            [_grant_item(USER_EMAIL, "region")],
+            dimensions=[
+                {"key": "region", "enabled": True, "values": ["Noord Holland"]}
+            ],
+        )
+
+        grants = get_projection_status(TENANT, source_provider=source, reader=reader)[
+            "record_classes"
+        ][RECORD_CLASS_SCOPE_GRANTS]
+
+        assert grants["dimensions"]["region"]["label"] == {}
+        assert grants["dimensions"]["region"]["delivered"] == 1
