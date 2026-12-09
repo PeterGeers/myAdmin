@@ -1,11 +1,11 @@
 # Requirements Document — Scoped runner: plane-safe selection & honest exit codes
 
-**Status:** Complete — created 2026-12-09, graduated from
+**Status:** Complete & **archived** 2026-12-09 — graduated from
 `.kiro/specs/myBacklog/scoped-runner-cross-plane-fallback.md`. **✅ ALL DECISIONS MADE** (D1–D6
 approved 2026-12-09 — `design.md` §2).
-**Workflow:** design-first. Phase 0–6 gates closed 2026-12-09 (contract v1 frozen in `design.md` §4;
-acceptance + suite evidence in `tasks.md` → `## Completion`). Archiving (`_archive/`) is the
-**post-ship** step per steering 40 (T6.6).
+**Workflow:** design-first. Phase 0–6 gates closed 2026-12-09; contract v1 frozen (`design.md` §4);
+acceptance + suite evidence in `tasks.md` → `## Completion`. **Archived 2026-12-09** after the
+`test -> main` release (steering 40, T6.6).
 
 **Subset/follow-up of** `.kiro/specs/Common/Frameworks/test-maintenance-framework/` (the Test
 Maintenance Framework). This spec re-scopes that framework's **Requirement 3.5** (the directory

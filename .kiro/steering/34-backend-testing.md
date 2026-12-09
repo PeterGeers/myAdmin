@@ -85,7 +85,7 @@ python -m backend.scripts.test_maintenance.scoped_runner --full
 **Scoped Runner** — map anchored at the repo root (`--build-map`, or any `scanner --baseline`); a
 changed *test* file runs itself, a *source* change without a map is **refused** (never expanded); one
 child per plane (FLASK/SAM); exit `0` passed / `1` tests failed / `2` tooling / `3` refused. Rules:
-`Common/Frameworks/test-maintenance-framework/scoped-runner-plane-safe-selection/`.
+`Common/Frameworks/test-maintenance-framework/_archive/scoped-runner-plane-safe-selection/`.
 
 Reports land in `backend/tests/reports/` (timestamped; trends vs the previous report).
 `backend/tests/test-classification-registry.json` tracks status/triage: a failing test needs a
