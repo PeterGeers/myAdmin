@@ -100,6 +100,40 @@ jobs:
         working-directory: sam/pretokengen
         run: sam build
 
+      # Fail the DEPLOY, never the login: assert the BUILT layer actually carries the shared
+      # modules the handler imports at cold start. A layer missing one of them makes every
+      # Cognito token issuance fail with UserLambdaValidationException ("Unable to import
+      # module 'sam.pretokengen.handler': No module named ..."), which broke TEST login on
+      # 2026-12-09 after the vendoring closure drifted from the source. Deliberately an
+      # ARTIFACT check (post-build, pre-deploy) rather than a source check: it cannot be
+      # satisfied by a comment, and it guards BOTH the test and the prod deploy path.
+      - name: Assert the layer closure before deploying
+        working-directory: sam/pretokengen
+        run: |
+          set -eu
+          layer=".aws-sam/build/PreTokenGenLayer/python"
+          for f in \
+            auth/__init__.py \
+            auth/cognito_utils.py \
+            auth/cognito_base64.py \
+            auth/cognito_responses.py \
+            auth/cognito_roles.py \
+            auth/entitlement_resolver.py \
+            auth/entitlement_claim_codec.py \
+            domain_errors.py \
+            services/dynamodb_client.py \
+            services/projection_schema.py \
+            services/module_registry.py \
+            sam/pretokengen/handler.py \
+            sam/pretokengen/projection_governance_reader.py
+          do
+            if [ ! -f "$layer/$f" ]; then
+              echo "::error::PreTokenGen layer is missing $f - refusing to deploy (this would break Cognito login)."
+              exit 1
+            fi
+          done
+          echo "Layer closure verified: $(find "$layer" -name '*.py' | wc -l) python files staged."
+
       # All deploy parameters come from samconfig.toml [<config-env>]: stack_name
       # (test_pretokengen / pretokengen-prod), region, capabilities, and the
       # parameter_overrides (Stage, GovernanceProjectionTableName, and the PUBLIC Cognito
