@@ -54,6 +54,15 @@ The myAdmin project suffers from chronic test instability: unit tests connect to
 4. WHEN the Scoped_Test_Runner is invoked with a `--full` flag, THE Scoped_Test_Runner SHALL execute the complete test suite instead of scoped tests
 5. IF the Scoped_Test_Runner encounters an error resolving dependencies, THEN THE Scoped_Test_Runner SHALL fall back to running all tests in the same directory as the changed file and log a warning
 
+> **SUPERSEDED 2026-12-09 — do not implement this criterion.** The directory fallback is removed: it
+> could never map `backend/src/**` to its tests, and for a test-file change it expanded one file to a
+> whole directory (the 2026-12-09 cross-plane false red). Replacement behaviour — plane-partitioned
+> selection, a changed test file selecting itself, and an **actionable refusal** (exit `3`) instead of
+> an expansion — is specified in
+> `.kiro/specs/Common/Frameworks/test-maintenance-framework/scoped-runner-plane-safe-selection/`
+> (Requirements 1–4 + `design.md` §4, contract v1). The original wording is kept unrewritten for
+> traceability.
+
 ### Requirement 4: Unit Test Isolation Enforcement
 
 **User Story:** As a developer, I want unit tests to be properly isolated from external resources, so that they run fast and reliably without database or network access.

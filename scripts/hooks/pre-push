@@ -242,13 +242,14 @@ fi
 # preferred changed-path runner). We feed it the push-range changed files
 # explicitly rather than its --git-diff mode, because inside the clean-checkout
 # stash window `git diff HEAD` is empty — the push range is the correct source
-# here. scoped_runner uses a dependency map when present; when that map is
-# ABSENT (the current repo state) it falls back to same-directory tests only,
-# which cannot map src/foo.py -> tests/unit/test_foo.py. So we ALSO run a
-# robust basename→test mapping (src/foo.py -> tests/unit/test_foo*.py, and any
-# changed test file directly). Both are fast; either one failing fails the
-# push. This guarantees real coverage today and automatically improves once a
-# dependency map lands.
+# here. The runner resolves the dependency map from the REPO ROOT (never the
+# cwd) and runs ONE child per plane (flask from backend/, sam from sam/), so a
+# mixed-plane change can no longer abort in a shared process. Its exit codes are
+# meaningful, so the message below branches on them — see
+# `.kiro/specs/Common/Frameworks/test-maintenance-framework/scoped-runner-plane-safe-selection/`.
+# We ALSO run a robust basename→test mapping (src/foo.py ->
+# tests/unit/test_foo*.py, and any changed test file directly) as an independent
+# safety net; either one failing fails the push.
 # ---------------------------------------------------------------------------
 echo "pre-push: [4/4] pytest subset for changed backend modules ..."
 if [ -z "$CHANGED_BACKEND_PY" ]; then
@@ -263,14 +264,25 @@ else
         echo "pre-push: scoped_runner for the pushed backend files:"
         printf '  %s\n' $CHANGED_BACKEND_PY >&2
         # project-root-relative paths; run from backend/ as a module (matches the
-        # testing-steering invocation). Exit 0=pass, 1=failures, 2=runner error.
+        # testing-steering invocation). Exit 0=pass, 1=tests failed, 2=tooling,
+        # 3=refused (no usable dependency map).
         ( cd "$REPO_ROOT/backend" && PYTHONPATH="$REPO_ROOT/backend/src" \
             "$PY" -m scripts.test_maintenance.scoped_runner $CHANGED_BACKEND_PY )
         RC=$?
-        if [ "$RC" -ne 0 ]; then
-            echo "pre-push: ERROR scoped_runner reported failures (exit $RC). CI will fail the same way." >&2
-            exit 1
-        fi
+        case "$RC" in
+            0) : ;;
+            1) echo "pre-push: ERROR scoped tests FAILED (exit 1) — fix them before pushing." >&2
+               exit 1 ;;
+            2) echo "pre-push: ERROR scoped_runner could not run/collect the tests (exit 2, tooling)." >&2
+               echo "pre-push: this is NOT a test failure — read the summary above." >&2
+               exit 1 ;;
+            3) echo "pre-push: ERROR scoped_runner refused to scope the change (exit 3): no usable dependency map." >&2
+               echo "pre-push: build it once, then push again:" >&2
+               echo "pre-push:   cd backend && python -m scripts.test_maintenance.scoped_runner --build-map" >&2
+               exit 1 ;;
+            *) echo "pre-push: ERROR scoped_runner exited $RC." >&2
+               exit 1 ;;
+        esac
     fi
 
     # -- 4b: robust basename→test mapping (effective without a dep map) -----
