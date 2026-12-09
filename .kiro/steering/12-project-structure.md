@@ -52,7 +52,7 @@ seam and keeping the original module as the facade, so every public import still
 is unchanged. A file that must stay over the ceiling needs a REVIEWED `ALLOW_LIST` entry in the script
 (never a suppression comment) and a stale entry FAILS. The advisory half — the 500–800 band, > 1000
 "critical", and the mass in lines inside > 500-line files — stays measurement-only in
-`prompt-code-quality.md` §1 (`code-quality-maintenance/file-size-ceiling-guard/` is the spec).
+`prompt-code-quality.md` §1 (`code-quality-maintenance/_archive/file-size-ceiling-guard/` is the spec).
 
 ## Key Architectural Patterns
 
