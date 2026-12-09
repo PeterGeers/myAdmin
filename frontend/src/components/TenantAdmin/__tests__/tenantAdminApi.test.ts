@@ -571,5 +571,71 @@ describe('Tenant Admin API Service', () => {
 
       await expect(api.resyncProjection()).rejects.toThrow('Projection sync failed');
     });
+
+    test('getProjectionStatus sends GET and returns the record-classes payload', async () => {
+      const payload = {
+        success: true,
+        tenant: mockTenant,
+        module: 'MEMBERS',
+        as_of: '2026-12-09T15:00:00+00:00',
+        record_classes: {
+          roles: {
+            expected: 2,
+            delivered: 2,
+            missing: 0,
+            stale: 0,
+            orphaned: 0,
+            in_sync: true,
+            version_max: '2026-12-01T09:12:44',
+          },
+          scope_grants: {
+            expected: 1,
+            delivered: 0,
+            missing: 1,
+            stale: 0,
+            orphaned: 0,
+            in_sync: false,
+            version_max: null,
+            dimensions: { region: { expected: 1, delivered: 0 } },
+          },
+        },
+      };
+      vi.mocked(global.fetch).mockResolvedValueOnce(createMockResponse({ body: payload }));
+
+      const result = await api.getProjectionStatus();
+
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/api/tenant-admin/projection/status'),
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            'Authorization': `Bearer ${mockToken}`,
+            'X-Tenant': mockTenant,
+          }),
+        })
+      );
+      // The GET must not be a write: no method override on the request init.
+      expect(vi.mocked(global.fetch).mock.calls[0][1]).not.toHaveProperty('method', 'POST');
+      expect(result?.record_classes.roles.in_sync).toBe(true);
+      expect(result?.record_classes.scope_grants.dimensions?.region.delivered).toBe(0);
+    });
+
+    test('getProjectionStatus resolves null on a 404 (backend predates the endpoint)', async () => {
+      vi.mocked(global.fetch).mockResolvedValueOnce(
+        createMockResponse({
+          ok: false,
+          status: 404,
+          statusText: 'Not Found',
+          body: { success: false, error: 'Not found' },
+        })
+      );
+
+      await expect(api.getProjectionStatus()).resolves.toBeNull();
+    });
+
+    test('getProjectionStatus resolves null when the fetch rejects (status unavailable)', async () => {
+      vi.mocked(global.fetch).mockRejectedValueOnce(new Error('network down'));
+
+      await expect(api.getProjectionStatus()).resolves.toBeNull();
+    });
   });
 });

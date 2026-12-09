@@ -437,3 +437,129 @@ class TestResyncProjection:
         assert body["error"] == "Projection resync failed"
         assert body["error_id"]
         assert body["tenant"] == "TenantA"
+
+
+# Representative status payload from services.projection_status_service (Members/05): the two
+# genuinely projected record classes, with `roles` short by one (drift) and `scope_grants` in sync.
+_STATUS_PAYLOAD = {
+    "module": "MEMBERS",
+    "as_of": "2026-12-09T15:00:00+00:00",
+    "record_classes": {
+        "roles": {
+            "expected": 2,
+            "delivered": 1,
+            "missing": 1,
+            "stale": 0,
+            "orphaned": 0,
+            "in_sync": False,
+            "version_max": "2026-12-01T09:12:44",
+        },
+        "scope_grants": {
+            "expected": 1,
+            "delivered": 1,
+            "missing": 0,
+            "stale": 0,
+            "orphaned": 0,
+            "in_sync": True,
+            "version_max": "2026-11-28T17:03:11",
+            "dimensions": {"region": {"expected": 1, "delivered": 1}},
+        },
+    },
+}
+
+
+class TestProjectionStatus:
+    """GET /api/tenant-admin/projection/status (Members/05).
+
+    The route reports the CURRENT verified tenant's projected-vs-expected record classes through the
+    read-only status service. These tests patch the service seam (and ``DatabaseManager``) so no real
+    DynamoDB/MySQL is touched (steering 34) and the route wiring — auth, tenant scoping, the
+    unavailable-vs-drift distinction — is what is exercised.
+    """
+
+    def _service_patch(self, **kwargs):
+        return (
+            patch("routes.tenant_admin_scope.get_projection_status", **kwargs),
+            patch("routes.tenant_admin_scope.DatabaseManager"),
+        )
+
+    def test_status_returns_record_classes_for_verified_tenant(self, app):
+        service_patch, db_patch = self._service_patch(return_value=_STATUS_PAYLOAD)
+        with (
+            _tenant_admin_role_patch(),
+            service_patch as status,
+            db_patch,
+            app.test_client() as client,
+        ):
+            resp = client.get(
+                "/api/tenant-admin/projection/status",
+                headers=_auth_headers(tenant="TenantA"),
+            )
+        assert resp.status_code == 200
+        body = resp.get_json()
+        assert body["success"] is True
+        assert body["tenant"] == "TenantA"
+        assert body["record_classes"]["roles"]["missing"] == 1
+        assert body["record_classes"]["scope_grants"]["in_sync"] is True
+        # Tenant comes from the verified context, never the body/query.
+        assert status.call_args.args[0] == "TenantA"
+
+    def test_status_reports_no_config_classes(self, app):
+        """The SAM-authored config#* rows are never presented as projections (Members/05 R1)."""
+        service_patch, db_patch = self._service_patch(return_value=_STATUS_PAYLOAD)
+        with (
+            _tenant_admin_role_patch(),
+            service_patch,
+            db_patch,
+            app.test_client() as client,
+        ):
+            resp = client.get(
+                "/api/tenant-admin/projection/status", headers=_auth_headers()
+            )
+        record_classes = resp.get_json()["record_classes"]
+        assert set(record_classes) == {"roles", "scope_grants"}
+        assert "fields" not in record_classes
+        assert "scope" not in record_classes
+        assert "mail" not in record_classes
+
+    def test_status_failure_is_503_not_a_fabricated_zero(self, app):
+        service_patch, db_patch = self._service_patch(side_effect=RuntimeError("boom"))
+        with (
+            _tenant_admin_role_patch(),
+            service_patch,
+            db_patch,
+            app.test_client() as client,
+        ):
+            resp = client.get(
+                "/api/tenant-admin/projection/status", headers=_auth_headers()
+            )
+        assert resp.status_code == 503
+        body = resp.get_json()
+        assert body["success"] is False
+        assert "boom" not in json.dumps(body)  # never leak internals (CodeQL)
+        assert "error_id" in body
+
+    def test_status_caller_without_tenant_access_returns_403(self, app):
+        service_patch, db_patch = self._service_patch(return_value=_STATUS_PAYLOAD)
+        with (
+            _tenant_admin_role_patch(),
+            service_patch as status,
+            db_patch,
+            app.test_client() as client,
+        ):
+            resp = client.get(
+                "/api/tenant-admin/projection/status",
+                headers=_auth_headers(tenant="TenantZ"),
+            )
+        assert resp.status_code == 403
+        status.assert_not_called()
+
+    def test_status_non_tenant_admin_is_rejected(self, app):
+        with (
+            patch("auth.role_cache.get_tenant_roles", return_value=["Members_Read"]),
+            app.test_client() as client,
+        ):
+            resp = client.get(
+                "/api/tenant-admin/projection/status", headers=_auth_headers()
+            )
+        assert resp.status_code in (401, 403)
