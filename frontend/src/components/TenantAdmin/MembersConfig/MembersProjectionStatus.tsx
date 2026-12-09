@@ -37,8 +37,8 @@ export interface MembersProjectionStatusProps {
 
 /** Known class labels; an unknown class id falls back to its raw id (never a blank row). */
 const CLASS_LABELS: Record<string, { nl: string; en: string }> = {
-  roles: { nl: 'Rollen', en: 'Roles' },
-  scope_grants: { nl: 'Scopedoelen', en: 'Scope grants' },
+  roles: { nl: 'Gebruikers rollen', en: 'User roles' },
+  scope_grants: { nl: 'Gebruikers scope', en: 'User scope' },
 };
 
 /** Preferred render order; any further class the server reports follows in payload order. */
@@ -85,6 +85,23 @@ function driftDetail(cls: RecordClassStatus, lang: 'nl' | 'en'): string {
     cls.orphaned > 0 ? `${cls.orphaned} ${lang === 'nl' ? 'verweesd' : 'orphaned'}` : null,
   ].filter((part): part is string => part !== null);
   return parts.join(', ');
+}
+
+/**
+ * A dimension row is shown under the TENANT's own wording, never only its storage key.
+ *
+ * Resolution order mirrors the platform label rule (steering 38 rule 6): the active locale →
+ * `en` → `nl` → the raw dimension key, so a half-translated (or unlabelled) dimension never renders
+ * blank. `region` alone meant nothing to an admin reading "Gebruikers scope" — "Regio" does.
+ */
+function resolveDimensionLabel(
+  counts: { label?: Record<string, string> },
+  dimensionKey: string,
+  lang: 'nl' | 'en',
+): string {
+  const label = counts.label;
+  if (!label) return dimensionKey;
+  return label[lang] || label.en || label.nl || dimensionKey;
 }
 
 export const MembersProjectionStatus: React.FC<MembersProjectionStatusProps> = ({
@@ -177,7 +194,7 @@ export const MembersProjectionStatus: React.FC<MembersProjectionStatusProps> = (
                       data-testid={`members-projection-status-${classId}-dim-${dimension}`}
                     >
                       <Text fontSize="xs" color="gray.400">
-                        {dimension}
+                        {resolveDimensionLabel(counts, dimension, lang)}
                       </Text>
                       <Text
                         fontSize="xs"

@@ -35,6 +35,7 @@ from typing import Any
 from services import projection_schema as schema
 from services._projection_scopegrant import _SCOPEGRANT_MODULE, build_scopegrant_rows
 from services.projection_builder import _extract_version
+from services.scope_vocabulary import load_scope_dimensions
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +96,20 @@ def _max_version(versions: Sequence[Any]) -> Any:
     return best
 
 
+def _version_marker(versions: Sequence[Any]) -> Any:
+    """Newest delivered version worth SHOWING, or ``None`` when there is no real signal.
+
+    ``0`` is the writer's ``_DEFAULT_VERSION`` sentinel (a source row with no version column —
+    e.g. every ``user_tenant_roles`` row today), not a load marker. Surfacing it produced a bare
+    "loaded version: 0" in the UI, which reads as a broken timestamp; it is reported as absent
+    instead, so the banner simply omits the version line for such a class.
+    """
+    best = _max_version(versions)
+    if best is None or best == 0:
+        return None
+    return _json_scalar(best)
+
+
 def _class_status(
     expected: Mapping[tuple[str, ...], Any],
     delivered: Mapping[tuple[str, ...], Any],
@@ -117,7 +132,7 @@ def _class_status(
         "stale": stale,
         "orphaned": orphaned,
         "in_sync": missing == 0 and stale == 0 and orphaned == 0,
-        "version_max": _json_scalar(_max_version([delivered[key] for key in matched])),
+        "version_max": _version_marker([delivered[key] for key in matched]),
     }
 
 
@@ -203,24 +218,51 @@ def _expected_scope_grants(
     return expected
 
 
+def _dimension_labels(tenant_id: str, *, reader: Any) -> dict[str, dict[str, str]]:
+    """Tenant-authored display labels per dimension key (``{"nl": …, "en": …}``).
+
+    The ``config#scope`` dimension entry carries a ``label`` map (steering 38 rule 6 shape: plain
+    per-language values stored ON the config). The banner shows "Regio"/"Region" instead of the raw
+    ``region`` key. Empty-is-valid: a dimension without a label (or a tenant with no vocabulary)
+    simply yields no entry and the UI falls back to the key.
+    """
+    labels: dict[str, dict[str, str]] = {}
+    for dimension in load_scope_dimensions(tenant_id, reader=reader):
+        key = dimension.get("key")
+        raw_label = dimension.get("label")
+        if not key or not isinstance(raw_label, Mapping):
+            continue
+        labels[str(key)] = {
+            str(lang): text for lang, text in raw_label.items() if isinstance(text, str)
+        }
+    return labels
+
+
 def _dimension_breakdown(
     expected: Mapping[tuple[str, str], Any],
     delivered: Mapping[tuple[str, str], Any],
-) -> dict[str, dict[str, int]]:
-    """Per-dimension ``{expected, delivered}`` counts (union of both key sets).
+    labels: Mapping[str, Mapping[str, str]],
+) -> dict[str, dict[str, Any]]:
+    """Per-dimension ``{label, expected, delivered}`` counts (union of both key sets).
 
     A dimension present only in MySQL still appears (``delivered: 0``) — the lagging-dimension case
     an admin most needs to see; a dimension present only in the projection also appears
     (``expected: 0``). ``delivered`` counts matched rows, consistent with the class-level figure.
     """
-    dimensions: dict[str, dict[str, int]] = {}
+    dimensions: dict[str, dict[str, Any]] = {}
     for key in expected:
-        dimensions.setdefault(key[1], {"expected": 0, "delivered": 0})["expected"] += 1
+        dimensions.setdefault(
+            key[1],
+            {"label": dict(labels.get(key[1]) or {}), "expected": 0, "delivered": 0},
+        )["expected"] += 1
     for key in expected:
         if key in delivered:
             dimensions[key[1]]["delivered"] += 1
     for key in delivered:
-        dimensions.setdefault(key[1], {"expected": 0, "delivered": 0})
+        dimensions.setdefault(
+            key[1],
+            {"label": dict(labels.get(key[1]) or {}), "expected": 0, "delivered": 0},
+        )
     return {key: dimensions[key] for key in sorted(dimensions)}
 
 
@@ -277,7 +319,11 @@ def get_projection_status(
         )
 
     scope_grants = _class_status(expected_grants, grants_delivered)
-    scope_grants["dimensions"] = _dimension_breakdown(expected_grants, grants_delivered)
+    scope_grants["dimensions"] = _dimension_breakdown(
+        expected_grants,
+        grants_delivered,
+        _dimension_labels(tenant_id, reader=reader),
+    )
 
     return {
         "module": _SCOPEGRANT_MODULE,

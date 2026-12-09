@@ -91,6 +91,13 @@ CI/CD. Every plane a user touches has a task (steering 40, "all-planes delivery"
   membersConfigService) and **36** (tenantAdminApi) passed.
 - [x] **T4.6** i18n: no new translation keys (the banner keeps its `lang`-based inline copy, matching
   the component it replaced), so the key count is unchanged — nothing to run.
+- [x] **T4.7** *(added 2026-12-09 after the live TEST inspection)* Row wording and dimension
+  presentation: `roles` → **Gebruikers rollen** / *User roles* and `scope_grants` → **Gebruikers
+  scope** / *User scope* (the first wording — "Rollen" / "Scopedoelen" — read as jargon to the
+  Tenant Admin), a dimension is shown under its **tenant-authored label** (`config#scope` `label`
+  map; the raw `region` key meant nothing) with resolve order active locale → `en` → `nl` → key, and
+  the version line is omitted when the only signal is the writer's `0` sentinel (no more
+  "geladen versie: 0"). Refreshable via the TEST deploy of the follow-up PR.
 
 ## Phase 5 — Cleanup, docs and release gates (OPS)
 
