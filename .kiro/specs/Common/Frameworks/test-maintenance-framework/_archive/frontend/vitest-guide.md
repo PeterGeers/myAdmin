@@ -279,50 +279,56 @@ New test files automatically get Vitest types — no per-file triple-slash direc
 
 ## Chakra UI Testing
 
-### Approach 1: Real Chakra (preferred for simple components)
+### Every test uses the centralized mock
 
-Use `test-utils.tsx` which wraps with `ChakraProvider`:
-
-```typescript
-import { render, screen } from "../test-utils";
-```
-
-Works for most components. Fails for components using Chakra's `Checkbox`, `Radio`, or other components that trigger `@zag-js/focus-visible` (see Known Issues below).
-
-### Approach 2: Mocked Chakra (required for complex components)
-
-For components using Checkbox, Accordion with checkboxes, or other `@zag-js`-dependent components, mock Chakra entirely using the centralized mock:
+Import `render` from `@/test-utils` (it wraps with `ChakraProvider`, which the alias already routes to
+the mock module):
 
 ```typescript
-import { vi } from "vitest";
-
-vi.mock("@chakra-ui/react", async () => {
-  const { chakraMock } =
-    await import("../components/TenantAdmin/TemplateManagement/chakraMock");
-  return chakraMock;
-});
-vi.mock("@chakra-ui/icons", async () => {
-  const { iconsMock } =
-    await import("../components/TenantAdmin/TemplateManagement/chakraMock");
-  return iconsMock;
-});
-
-import { render, screen } from "@testing-library/react"; // NOT test-utils
+import { render, screen } from "@/test-utils";
 ```
 
-When using mocked Chakra, be aware:
+Works for every component, including `Checkbox` / `Radio` / `Accordion` — the old
+`@zag-js/focus-visible` jsdom crash cannot occur, because the real Chakra package (and therefore
+`@zag-js`) is never loaded (see Known Issues below).
 
-- `Modal` renders as `<div role="dialog">` when open, `null` when closed
-- `AlertDialog` renders as `<div role="alertdialog">`
-- `Button` with `isLoading` shows `loadingText` content
-- `Collapse` removes children from DOM when closed (not just hidden)
-- `Accordion` renders all items expanded (no collapse logic)
-- Style-based assertions (`toHaveStyle`) don't work — check element existence instead
-- `ModalCloseButton` renders as `<button>×</button>` — may conflict with footer "Close" button
+### Approach 2: Automatic Chakra mock via `resolve.alias` (no per-file setup)
 
-### The chakraMock.tsx file
+Chakra is mocked **automatically for every test file**. `vite.config.ts` (inside the `test` block
+ONLY) redirects the packages to the centralized mock modules:
 
-Located at `src/components/TenantAdmin/TemplateManagement/chakraMock.tsx`. Contains mock implementations for all commonly used Chakra components. When adding new Chakra components to the app, add corresponding mocks here if tests need them.
+```typescript
+// vite.config.ts — test block
+alias: {
+  '@chakra-ui/react': path.resolve(__dirname, './src/__mocks__/chakra-ui-react.tsx'),
+  '@chakra-ui/icons': path.resolve(__dirname, './src/__mocks__/chakra-ui-icons.tsx'),
+},
+```
+
+So there is **nothing to mock in the test file** — not even for transitive imports, which `vi.mock()`
+cannot reach (see Known Issues below). Import `render` from `@/test-utils` and write the test; the
+behaviours the mock preserves (Modal/Drawer/AlertDialog `isOpen`, Button `isDisabled`/`isLoading`,
+Collapse `in`) and its limitations (no style assertions, fixed color mode, instant animations, no
+Tabs/Accordion/Menu internal state → use Playwright) are in `33-frontend-testing.md`.
+
+### Overriding one component per file
+
+To change ONE component for one file, extend the automatic mock with `importOriginal` — never replace
+the whole module, or the alias-provided components vanish for that file:
+
+```typescript
+vi.mock('@chakra-ui/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@chakra-ui/react')>();
+  return { ...actual, Checkbox: (props) => <input type="checkbox" {...props} /> };
+});
+```
+
+### Adding a component to the mock
+
+If a component is missing, add it to `src/__mocks__/chakra-ui-react.tsx` (icons →
+`chakra-ui-icons.tsx`) following the existing patterns — that fixes every test at once instead of
+patching per file. Chakra style props are stripped by `src/__mocks__/chakra-prop-filter.ts` so React
+does not warn about unknown DOM attributes.
 
 ## Property-Based Testing (fast-check)
 
@@ -359,7 +365,7 @@ for (const input of inputs) {
 
 **Problem:** Chakra UI v2's checkbox/radio hooks use `@zag-js/focus-visible` which monkey-patches `HTMLElement.prototype.focus`. In jsdom 29+, this crashes with "Cannot set property focus of HTMLElement which has only a getter".
 
-**Solution:** Mock `@chakra-ui/react` entirely in test files that render Checkbox, Radio, or Accordion with checkboxes. Use the centralized `chakraMock.tsx`.
+**Solution:** nothing to do — `@chakra-ui/react` is mocked automatically via `resolve.alias` (see Chakra UI Testing above), and the centralized mock module never loads the real `@zag-js/focus-visible`, so the crash cannot occur.
 
 **Why vi.mock doesn't work for this:** `vi.mock('@zag-js/focus-visible')` in a test file only intercepts direct imports, not transitive imports from `@chakra-ui/react` internals.
 
