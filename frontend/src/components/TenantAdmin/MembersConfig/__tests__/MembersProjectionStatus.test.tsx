@@ -242,7 +242,7 @@ describe('MembersProjectionStatus — dimension labels', () => {
     expect(within(team).getByText('Ploeg')).toBeInTheDocument();
   });
 
-  it('falls back to the dimension key when the entry carries no label', () => {
+  it('falls back to a READABLE form of the key when the entry carries no label', () => {
     const unlabelled: ProjectionStatus = {
       record_classes: {
         scope_grants: {
@@ -259,7 +259,31 @@ describe('MembersProjectionStatus — dimension labels', () => {
     };
     render(<MembersProjectionStatus status={unlabelled} lang="nl" />);
     const region = screen.getByTestId('members-projection-status-scope_grants-dim-region');
-    expect(within(region).getByText('region')).toBeInTheDocument();
+    // Never the bare storage token — a capitalised, de-underscored word.
+    expect(within(region).getByText('Region')).toBeInTheDocument();
+    expect(within(region).queryByText('region')).not.toBeInTheDocument();
+  });
+
+  it('humanises a snake_case key rather than showing underscores', () => {
+    const snake: ProjectionStatus = {
+      record_classes: {
+        scope_grants: {
+          expected: 1,
+          delivered: 1,
+          missing: 0,
+          stale: 0,
+          orphaned: 0,
+          in_sync: true,
+          version_max: null,
+          dimensions: { aantal_kamers: { expected: 1, delivered: 1 } },
+        },
+      },
+    };
+    render(<MembersProjectionStatus status={snake} lang="nl" />);
+    const row = screen.getByTestId(
+      'members-projection-status-scope_grants-dim-aantal_kamers',
+    );
+    expect(within(row).getByText('Aantal kamers')).toBeInTheDocument();
   });
 
   it('falls back active-locale → en → key for a half-translated label', () => {

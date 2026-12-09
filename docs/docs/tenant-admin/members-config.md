@@ -46,8 +46,10 @@ Per regel zie je één van drie statussen:
 | **Nog niet geleverd**  | Er wordt iets verwacht, maar er is nog niets aangekomen.                                          |
 
 Onder **Gebruikers scope** staat per dimensie hoeveel toewijzingen zijn aangekomen. Elke dimensie
-verschijnt onder **de naam die je er zelf aan gaf** (bijvoorbeeld *Regio*), niet onder zijn technische
-naam — zo zie je meteen **welke** dimensie achterloopt in plaats van alleen een totaal.
+verschijnt onder **de naam die je er zelf aan gaf** (bijvoorbeeld *Regio*), nooit onder zijn technische
+naam. Heeft een dimensie geen eigen naam, dan toont hij in **leesbare vorm** (bijvoorbeeld *Region*
+in plaats van `region`). Zo zie je meteen **welke** dimensie achterloopt in plaats van alleen een
+totaal.
 
 !!! info
 Blijft de regel **geladen versie** bij een rij weg, dan is daar geen versie beschikbaar (bijvoorbeeld

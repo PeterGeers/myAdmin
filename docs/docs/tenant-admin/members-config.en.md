@@ -46,8 +46,9 @@ Each row shows one of three states:
 | **Not yet delivered** | Something is expected, but nothing has arrived yet.                                            |
 
 Under **User scope** you also see, per dimension, how many assignments have arrived. Each dimension
-appears under **the name you gave it yourself** (for example *Region*), never its technical key — so
-you see at a glance **which** dimension is lagging instead of only a total.
+appears under **the name you gave it yourself** (for example *Region*), never its technical key. A
+dimension without its own name appears in a **readable form** (for example *Region* instead of
+`region`). So you see at a glance **which** dimension is lagging instead of only a total.
 
 !!! info
 If the **loaded version** line is absent for a row, no version is available there (for example
