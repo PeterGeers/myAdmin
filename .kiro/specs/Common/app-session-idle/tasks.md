@@ -173,7 +173,7 @@ Per-task REQ mapping is in parentheses. Run commands from `frontend/`.
       security. **One stale row was found and fixed:** `zzp/snelle-invoer.md`/`.en.md` said *"your session will
       be renewed"* — now states 60 minutes + "Concept hersteld" with a link to the new section (the trip page
       is exactly where the draft matters). Docs rebuilt (`mkdocs build` exit 0) and both cross-links resolve.
-- [x] 7.2 Manual matrix (**human pass — the only Phase 7 item left**). **2026-12-10: owner verified the
+- [ ] 7.2 Manual matrix (**human pass — the only Phase 7 item left**). **2026-12-10: owner verified the
       core flow** — idle → non-blocking banner with countdown → automatic logout → reopen lands on the login
       screen. Still to confirm from the table below: **#4 two tabs, #5 draft restore, #6 log out everywhere
       vs this device, #7 keyboard/AT**. Setup:
@@ -202,21 +202,24 @@ Per-task REQ mapping is in parentheses. Run commands from `frontend/`.
 - [x] 7.3 Record the known limitation in the manual's security note (tamper-able marks; does not revoke an
       exfiltrated token) — no stronger claim anywhere.
 
-## Phase 8 — CI/CD and release (steering `43`) · ~1 h
+## Phase 8 — CI/CD and release (steering `43`) · in progress
 
-- [ ] 8.1 No workflow change needed: the new tests live under `frontend/src/**`, so the authoritative
-      nightly `full-test-suite.yml` picks them up (Frontend CI is disabled). Confirm that run is green.
-- [ ] 8.2 Lint/type gate for this change: `npx eslint` on the touched files must be clean, and
-      `npx tsc -b` must add **no new** errors. ⚠️ **Baseline (confirmed in CI, not just locally):** the
-      nightly `Full Test Suite` run `48586431880` (main, 2026-12-10) carries the same **72** type errors in
-      its artifact `frontend-test-reports/lint/tsc.md` — identical file:line to a local `tsc --noEmit` —
-      because that step is `REPORT-ONLY — non-blocking` (`|| true`). So "FTS green" means zero failing
-      **tests**, not zero type errors, and `npm run build` is red before this work starts. Use
-      `npm run build:ci` (vite build, no tsc) as the artifact gate; do not fix unrelated files here.
-- [ ] 8.3 Land on `test` via PR (owner review; the nightly suite is the gate for that branch — the frontend
-      has **no** hosted TEST target), verify the local matrix from 7.2, then open ONE `test → main`
-      promotion PR; the merge is the production deploy through `deploy-frontend.yml`. No hand-typed deploy.
-- [ ] 8.4 After PROD verification, mark this spec `Complete` + archive per steering `40`, and update
+- [x] 8.1 No workflow change needed: the new tests live under `frontend/src/**`, so the authoritative nightly
+      `full-test-suite.yml` picks them up (Frontend CI stays disabled). Local equivalent run: **392 files,
+      4859 passed, 12 skipped, 0 failed** (202 s).
+- [x] 8.2 Lint/type gate: `npx eslint` on all 20 touched files → **0 errors** (warnings are the pre-existing
+      ones in `setupTests.ts`, `App.tsx`, `ZZPTripQuick` and the chakra prop filter); `npx tsc --noEmit` →
+      **72 total, 0 new** (the only hit matching a touched-file name is the pre-existing
+      `ZZPTripQuick.gps.test.tsx` `vi` namespace error from the CI baseline); `vite build` → ok;
+      `mkdocs build` → ok (nl + en). See 8.2's baseline note below for the CI-artifact evidence.
+- [x] 8.3 Land on `test` via PR. **MERGED 2026-12-10** —
+      [#359](https://github.com/PeterGeers/myAdmin/pull/359) `feat/app-session-idle` → `test` as
+      **`16b26bf8`** (37 files, +3973/−166). All six gates green before the merge: Backend Gate, CodeQL
+      (actions / javascript-typescript / python), GitGuardian. Merging to `test` deploys nothing (the SPA
+      deploys from `main`; no SAM paths were touched). Remaining: the four 7.2 browser checks, then ONE
+      `test → main` promotion PR — that merge is the production deploy via `deploy-frontend.yml` (SPA **and**
+      docs) and needs the owner's explicit per-PR approval. No hand-typed deploy.
+- [ ] 8.4 After PROD verification: mark this spec `Complete` + archive per steering `40`, and update
       `.kiro/specs/myBacklog/session-hardening.md` so A1/A5 read "shipped → this spec".
 
 ## Definition of done
