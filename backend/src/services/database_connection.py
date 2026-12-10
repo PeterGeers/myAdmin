@@ -405,7 +405,11 @@ def pool_size() -> int | None:
 
     manager = scalability_manager_ref()
     if manager is not None:
-        return getattr(getattr(manager, "config", None), "db_pool_size", None)
+        configured = getattr(getattr(manager, "config", None), "db_pool_size", None)
+        try:
+            return int(configured)
+        except (TypeError, ValueError):
+            return None  # a test double or an odd config: report nothing rather than break health
     try:
         return resolve_pool_size()
     except ValueError:

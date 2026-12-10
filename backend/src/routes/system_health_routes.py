@@ -272,15 +272,19 @@ def health() -> ResponseReturnValue:
         "database": _collect_database_stats(),
     }
 
-    if scalability_manager_ref():
-        health_status = scalability_manager_ref().get_health_status()
-        health_info["scalability"].update(
-            {
-                "health_score": health_status["health_score"],
-                "status": health_status["status"],
-                "scalability_ready": health_status["scalability_ready"],
-            }
-        )
+    manager = scalability_manager_ref()
+    if manager is not None:
+        # A health endpoint must never fail because the manager object is odd (a test double,
+        # a partially initialised manager). Only JSON scalars are copied into the payload.
+        try:
+            health_status = manager.get_health_status() or {}
+        except Exception as exc:
+            health_status = {"error": str(exc)[:120]}
+
+        for key in ("health_score", "status", "scalability_ready"):
+            value = health_status.get(key) if isinstance(health_status, dict) else None
+            if isinstance(value, (str, int, float, bool)) or value is None:
+                health_info["scalability"][key] = value
 
     # Cache statistics
     health_info["caches"] = _collect_cache_stats()

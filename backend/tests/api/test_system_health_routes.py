@@ -178,7 +178,9 @@ class TestHealthEndpoint:
 
     def test_health_without_scalability_manager(self, client):
         """Health returns baseline info when scalability manager is None."""
-        with patch("routes.system_health_routes.scalability_manager", None):
+        with patch(
+            "routes.system_health_routes.scalability_manager_ref", return_value=None
+        ):
             response = client.get("/api/health")
 
         assert response.status_code == 200
@@ -196,7 +198,10 @@ class TestHealthEndpoint:
             "scalability_ready": True,
         }
 
-        with patch("routes.system_health_routes.scalability_manager", mock_manager):
+        with patch(
+            "routes.system_health_routes.scalability_manager_ref",
+            return_value=mock_manager,
+        ):
             response = client.get("/api/health")
 
         assert response.status_code == 200
