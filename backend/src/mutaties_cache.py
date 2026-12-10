@@ -12,6 +12,8 @@ This module acts as the facade. Implementation is split across:
 """
 
 import logging
+import threading
+import time
 from datetime import datetime, timedelta
 from threading import Lock
 
@@ -301,6 +303,59 @@ def get_cache(ttl_minutes=30):
     if _cache is None:
         _cache = MutatiesCache(ttl_minutes=ttl_minutes)
     return _cache
+
+
+def run_eviction_sweep() -> int:
+    """Sweep inactive tenants now. Returns the number of tenants evicted.
+
+    Spec B3 / D7: ``_evict_inactive`` used to run only as a side effect of ``get_data()``,
+    so a tenant that stopped being queried kept its rows for ever. This is the entry point
+    the background sweeper calls; it is deliberately tolerant (a sweep must never break
+    the process).
+    """
+    try:
+        cache = get_cache()
+        before = cache.get_stats().get("tenants_loaded", 0)
+        cache._evict_inactive()
+        after = cache.get_stats().get("tenants_loaded", 0)
+        return max(0, int(before) - int(after))
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.warning(f"mutaties cache sweep failed: {exc}")
+        return 0
+
+
+_sweeper_started = False
+_sweeper_lock = threading.Lock()
+
+
+def start_eviction_sweeper(interval_seconds: int = 300) -> bool:
+    """Start the background eviction sweep once per process.
+
+    Returns True when this call started it, False when it was already running. Nothing
+    else in the process owns a periodic timer that always exists (the only other one lives
+    inside the scalability manager, which may be disabled), so the sweep carries its own
+    daemon thread rather than silently stopping when that manager is not in use.
+    """
+    global _sweeper_started
+    with _sweeper_lock:
+        if _sweeper_started:
+            return False
+        _sweeper_started = True
+
+    def _loop() -> None:
+        while True:
+            time.sleep(interval_seconds)
+            evicted = run_eviction_sweep()
+            if evicted:
+                logger.info(
+                    f"mutaties cache sweep evicted {evicted} inactive tenant(s)"
+                )
+
+    threading.Thread(target=_loop, daemon=True, name="mutaties-cache-sweeper").start()
+    logger.info(
+        "mutaties cache eviction sweeper started (interval %ss)", interval_seconds
+    )
+    return True
 
 
 def invalidate_cache(tenant=None):

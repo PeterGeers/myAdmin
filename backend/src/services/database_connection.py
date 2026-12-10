@@ -379,3 +379,38 @@ class DatabaseConnectionMixin:
             _conn,
         ):
             yield cursor
+
+
+# ── Pool introspection (spec B3 / D2) ────────────────────────────────────────
+# ONE source of truth for "which pool is in use". Health and the startup line read
+# these instead of keeping their own copy of the answer (the old app.py global said
+# "disabled" while a manager with 35 connections was running).
+
+
+def scalability_manager_ref() -> Any:
+    """The manager actually in use, or None when the legacy pool is. Never creates one."""
+    return _dbm()._scalability_manager
+
+
+def pool_kind() -> str:
+    """Return "manager" when the scalability manager built the pool, else "legacy"."""
+    if scalability_manager_ref() is not None:
+        return "manager"
+    return "legacy" if _dbm()._use_legacy_pool else "unknown"
+
+
+def pool_size() -> int | None:
+    """The configured pool size (the value both pool builders use)."""
+    from scalability_manager import resolve_pool_size
+
+    manager = scalability_manager_ref()
+    if manager is not None:
+        configured = getattr(getattr(manager, "config", None), "db_pool_size", None)
+        try:
+            return int(configured)
+        except (TypeError, ValueError):
+            return None  # a test double or an odd config: report nothing rather than break health
+    try:
+        return resolve_pool_size()
+    except ValueError:
+        return None

@@ -11,6 +11,7 @@ from db_exceptions import (
     IntegrityError,
     OperationalError,
 )
+from scalability_manager import resolve_pool_size
 from services.database_connection import DatabaseConnectionMixin
 
 # Configure logging
@@ -41,7 +42,8 @@ class DatabaseManager(DatabaseConnectionMixin, DatabaseBankingQueriesMixin):
                 pool_config.update(
                     {
                         "pool_name": "legacy_pool",
-                        "pool_size": 10,  # Conservative size for a single small Railway instance
+                        # Same source of truth as the scalability manager (spec B3, D1).
+                        "pool_size": resolve_pool_size(),
                         "pool_reset_session": True,
                         "autocommit": False,
                     }
@@ -49,7 +51,10 @@ class DatabaseManager(DatabaseConnectionMixin, DatabaseBankingQueriesMixin):
                 DatabaseManager._legacy_pool = pooling.MySQLConnectionPool(
                     **pool_config
                 )
-                logger.info("✅ Legacy connection pool initialized with 10 connections")
+                logger.info(
+                    "Legacy connection pool initialized with"
+                    f" {resolve_pool_size()} connections"
+                )
             except Exception as e:
                 logger.warning(
                     f"⚠️ Legacy connection pool failed, using direct connections: {e}"

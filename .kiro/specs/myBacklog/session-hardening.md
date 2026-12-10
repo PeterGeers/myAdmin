@@ -130,7 +130,7 @@ belongs to one module and carries that module's requirements.
 | A1 (+ A2's "log out everywhere") | `Common/app-session-idle` — **spec started** (`.kiro/specs/Common/app-session-idle/`) | **generic** | frontend | 2–4 days, no infra |
 | A2 (refresh lifetime, then MFA) | `Common/cognito-token-hardening` | **generic** | `infrastructure/` + identity | plan-first Terraform, then a separate identity project |
 | A3 | `ZZP/rittenregistratie-device-intake` — **spec started 2026-12-10** (`.kiro/specs/ZZP/rittenregistratie-device-intake/`) | **special (module)** | Flask + frontend + data + ADR | 1–2 weeks |
-| A4 | `Common/flask-mysql-resource-posture` | **generic** | backend ops | 1–3 days |
+| A4 | `Common/flask-mysql-resource-posture` — **spec started 2026-12-10** (`.kiro/specs/Common/flask-mysql-resource-posture/`) | **generic** | backend ops | 1–3 days |
 
 Rule of thumb: if the fix protects *every* surface or module, it is generic; if it introduces a *new
 writer contract* for a domain's evidence, it is a module spec. The events calendar (§C.5.2) is a

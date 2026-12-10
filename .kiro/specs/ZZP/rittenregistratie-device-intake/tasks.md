@@ -72,9 +72,10 @@
       **`docs/runbooks/zzp-device-tokens.md`** — revoke (UI + break-glass SQL), lookup by prefix, forced
       expiry, migration/rollback, and what it does not cover (A1, B4b).
 
-## Phase 6 — Delivery (~0.5 day, steering `43`)
+## Phase 6 — Delivery (in progress: on `test`, awaiting the combined promote)
 
-- [ ] 6.1 PR gate on the branch; Full Test Suite on `test` (`scope=all`) green.
+- [x] 6.1 PR gate on the branch - **PR #367 merged into `test`, all six checks green** (Backend Gate,
+      CodeQL x3, GitGuardian). The FTS on `test` is the gate for the combined promote (6.3).
 - [ ] 6.2 **Production migration happens only inside the combined promote window** (Railway =
       production; local Docker = test). Order: promote PR merges → run
       `backend/scripts/railway-db.sh` with the same migration script → smoke on production: pair on a

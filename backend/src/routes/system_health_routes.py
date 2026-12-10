@@ -28,15 +28,79 @@ system_health_bp = Blueprint("system_health", __name__)
 
 logger = logging.getLogger(__name__)
 
-# Access to scalability_manager from app.py
-# This will be set by app.py after blueprint registration
-scalability_manager = None
+# Pool truth comes from the database layer (spec B3 / D2): there is deliberately NO
+# local copy of "is the manager active" here. The old global was set from app.py and
+# reported manager_active=false while 35 connections were open.
+from services.database_connection import pool_kind, pool_size, scalability_manager_ref
+
+_DB_STATS_TTL_SECONDS = 30
+_db_stats_cache: dict | None = None
+_db_stats_cached_at: float = 0.0
 
 
 def set_scalability_manager(manager) -> None:
-    """Set the scalability manager reference from app.py"""
-    global scalability_manager
-    scalability_manager = manager
+    """Deprecated no-op: kept so older call sites keep importing.
+
+    The health payload reads the live pool state from the database layer; a cached
+    reference could go stale (that was the bug).
+    """
+    return
+
+
+def _collect_database_stats() -> dict:
+    """Honest pool numbers, cached for 30 s so a health poll cannot add load."""
+    global _db_stats_cache, _db_stats_cached_at
+
+    import time as _time
+
+    now = _time.monotonic()
+    if (
+        _db_stats_cache is not None
+        and (now - _db_stats_cached_at) < _DB_STATS_TTL_SECONDS
+    ):
+        return _db_stats_cache
+
+    configured_size = pool_size()
+    stats: dict = {
+        "pool_kind": pool_kind(),
+        "pool_size": configured_size,
+        # Alarm on INSTANCES, not users (spec B3 / D4): a monitor compares Threads_connected
+        # against pool_size x live_instances x 1.2. 70 connections therefore reads as "two
+        # instances during a deploy overlap", not "more users". Deploy overlap is expected.
+        "connections_alarm_per_instance": round((configured_size or 0) * 1.2, 1),
+        "connections_alarm_formula": "pool_size x live_instances x 1.2",
+        "threads_connected": None,
+        "idle_connections": None,
+    }
+    try:
+        db = DatabaseManager()
+        rows = db.execute_query(
+            "SHOW GLOBAL STATUS WHERE Variable_name = 'Threads_connected'"
+        )
+        stats["threads_connected"] = int(rows[0]["Value"]) if rows else None
+        # Scope the count to THIS process: compare against the host of our OWN connection
+        # (id = CONNECTION_ID()). CURRENT_USER() cannot be used — MySQL returns the GRANT
+        # host ('user@%') rather than the client host, and a user-only filter counts an
+        # operator's probe session (or a second local client) as pool connections.
+        idle = db.execute_query(
+            """
+            SELECT COUNT(*) AS idle
+            FROM information_schema.processlist
+            WHERE command = 'Sleep'
+              AND SUBSTRING_INDEX(host, ':', 1) = (
+                  SELECT SUBSTRING_INDEX(host, ':', 1)
+                  FROM information_schema.processlist
+                  WHERE id = CONNECTION_ID()
+              )
+            """
+        )
+        stats["idle_connections"] = int(idle[0]["idle"]) if idle else None
+    except Exception as exc:  # never break health because a probe failed
+        stats["error"] = str(exc)[:120]
+
+    _db_stats_cache = stats
+    _db_stats_cached_at = now
+    return stats
 
 
 @system_health_bp.route("/api/test", methods=["GET"])
@@ -200,22 +264,27 @@ def health() -> ResponseReturnValue:
             "str/write-future",
         ],
         "scalability": {
-            "manager_active": scalability_manager is not None,
+            "manager_active": scalability_manager_ref() is not None,
             "concurrent_user_capacity": "10x baseline"
-            if scalability_manager
+            if scalability_manager_ref()
             else "1x baseline",
         },
+        "database": _collect_database_stats(),
     }
 
-    if scalability_manager:
-        health_status = scalability_manager.get_health_status()
-        health_info["scalability"].update(
-            {
-                "health_score": health_status["health_score"],
-                "status": health_status["status"],
-                "scalability_ready": health_status["scalability_ready"],
-            }
-        )
+    manager = scalability_manager_ref()
+    if manager is not None:
+        # A health endpoint must never fail because the manager object is odd (a test double,
+        # a partially initialised manager). Only JSON scalars are copied into the payload.
+        try:
+            health_status = manager.get_health_status() or {}
+        except Exception as exc:
+            health_status = {"error": str(exc)[:120]}
+
+        for key in ("health_score", "status", "scalability_ready"):
+            value = health_status.get(key) if isinstance(health_status, dict) else None
+            if isinstance(value, (str, int, float, bool)) or value is None:
+                health_info["scalability"][key] = value
 
     # Cache statistics
     health_info["caches"] = _collect_cache_stats()
