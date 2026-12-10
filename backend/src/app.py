@@ -284,6 +284,12 @@ from services.database_connection import (
 
 print(f"database pool: {_pool_kind()} size={_pool_size()}", flush=True)
 
+# Cache hygiene (spec B3 / D7): sweep idle tenants on a timer, not only when someone
+# happens to call get_data(). Idempotent, so a reload-safe call is harmless.
+from mutaties_cache import start_eviction_sweeper
+
+start_eviction_sweeper()
+
 # Set config for folder_bp (after config is instantiated)
 # This is done later after config is created
 
