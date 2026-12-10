@@ -83,6 +83,7 @@ Beyond the root ZZP module spec documented above, this area contains sub-specs:
 | zzp-invoice-pdf-preview | active | Invoice PDF preview for ZZP. | [zzp-invoice-pdf-preview](zzp-invoice-pdf-preview) |
 | debtors-overdue-reconciliation-fix | active | Overdue-debtor reconciliation fix. | [debtors-overdue-reconciliation-fix](debtors-overdue-reconciliation-fix) |
 | rittenregistratie | active | Trip/mileage registration. | [rittenregistratie](rittenregistratie) |
+| rittenregistratie-device-intake | active (Draft, Phase 0 needs sign-off) | Login-free trip entry from a paired phone: hashed device token, pairing flow, token-authenticated Flask edge (session-hardening §B.2). | [rittenregistratie-device-intake](rittenregistratie-device-intake) |
 
 ## Conventions
 

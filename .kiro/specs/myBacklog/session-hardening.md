@@ -129,7 +129,7 @@ belongs to one module and carries that module's requirements.
 | --- | --- | --- | --- | --- |
 | A1 (+ A2's "log out everywhere") | `Common/app-session-idle` — **spec started** (`.kiro/specs/Common/app-session-idle/`) | **generic** | frontend | 2–4 days, no infra |
 | A2 (refresh lifetime, then MFA) | `Common/cognito-token-hardening` | **generic** | `infrastructure/` + identity | plan-first Terraform, then a separate identity project |
-| A3 | `ZZP/rittenregistratie-device-intake` | **special (module)** | Flask + frontend + data + ADR | 1–2 weeks |
+| A3 | `ZZP/rittenregistratie-device-intake` — **spec started 2026-12-10** (`.kiro/specs/ZZP/rittenregistratie-device-intake/`) | **special (module)** | Flask + frontend + data + ADR | 1–2 weeks |
 | A4 | `Common/flask-mysql-resource-posture` | **generic** | backend ops | 1–3 days |
 
 Rule of thumb: if the fix protects *every* surface or module, it is generic; if it introduces a *new
@@ -175,6 +175,12 @@ Non-negotiable details:
   logout becomes a secondary control.
 
 ### B.2 Fix A3 — a paired-device credential on the Flask plane (special spec)
+
+> **Status: spec started (2026-12-10)** — `.kiro/specs/ZZP/rittenregistratie-device-intake/`
+> (requirements · design · tasks, 12 requirements, 8 phases). Locked: opaque hashed token, **pairing code**
+> in the QR (never the token), create-only scope + scoped context read, idempotent `client_uuid`, Flask
+> edge reusing `TripService.create_trip`, soft revoke. Open for the owner: six decisions in
+> `requirements.md` §16 (token lifetime, read scope, device free-text, export marker, ADR sign-off).
 
 **Reuse the fence, not the anonymity.** The public application form (§C.5.1) already proves the
 transport — token-less route, payload cap, fail-closed CORS, idempotency, no session. A trip entry is
