@@ -24,8 +24,3 @@ ignore = [
 ]
 
 [lint.per-file-ignores]
-# gunicorn expects its config module to be named `gunicorn.conf.py` by
-# convention (loaded via `gunicorn -c src/gunicorn.conf.py`). The dotted
-# module name is required by the tool, so N999 (invalid-module-name) does not
-# apply here. Renaming would break the gunicorn config discovery contract.
-"src/gunicorn.conf.py" = ["N999"]

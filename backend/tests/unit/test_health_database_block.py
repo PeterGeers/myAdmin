@@ -67,6 +67,8 @@ class TestDatabaseStats:
 
         assert stats["pool_kind"] == "legacy"
         assert stats["pool_size"] == 5
+        assert stats["connections_alarm_per_instance"] == 6.0  # 5 x 1.2
+        assert stats["connections_alarm_formula"] == "pool_size x live_instances x 1.2"
         assert stats["threads_connected"] == 6
         assert stats["idle_connections"] == 5
         assert "error" not in stats
@@ -155,3 +157,22 @@ class TestSingleSourceOfTruth:
 
         source = inspect.getsource(dc)
         assert "_use_scalability" in source
+
+
+class TestLifecycleDecision:
+    def test_no_dead_gunicorn_configuration(self):
+        """gunicorn is not installed; a conf file with workers=8, threads=25 was fiction (D6)."""
+        from pathlib import Path
+
+        backend = Path(__file__).resolve().parents[2]
+        assert not (backend / "src" / "gunicorn.conf.py").exists()
+        railway = (backend / "railway.toml").read_text()
+        assert "waitress-serve" in railway
+
+    def test_no_gunicorn_vars_left_in_the_vulture_whitelist(self):
+        from pathlib import Path
+
+        whitelist = (
+            Path(__file__).resolve().parents[2] / "vulture_whitelist.py"
+        ).read_text()
+        assert "gunicorn.conf.py" not in whitelist

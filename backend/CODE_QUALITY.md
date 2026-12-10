@@ -14,13 +14,13 @@ pip install vulture
 vulture src/ vulture_whitelist.py --min-confidence 80 --exclude validate_pattern/
 ```
 
-**Whitelist:** `backend/vulture_whitelist.py` suppresses false positives for Flask route handlers (registered via decorators) and gunicorn config variables.
+**Whitelist:** `backend/vulture_whitelist.py` suppresses false positives for Flask route handlers (registered via decorators).
 
 **Confidence levels:**
 
 - 100% — definitely dead code, remove immediately
 - 80%+ — high confidence, review and remove unless whitelisted
-- 60% — often false positives (Flask routes, gunicorn vars)
+- 60% — often false positives (Flask routes)
 
 ### Syntax Check
 

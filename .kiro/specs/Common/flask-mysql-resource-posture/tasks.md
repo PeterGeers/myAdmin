@@ -34,13 +34,21 @@
       `CURRENT_USER()` returns the GRANT host (`user@%`) — a user-only filter counted an operator's
       probe session as pool connections (first run reported 9 idle for a pool of 5).
 
-## Phase 3 — Alarm and lifecycle (D4, D5, D6, ~0.5 day)
+## Phase 3 — Alarm and lifecycle (D4, D5, D6, done)
 
-- [ ] 3.1 Alarm expression `pool_size × instances × 1.2` documented (and applied where alarms are defined),
-      with the deploy-overlap exemption; RSS alert unchanged.
-- [ ] 3.2 Record the InnoDB decision (keep 1 GB) and the revisit metric in the runbook.
-- [ ] 3.3 Delete or correct any `gunicorn.conf.py` / gunicorn numbers; state waitress as the production
-      server with no recycling.
+- [x] 3.1 Alarm expression `pool_size × instances × 1.2` documented (and applied where alarms are defined),
+      with the deploy-overlap exemption; RSS alert unchanged. **Done in the payload**: `database` now
+      carries `connections_alarm_per_instance` (pool_size x 1.2) and `connections_alarm_formula`, so the
+      monitor applies the formula instead of guessing. Verified live: `6.0` for a pool of 5.
+- [x] 3.2 Record the InnoDB decision (keep 1 GB) and the revisit metric in the runbook.
+      **`docs/runbooks/flask-mysql-resource-posture.md`** - the pool, reading the health fields, both alarm
+      formulas, waitress/no-recycling, the buffer-pool decision + hit-ratio query, and why logout does not
+      help.
+- [x] 3.3 Delete or correct any `gunicorn.conf.py` / gunicorn numbers; state waitress as the production
+      server with no recycling. **`backend/src/gunicorn.conf.py` deleted** (workers 8 x threads 25 = the
+      fictional "200 concurrent"); its `vulture_whitelist.py` block and the CODE_QUALITY.md references
+      removed; `validate_scalability.py` no longer tests that file - it now asserts waitress-serve in
+      `railway.toml`, the 4-thread => DB_POOL_SIZE>=4 rule, and "no dead gunicorn configuration".
 
 ## Phase 4 — Cache sweep (D7, ~0.25 day)
 

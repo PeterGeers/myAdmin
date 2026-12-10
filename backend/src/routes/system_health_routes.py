@@ -60,9 +60,15 @@ def _collect_database_stats() -> dict:
     ):
         return _db_stats_cache
 
+    configured_size = pool_size()
     stats: dict = {
         "pool_kind": pool_kind(),
-        "pool_size": pool_size(),
+        "pool_size": configured_size,
+        # Alarm on INSTANCES, not users (spec B3 / D4): a monitor compares Threads_connected
+        # against pool_size x live_instances x 1.2. 70 connections therefore reads as "two
+        # instances during a deploy overlap", not "more users". Deploy overlap is expected.
+        "connections_alarm_per_instance": round((configured_size or 0) * 1.2, 1),
+        "connections_alarm_formula": "pool_size x live_instances x 1.2",
         "threads_connected": None,
         "idle_connections": None,
     }

@@ -563,37 +563,6 @@ get_tenant_modules  # noqa
 update_tenant_module  # noqa
 
 # =============================================================================
-# gunicorn.conf.py — Gunicorn configuration variables (read by gunicorn server)
-# =============================================================================
-bind  # noqa
-backlog  # noqa
-workers  # noqa
-worker_class  # noqa
-threads  # noqa
-worker_connections  # noqa
-max_requests  # noqa
-max_requests_jitter  # noqa
-worker_tmp_dir  # noqa
-timeout  # noqa
-keepalive  # noqa
-preload_app  # noqa
-enable_stdio_inheritance  # noqa
-reuse_port  # noqa
-loglevel  # noqa
-access_log_format  # noqa
-accesslog  # noqa
-errorlog  # noqa
-limit_request_line  # noqa
-limit_request_fields  # noqa
-limit_request_field_size  # noqa
-proc_name  # noqa
-graceful_timeout  # noqa
-raw_env  # noqa
-on_starting  # noqa
-on_reload  # noqa
-worker_int  # noqa
-on_exit  # noqa
-# =============================================================================
 # services/sns_message_verifier.py
 # =============================================================================
 # urllib override: HTTPRedirectHandler.redirect_request() must keep the base-class
