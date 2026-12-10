@@ -17,11 +17,12 @@ Key Features:
 """
 
 import logging
+import os
 import threading
 import time
 from collections.abc import Callable
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -34,15 +35,67 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
+POOL_SIZE_ENV = "DB_POOL_SIZE"
+DEFAULT_DB_POOL_SIZE = (
+    5  # one process, waitress --threads=4 -> 5 is enough (see spec B3)
+)
+MYSQL_CONNECTOR_POOL_CAP = 32  # hard cap inside mysql-connector's MySQLConnectionPool
+
+
+def resolve_pool_size(raw: str | None = None) -> int:
+    """Resolve ``DB_POOL_SIZE`` into a validated pool size.
+
+    One pool, sized to the concurrency this process can reach and no larger. The
+    sizing rule (spec B3 / D1): ``waitress --threads=4`` => pool 5. Checkout is a
+    NON-blocking ``queue.get``, so an undersized pool raises ``PoolError`` under load
+    instead of queueing — hence the floor, and the cap mysql-connector enforces.
+
+    Fails fast on junk or an out-of-range value: never silently clamps *up*.
+    """
+    value = raw if raw is not None else os.environ.get(POOL_SIZE_ENV)
+    if value is None or str(value).strip() == "":
+        return DEFAULT_DB_POOL_SIZE
+    try:
+        size = int(str(value).strip())
+    except (TypeError, ValueError):
+        raise ValueError(
+            f"{POOL_SIZE_ENV} must be an integer between 1 and {MYSQL_CONNECTOR_POOL_CAP}, got {value!r}"
+        ) from None
+    if size < 1 or size > MYSQL_CONNECTOR_POOL_CAP:
+        raise ValueError(
+            f"{POOL_SIZE_ENV} must be between 1 and {MYSQL_CONNECTOR_POOL_CAP}, got {size}"
+        )
+    return size
+
+
+WAITRESS_THREADS = 4  # production runs waitress-serve with the default 4 threads
+
+
+def pool_size_warning(size: int, threads: int = WAITRESS_THREADS) -> str | None:
+    """Return a warning when the pool is smaller than the concurrency it must serve.
+
+    ``MySQLConnectionPool.get_connection`` is a NON-blocking ``queue.get``: an undersized
+    pool raises ``PoolError`` under load instead of queueing, so this is a loud warning
+    rather than a silent clamp.
+    """
+    if size < threads:
+        return (
+            f"DB_POOL_SIZE={size} is below the {threads} server threads; "
+            "checkout is non-blocking, so requests will fail with PoolError under load"
+        )
+    return None
+
+
 @dataclass
 class ScalabilityConfig:
     """Configuration for scalability settings"""
 
-    # Database Connection Pool Settings
-    # mysql-connector caps MySQLConnectionPool.pool_size at 32; kept conservative
-    # so the three pools (primary + readonly + analytics) sum modestly against one
-    # MySQL server: 20 + max(10, 20//5)=10 + max(5, 20//10)=5 = 35 total.
-    db_pool_size: int = 20  # <= 32 mysql-connector cap; conservative pool sum
+    # Database Connection Pool Settings — ONE pool (spec B3, D1).
+    # Sized from DB_POOL_SIZE (default 5). The former primary/readonly/analytics split
+    # (20 + 10 + 5 = 35 connections) is gone: for a single process with 4 threads it was
+    # 30 idle sessions. Restore a split only when reads move to a replica, sized from
+    # this same value.
+    db_pool_size: int = field(default_factory=resolve_pool_size)
     db_max_overflow: int = 100  # Additional connections when needed
     db_pool_timeout: int = 30  # Connection timeout
     db_pool_recycle: int = 3600  # NOT applied by mysql-connector pools (SQLAlchemy-only kwarg); retained for reference
@@ -80,12 +133,22 @@ class AdvancedConnectionPool:
         self.pool_stats = {}
         self.lock = threading.RLock()
 
-        # Create primary connection pool
+        # ONE pool (spec B3 / D1). The readonly/analytics pools used to add 15 more
+        # connections for a 4-thread process; they now resolve to the primary pool so
+        # callers keep working unchanged. Restore a split only when reads move to a replica.
         self._create_primary_pool()
+        warning = pool_size_warning(self.config.db_pool_size)
+        if warning:
+            logger.warning(warning)
 
-        # Create specialized pools
-        self._create_read_only_pool()
-        self._create_analytics_pool()
+        self.pools["readonly"] = self.pools["primary"]
+        self.pools["analytics"] = self.pools["primary"]
+        self.pool_stats["readonly"] = self.pool_stats["primary"]
+        self.pool_stats["analytics"] = self.pool_stats["primary"]
+        logger.info(
+            "readonly/analytics share the primary pool (single process, "
+            f"pool_size={self.config.db_pool_size})"
+        )
 
         # Start monitoring thread
         self.monitoring_thread = threading.Thread(
@@ -132,6 +195,10 @@ class AdvancedConnectionPool:
             raise
 
     def _create_read_only_pool(self):
+        """Deprecated: readonly traffic shares the primary pool (spec B3, D1)."""
+        return
+
+    def _create_read_only_pool_legacy(self):
         """Create read-only connection pool for analytics and reporting"""
         try:
             pool_config = self.db_config.copy()
@@ -163,6 +230,10 @@ class AdvancedConnectionPool:
             logger.warning(f"⚠️ Failed to create read-only pool, will use primary: {e}")
 
     def _create_analytics_pool(self):
+        """Deprecated: analytics traffic shares the primary pool (spec B3, D1)."""
+        return
+
+    def _create_analytics_pool_legacy(self):
         """Create dedicated pool for analytics and pattern analysis"""
         try:
             pool_config = self.db_config.copy()

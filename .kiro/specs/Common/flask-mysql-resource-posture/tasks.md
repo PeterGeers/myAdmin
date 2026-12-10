@@ -4,18 +4,20 @@
 
 ## Phase 0 — Confirm (~0.25 day)
 
-- [ ] 0.1 Owner confirms the two open choices: **release window** (own promote for A4 vs join the
+- [x] 0.1 Owner confirms the two open choices: **release window** (own promote for A4 vs join the
       session-hardening combine) and **waitress stays** (DD5). Defaults: own promote allowed, waitress stays.
+      **Decided 2026-12-10: go with defaults** (own promote allowed; waitress stays, no gunicorn migration).
 - [ ] 0.2 Record the **before** numbers from §6 of the design (processlist, `SHOW GLOBAL STATUS`,
       `/api/health`) in the runbook stub.
 
-## Phase 1 — Pool sizing (D1, ~0.5 day)
+## Phase 1 — Pool sizing (D1, done)
 
-- [ ] 1.1 `ScalabilityConfig.db_pool_size` from `DB_POOL_SIZE` (default 5, clamp 1–32, fail fast on junk);
+- [x] 1.1 `ScalabilityConfig.db_pool_size` from `DB_POOL_SIZE` (default 5, clamp 1–32, fail fast on junk);
       legacy pool in `database.py` uses the same value.
-- [ ] 1.2 Collapse readonly/analytics onto the primary pool for a single-process server (keep the classes).
-- [ ] 1.3 Warn at boot when `DB_POOL_SIZE` < waitress threads; document the sizing rule in `.env.example`.
-- [ ] 1.4 Unit tests `test_scalability_pool_sizing.py`.
+- [x] 1.2 Collapse readonly/analytics onto the primary pool for a single-process server (keep the classes).
+- [x] 1.3 Warn at boot when `DB_POOL_SIZE` < waitress threads; document the sizing rule in `.env.example`.
+- [x] 1.4 Unit tests `test_scalability_pool_sizing.py` - **15 tests pass** (default 5, env override,
+      fail-fast validation, cap, single-pool aliasing, thread-count warning).
 
 ## Phase 2 — Truthful switch and health (D2, D3, ~0.5 day)
 
