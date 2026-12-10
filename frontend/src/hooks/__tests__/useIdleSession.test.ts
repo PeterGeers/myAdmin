@@ -163,6 +163,26 @@ describe('idle evaluation (R2, R3)', () => {
     expect(view.result.current.phase).toBe('active');
   });
 
+  it('ignores interaction that originates inside the warning (regression)', () => {
+    const { view, advance } = setup();
+    advance(55 * MIN);
+    expect(view.result.current.phase).toBe('warning');
+
+    // A press on the banner's own button must NOT be read as "the user is still here"; otherwise the
+    // button unmounts on pointerdown and its click never fires.
+    const banner = document.createElement('div');
+    banner.setAttribute('data-idle-warning', '');
+    const button = document.createElement('button');
+    banner.appendChild(button);
+    document.body.appendChild(banner);
+    act(() => {
+      button.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    });
+
+    expect(view.result.current.phase).toBe('warning');
+    banner.remove();
+  });
+
   it('re-evaluates immediately when the tab becomes visible again (R2.4)', () => {
     const { view, onExpire, advance } = setup();
     advance(60 * MIN + 1);

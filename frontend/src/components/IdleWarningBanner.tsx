@@ -80,6 +80,8 @@ export default function IdleWarningBanner({
         ? t('session.idle.lessThanMinute')
         : '';
 
+  // `data-idle-warning` marks this subtree for the idle hook, which ignores activity that originates
+  // inside it — a button press here must reach its handler, not be read as "the user is still here".
   return (
     <Box
       position="fixed"
@@ -97,6 +99,7 @@ export default function IdleWarningBanner({
       boxShadow="lg"
       px={4}
       py={3}
+      data-idle-warning
       data-testid="idle-warning-banner"
     >
       <VStack align="stretch" spacing={2}>

@@ -93,6 +93,21 @@ describe('IdleSessionGuard', () => {
     expect(auth.current.logout).not.toHaveBeenCalled();
   });
 
+  it('signs out when "Nu uitloggen" is pressed (regression: pointerdown must not dismiss it first)', () => {
+    renderGuard();
+    act(() => {
+      vi.advanceTimersByTime(55 * MIN);
+    });
+
+    const button = screen.getByRole('button', { name: 'Sign out now' });
+    // Real browsers send pointerdown before click. Before the fix the pointerdown was read as
+    // "activity", the banner unmounted, and this click never reached the handler — dead button.
+    fireEvent.pointerDown(button);
+    fireEvent.click(button);
+
+    expect(auth.current.logout).toHaveBeenCalledTimes(1);
+  });
+
   it('signs out at the deadline without any user action (R3.4)', () => {
     renderGuard();
     act(() => {
