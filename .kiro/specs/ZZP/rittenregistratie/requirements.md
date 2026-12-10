@@ -243,13 +243,28 @@ _Replaced by Requirement 11 (Mobile-Optimized Quick Entry). The `/Ritten/quick` 
 1. THE system SHALL provide a dedicated quick-entry view (`/Ritten/quick`) optimized for mobile screens
 2. THE quick-entry view SHALL present a single-screen form with large, touch-friendly controls (minimum 44px tap targets)
 3. THE quick-entry view SHALL show route presets as tappable cards (not dropdowns) for one-tap selection
-4. THE quick-entry view SHALL auto-fill the start odometer from the last trip for the active vehicle
+4. THE quick-entry view SHALL prefill the **From** fields from the active vehicle's previous trip as
+   defined in AC 11–14 (start odometer **and** start address)
 5. THE quick-entry view SHALL support "Start Rit" / "Stop Rit" workflow: tap start (captures time), drive, tap stop (captures time + enter end odometer)
 6. THE quick-entry view SHALL NOT display the full application sidebar/navigation; only a minimal header with back button
 7. THE system SHALL support "Add to Home Screen" (PWA manifest) so the quick-entry URL can be saved as a phone app icon
 8. THE system SHALL use responsive Chakra UI design — the same React app, no separate codebase
 9. THE system SHALL retain full Cognito authentication on mobile (persistent session)
 10. THE quick-entry view SHALL default to the most recently used vehicle if the tenant has multiple vehicles
+11. **From-field prefill (definition).** WHEN the quick-entry view opens, or the vehicle changes, and no
+    draft is being resumed, THE view SHALL prefill: **From address** = the previous trip's end address,
+    **From odometer** = the previous trip's end odometer. WHEN the vehicle has no trips, FROM odometer =
+    the vehicle's `start_odometer` and the From address stays empty for the user to type.
+12. **"Previous trip" (definition — describes the current implementation, no behaviour change).** THE
+    previous trip IS the vehicle's most recent trip by date: `ORDER BY trip_date DESC, id DESC LIMIT 1`
+    (`zzp_trip_query_service.py:114`), which is what `getTrips({vehicle_id, limit:1})` returns today. Keep
+    it exactly so.
+13. **GPS placement (definition).** THE GPS button SHALL fill the **destination (To) field only**, by
+    reverse-geocoding the current position (`services/geocodingService.ts`). The From field SHALL **never**
+    be filled from GPS — it states where the previous trip ended — and changes only by typing or by the
+    prefill in AC 11.
+14. **Draft precedence.** WHEN a draft is restored, THE view SHALL keep the draft's values and SHALL NOT
+    overwrite them with the prefill (AC 11 applies only to a fresh form).
 
 #### Success Metrics
 

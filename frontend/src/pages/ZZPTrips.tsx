@@ -16,12 +16,13 @@ import {
   Menu, MenuButton, MenuList, MenuItem, useDisclosure,
   Tabs, TabList, Tab, TabPanels, TabPanel,
 } from '@chakra-ui/react';
-import { AddIcon, ChevronDownIcon } from '@chakra-ui/icons';
+import { AddIcon, ChevronDownIcon, PhoneIcon } from '@chakra-ui/icons';
 import { useTypedTranslation } from '../hooks/useTypedTranslation';
 import { getTrips, getTripSummary, exportTrips } from '../services/tripService';
 import { getVehicles } from '../services/vehicleService';
 import type { Trip, TripFilters, TripSummary, Vehicle } from '../types/zzpTrips';
 import { TripModal } from '../components/zzp/TripModal';
+import { DevicePairingPanel } from '../components/zzp/DevicePairingPanel';
 import { BijtellingWidget } from '../components/zzp/BijtellingWidget';
 import { GapFillBanner } from '../components/zzp/GapFillBanner';
 import { FilterableHeader } from '../components/filters/FilterableHeader';
@@ -78,6 +79,7 @@ const ZZPTrips: React.FC = () => {
   // Data state
   const [trips, setTrips] = useState<Trip[]>([]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const devicePairing = useDisclosure();
   const [selectedVehicle, setSelectedVehicle] = useState<number | null>(null);
   const [summary, setSummary] = useState<TripSummary | null>(null);
   const [selectedTrip, setSelectedTrip] = useState<Trip | null>(null);
@@ -290,6 +292,16 @@ const ZZPTrips: React.FC = () => {
                   onClick={handleNewTrip}
                 >
                   {t('trips.newTrip')}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  sx={{ color: 'orange.300', borderColor: 'orange.400' }}
+                  leftIcon={<PhoneIcon />}
+                  onClick={devicePairing.onOpen}
+                  data-testid="device-pairing-open"
+                >
+                  {t('devicePairing.pairButton')}
                 </Button>
                 <Menu>
                   <MenuButton as={Button} size="sm" rightIcon={<ChevronDownIcon />}>
@@ -587,6 +599,14 @@ const ZZPTrips: React.FC = () => {
           </TabPanel>
         </TabPanels>
       </Tabs>
+
+      {/* B2 — device pairing: the extra button in the header opens this panel. */}
+      <DevicePairingPanel
+        isOpen={devicePairing.isOpen}
+        onClose={devicePairing.onClose}
+        vehicles={vehicles}
+        defaultVehicleId={selectedVehicle}
+      />
     </Box>
   );
 };

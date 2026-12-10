@@ -176,7 +176,11 @@ Non-negotiable details:
 
 ### B.2 Fix A3 — a paired-device credential on the Flask plane (special spec)
 
-> **Status: spec started (2026-12-10)** — `.kiro/specs/ZZP/rittenregistratie-device-intake/`
+> **Status: B2 in execution (2026-12-10)** — `.kiro/specs/ZZP/rittenregistratie-device-intake/`,
+> **scoped to B2 only** (pairing). Decisions: self-pairing from the app on the device, **one ACTIVE device
+> per vehicle** (pairing = change that vehicle's device, enforced by a unique index), 180-day token, 5 per
+> tenant, `["trips:create"]`, revoke = columns only. Consumer endpoint (B4b) is a separate spec.
+> Original note:
 > (requirements · design · tasks, 12 requirements, 8 phases). Locked: opaque hashed token, **pairing code**
 > in the QR (never the token), create-only scope + scoped context read, idempotent `client_uuid`, Flask
 > edge reusing `TripService.create_trip`, soft revoke. Open for the owner: six decisions in
@@ -296,6 +300,18 @@ browser storage; the backend holds no per-user state.
 | 7 | **Events calendar** as an `event_calendar` producer (or reconcile the external app's slug) | — | only when the calendar is picked up |
 
 Every graduating spec carries its CI/CD task set (quality gates, branch→env deploy, promote
+`test`→`main`) per steering `43`; none of these ship by hand-typed deploy.
+
+**Release strategy (owner, 2026-12-10): ONE combined `test → main` for all of session-hardening.**
+Nothing from this programme reaches production piecemeal: A1/A2-client (idle session, already on `test`),
+B2 (device pairing) and any other graduated item accumulate on `test` until the programme is complete,
+then a single promote PR ships them together. Rationale: one deploy window, one production migration
+step, one smoke test, one rollback decision — fewer half-applied states across identity, frontend and
+data.
+
+Consequences: (a) a spec can be `Complete` on `test` but **not archived** until the combined promote
+ships; (b) the DB migrations of all included specs run together, in the order their specs list, inside
+that window; (c) the Full Test Suite on `test` is the gate for the single promote, not a per-spec run.
 `test`→`main`) per steering `43`; none of these ship by hand-typed deploy.
 
 ## C. Background and evidence

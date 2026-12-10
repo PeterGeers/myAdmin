@@ -1,363 +1,148 @@
-# Paired-Device Trip Intake — Requirements
+# B2 — Device pairing (paired phone credential)
 
-**Status:** Draft (created 2026-12-10) · **decisions locked in §0** · owner sign-off pending on §16
-**Area:** ZZP — special (module) spec · **Planes:** Flask + MySQL, frontend, data migration, ADR
-**Source:** `.kiro/specs/myBacklog/session-hardening.md` §B.2 (options **B1** hashed device token + **B2**
-pairing flow + **B4b** token-less Flask edge), issue **A3**
-**Amends:** `.kiro/specs/ZZP/rittenregistratie/requirements.md` R11 AC 7 / AC 9 (§10)
+**Status:** Draft · owner scope: **B2 only** (session-hardening §B.2) · open items: §9
+**Trigger:** `.kiro/specs/myBacklog/session-hardening.md` **§B.2**, issue **A3**
+**Delivers:** a phone can be **paired once** from the authenticated app and holds a revocable
+credential; nothing else changes in the app.
 
----
+## 0. Scope
 
-## 0. Context and locked decisions
+**In scope (B2):** mint a device credential, pair the device *on the device itself*, store it locally,
+list it, revoke it, and record the change in the schema + docs + tests.
 
-### 0.1 Why this exists
+**Out of scope — deferred, not forgotten:**
 
-`Common/app-session-idle` shipped a 60-minute idle logout and a 24-hour ceiling. That is correct for
-an office browser and **wrong for a phone in a van**: `/zzp/ritten/quick` lives *inside* the
-authenticated app (`frontend/src/appPages.tsx:98` → `App.tsx`), so a driver who is driving for an hour
-is logged out mid-shift, and a driver who was logged out cannot record the trip he just finished.
-
-The data is tax evidence (odometer continuity, an audit trail, no silent edits), so "let anonymous
-phones post trips" is not acceptable: anyone could pollute a tenant's Belastingdienst evidence. The
-fix is a **credential, not anonymity** — a per-device, revocable, tenant+vehicle-scoped token minted
-by an authenticated pairing step. "No login" then means "**no login after pairing**".
-
-### 0.2 What this spec builds (one sentence)
-
-A ZZP user pairs a phone once from the authenticated app; the phone then records trips through a
-narrow, token-authenticated Flask edge that writes the *same* `zzp_trips` rows with the *same*
-validation, without any user session.
-
-### 0.3 Locked decisions (do not re-open in design)
-
-| # | Decision | Rationale |
-| --- | --- | --- |
-| **D1** | Token is **opaque, high-entropy, hashed at rest**; scope = *create trip* + *read own context* only | A long-lived Cognito client (option B3) would grant a full user session to a possibly-shared phone; rejected in §B.2 |
-| **D2** | **Pairing code**, not the token, travels in the QR | A QR is a screenshot away from a full credential; the token is minted server-side on redemption and shown nowhere |
-| **D3** | The edge is **Flask**, writing Flask data through the existing `TripService` | Steering `35` rule 5a forbids one plane persisting another plane's data; trips are Flask (`backend/src/services/module_registry.py:23, 285` — no `backing` key) |
-| **D4** | Token resolves **tenant + vehicle + `created_by`**; the request body never carries a tenant | Mirrors SEC-3 (tenant from the credential, never from payload) |
-| **D5** | **Create-only.** No update / cancel / gap-fill / import / commit / export scope | Blast radius must be "extra rows, reviewable", never "silent edits to tax evidence" |
-| **D6** | Idempotent by `client_uuid` (unique per administration) | A phone in a tunnel retries; a duplicate must not double-book kilometres |
-| **D7** | Revocation is immediate and admin-driven (`revoked_at`); no "undelete" | Lost/stolen phone is the main threat |
-| **D8** | The device token is **not a session**: no roles, no module UI, no refresh, no expiry extension | It must not become a weaker second door into the application |
-
-### 0.4 What this spec does NOT change (UI guarantee)
-
-**The authenticated app keeps its current trip UI, byte for byte.** This spec adds a *second* entry; it
-does not touch the first. Concretely, `/zzp/ritten/quick` (`frontend/src/pages/ZZPTripQuick.tsx`) and
-everything it composes stay exactly as they are today:
-
-| App behaviour (must stay identical) | Where it lives today | This spec |
-| --- | --- | --- |
-| **GPS** button: reverse-geocodes the current position into the destination | `ZZPTripQuick.tsx:396-443, 560-575` | untouched |
-| **"Start with previous end"**: start address = last trip's end address, start odometer = last `end_odometer`, else the vehicle's `start_odometer` (with the "Vorige: … km (…)" hint) | `ZZPTripQuick.tsx:215-245, 615-625` | untouched |
-| Route **preset cards** (`zzp_route_presets`, one-tap fill) | `components/zzp/RoutePresetCards.tsx` | untouched |
-| Draft restore ("Concept hersteld") and the idle-draft flow | `Common/app-session-idle` + `hooks/useIdleSessionDraft.ts` | untouched |
-| Gap warnings, validation, category/purpose lists, correction/audit flows in `ZZPTrips` | `ZZPTripQuick.tsx`, `services/zzp_trip_service.py` | untouched |
-| The authenticated route family (`/api/zzp/*`) and its decorators | `routes/zzp_trip_routes.py` | untouched |
-
-Two consequences, both deliberate:
-
-- **No component is extracted from `ZZPTripQuick`.** An earlier draft of this spec proposed lifting its
-  form into a shared `TripQuickForm`. That is exactly the kind of refactor that can change a working
-  screen, so it is **forbidden here**: the device page gets its own (smaller) form, and `ZZPTripQuick`
-  is guarded by a regression test that asserts GPS, the previous-end prefill and the preset cards still
-  render (R5.9).
-- **The device page is a subset.** It has no route presets (they are tenant ledger rows; giving the
-  public path that read contradicts O1) and no correction/import/export actions. Those stay in the app.
-
-Other invariants: `/zzp/ritten/quick` (authenticated quick entry) keeps its session and its idle policy;
-the idle policy in `Common/app-session-idle` is untouched (60 min / 24 h / 5-min warning); the SAM plane
-is untouched — no `ZZP_TRIPS` module key, no intake pipeline, no sync (rejected, §C.4.6).
-
-## 1. Glossary
-
-| Term | Meaning |
+| Deferred | Where it belongs |
 | --- | --- |
-| **Device token** | Opaque bearer secret (`zzpd_v1_…`), hashed in MySQL, scoped to one administration + one vehicle |
-| **Pairing code** | Short, single-use, 5-minute code that exchanges for a device token |
-| **Device edge** | The token-authenticated `/api/public/zzp/*` routes that accept trip creates |
-| **Device label** | Human name for a phone ("Peter – bus"), server-stamped into `created_by` and the audit trail |
-| **Context** | Vehicles + last end-odometer *inside the token's scope*, so the phone can pre-fill without read access to the ledger |
+| Login-free **trip writing** (`POST /api/public/zzp/trips`) | **B4b** — its own spec |
+| Scoped **context** read (van + last reading) | B4b |
+| The `/zzp/device` phone page + offline queue | B4b |
+| `zzp_trips.client_uuid` / `source` columns | B4b (idempotency belongs with the writer) |
+| ADR `0011` (public-edge exception to ADR 0004) | B4b — the exception only exists once a public edge exists |
+| `ZZP/rittenregistratie` R11 AC 7 / AC 9 amendment | B4b — the road entry point does not change in B2 |
 
----
+**No business logic of the current implementation is touched.** B2 adds rows in a new table and a
+small authenticated surface; the trip ledger, its validation, gap rule, audit trail, permissions and
+`ZZPTripQuick` stay exactly as they are.
 
-## 2. Requirement 1 — Device credential
+## 1. Locked decisions
 
-**User story:** As a ZZP user, I want my phone to hold a credential that only lets it add trips for my
-own van, so that a lost phone cannot read or rewrite my administration.
+| # | Decision | Why |
+| --- | --- | --- |
+| **D1** | Token is opaque, high-entropy, **stored only as a SHA-256 hash** | a DB dump must not yield usable credentials |
+| **D2** | **Self-pairing on the device**: minted from the authenticated session on the phone itself; no QR, no code, no second screen | the secret never crosses a screen; simplest flow (owner, 2026-12-10) |
+| **D3** | The token is **not a session**: no roles, no app access, no self-refresh | it must never become a weaker second door |
+| **D4** | Revocation is immediate and admin-driven (`revoked_at`), no undelete | lost/stolen phone |
+| **D5** | Bound to **one administration + one vehicle + one label** | same tenant rule as the rest of the app (SEC-3) |
 
-#### Acceptance criteria
+## 2. R1 — Device credential
+
+**User story:** As a ZZP user, I want my phone to hold a credential that names my van and tenant, so a
+lost phone can be shut off without touching my account.
 
 1. THE system SHALL store a device token **only as a SHA-256 hash** (`token_hash`), never in plaintext,
-   and SHALL show the plaintext exactly once at pairing time.
-2. THE token SHALL be generated from a CSPRNG with **≥ 256 bits** of entropy and carry a version
-   prefix (`zzpd_v1_`).
-3. THE token row SHALL be bound to exactly one `administration`, one `vehicle_id`, one `created_by`
-   label, and a scope set fixed at `["trips:create", "context:read"]`.
-4. A token SHALL be accepted only while `revoked_at IS NULL` **and** `expires_at > NOW()`.
-5. THE system SHALL record `last_used_at` on every accepted call and SHALL NOT write the token itself
-   to any log, audit row, error message or response body.
-6. IF a request presents a token that is unknown, revoked or expired, THEN THE system SHALL answer
-   `401` with the standard error envelope and SHALL NOT reveal which of the three applies.
-7. THE token SHALL have a default lifetime of **180 days**, renewable only by pairing again (D8).
-8. A token SHALL NOT grant any capability outside its scope set — every other `/api/zzp/*` route
-   SHALL ignore it (they sit behind `@cognito_required`).
+   and SHALL return the plaintext exactly once — in the mint response.
+2. THE token SHALL carry ≥ 256 bits of CSPRNG entropy with the prefix `zzpd_v1_`.
+3. THE row SHALL be bound to one `administration`, one `vehicle_id`, one `created_by` (the user who
+   paired) and one `label`.
+4. THE row SHALL carry `scopes` (JSON) fixed at `["trips:create"]` for now; B4b may extend it.
+5. A token SHALL be usable only while `revoked_at IS NULL` AND `expires_at > NOW()`.
+6. `last_used_at` SHALL be maintained once B4b consumes the token; in B2 it stays `NULL`.
+7. THE plaintext token SHALL never appear in logs, audit rows, error envelopes or any GET response —
+   only `token_prefix` (e.g. `zzpd_v1_xxxxxxxxx`) is displayable and loggable.
+8. THE default lifetime SHALL be **180 days**, renewable only by pairing again.
 
----
+## 3. R2 — Pairing, performed from the myAdmin app on the device
 
-## 3. Requirement 2 — Pairing flow
+**User story:** As a ZZP user, I open the myAdmin app **on my phone, already logged in**, and pair that
+same phone in one action — so afterwards the phone holds a credential of its own.
 
-**User story:** As a ZZP user at my desk, I want to pair my phone once by scanning a code, so that I
-never have to log in on the road.
+1. Pairing SHALL happen **inside the authenticated myAdmin app, on the device that is being paired**,
+   by the user who is logged in there. There is NO separate pairing page, NO QR, NO code, NO second
+   device, and NO new login step.
+2. THE entry point SHALL be an **additional button on the existing Rittenregistratie tab**
+   (`frontend/src/pages/ZZPTrips.tsx`) — e.g. "Apparaat koppelen" next to the existing actions — opening
+   a small panel with the paired-device list + revoke. The quick-entry page (`ZZPTripQuick.tsx`) SHALL
+   NOT be modified: its GPS/prefill/presets stay exactly as they are.
+3. THE action SHALL name the device (label, default e.g. "Mijn telefoon") and the vehicle, then call the
+   mint endpoint (`zzp_crud` + `@tenant_required()` + `@module_required("ZZP")`), which creates a fully
+   active row and returns the plaintext token **once**.
+4. THE app SHALL store `{token, device_token_id, label, vehicle_id, expires_at}` in
+   `localStorage['myadmin.zzp.deviceToken.v1']` and SHALL confirm in place: device, van, expiry, and
+   where to revoke it.
+5. **One active device per vehicle.** WHEN the chosen vehicle already has an active device, THE app SHALL
+   say which device it is (label + prefix) and ask for confirmation before replacing it; on confirm, THE
+   system SHALL revoke that active device **first** and then mint the new one. The replaced row is kept
+   (history), and the old phone stops working immediately — that is also how a lost phone is replaced,
+   without an administrator.
+6. WHEN a token for **this browser** is already stored locally, pairing SHALL also revoke that one, so no
+   orphan credential is left behind.
+7. THE mint SHALL be rate-limited per user (default **10 per hour**) and SHALL refuse an inactive
+   vehicle or one outside the caller's tenant.
+8. THE action SHALL be reversible on the same page: "Koppeling opheffen" revokes the row and clears the
+   local key (steering `32`: no hidden destructive action).
+9. Pairing in the browser SHALL extend to the **installed PWA** automatically (same origin, same
+   `localStorage`) — no second step.
 
-#### Acceptance criteria
+## 4. R3 — Management and audit
 
-1. THE authenticated app SHALL offer "Apparaat koppelen" (`zzp_crud` + `@tenant_required()` +
-   `@module_required("ZZP")`), which creates a **pending** device-token row and returns a pairing code.
-2. THE pairing code SHALL be ≥ 40 bits, human-typeable (Crockford base32, no `I/L/O/U`), valid for
-   **5 minutes**, single-use, and bound to the pending row.
-3. THE QR payload SHALL encode a **URL containing the pairing code only** — never the device token.
-4. WHEN a phone redeems a valid code (`POST /api/public/zzp/device-tokens/pair`), THE system SHALL mint
-   the device token, store its hash, mark the row paired (`paired_at`), and return the plaintext token
-   **once**, together with the vehicle label and tenant display name.
-5. IF the code is unknown, expired or already redeemed, THEN THE system SHALL answer `400` with a
-   message that does not distinguish the three cases, and SHALL increment a failure counter for
-   throttling.
-6. THE system SHALL rate-limit pairing redemption per source IP (default **10 per hour**) and per code
-   (**5 failed attempts** invalidates it).
-7. THE pairing page SHALL be usable **without any session** and SHALL render outside `AuthProvider`
-   (same pattern as `/apply`, `frontend/src/App.tsx:584-615`).
-8. WHEN the authenticated app is refreshed after pairing, THE device list SHALL show the device as
-   **active** with its label, vehicle, pairing date and last use.
+**User story:** As a ZZP user, I want to see the paired devices and revoke one, so a lost phone stops
+being a credential immediately.
 
-## 4. Requirement 3 — Public create-trip edge
+1. THE authenticated app SHALL list devices per tenant: label, vehicle, paired date, expiry, state
+   (active / revoked / expired).
+2. THE list SHALL offer **Revoke** behind a confirmation dialog (steering `32`).
+3. WHEN a device is revoked, THE next use of its token SHALL fail and the row SHALL leave the active
+   list; revoking twice SHALL be idempotent.
+4. Revocation SHALL record `revoked_at` + `revoked_by` (who, when) — part of the evidence story.
+5. THE system SHALL enforce a per-tenant cap of active devices (`zzp_ritten.max_devices`, default **5**).
 
-**User story:** As a ZZP user on the road, I want to save a trip in a few taps without logging in, so
-that my tax log is complete at the end of the day.
+## 5. R4 — Data model (additive only)
 
-#### Acceptance criteria
+1. ONE new table `zzp_device_tokens` (see `design.md` §2). No existing table, column, query, validation
+   rule, audit action or permission changes.
+2. THE migration SHALL be additive and idempotent, with a documented rollback and a
+   `SCHEMA_CHANGES.md` entry.
+3. `zzp_trips`, `zzp_trip_audit`, `zzp_vehicles` SHALL NOT be altered by B2.
 
-1. THE system SHALL expose `POST /api/public/zzp/trips`, authenticated **only** by the `X-Device-Token`
-   header (never a query parameter, never a cookie, never a body field).
-2. THE request body SHALL be limited to **8 KiB**, measured *before* JSON parsing; a larger body SHALL
-   be rejected with `413` without being parsed.
-3. THE server SHALL derive `administration`, `vehicle_id` and `created_by` from the token and SHALL
-   ignore those keys if a client sends them (D4).
-4. THE edge SHALL refuse the request with `403` when module `ZZP` is not active for the token's tenant,
-   mirroring `@module_required("ZZP")` (`backend/src/services/module_registry.py:378-410`).
-5. THE edge SHALL validate and write through the **existing** `TripService.create_trip(...)`
-   (`backend/src/services/zzp_trip_service.py:84`), so field configuration, category/purpose lists,
-   vehicle ownership and `end_odometer > start_odometer` behave exactly as in the app.
-6. THE edge SHALL require a `client_uuid` (UUIDv4) and SHALL enforce `UNIQUE(administration,
-   client_uuid)`; a replay SHALL return `200` with the existing `trip_id` and `duplicate: true`, while
-   a first write returns `201` (D6).
-7. THE trip row SHALL be marked `source = 'device'` and the audit row SHALL use action
-   `device_create` with `changed_by = 'device:<label>'`.
-8. THE response SHALL be `201 {success, data:{trip_id, distance_km}, next_start_km, warnings[]}` — the
-   gap warning is informative, never blocking (append-only ledger).
-9. IF validation fails, THEN THE system SHALL answer `400` with field-level errors in the standard
-   envelope and SHALL NOT create a row or an audit entry.
-10. THE edge SHALL NOT expose any read of the ledger beyond Requirement 4.
+## 6. R5 — Security of the pairing surface
 
----
+1. All four calls SHALL require `@cognito_required(["zzp_crud"])` + `@tenant_required()` +
+   `@module_required("ZZP")`; there is **no** public route in B2.
+2. THE plaintext token SHALL exist only in the mint response; it SHALL never be logged, audited,
+   returned by a list, or stored server-side.
+3. THE mint SHALL be rate-limited per user; the calls SHALL return the standard error envelope and SHALL
+   NOT reveal whether a token exists.
+4. THE device token SHALL NOT authenticate any existing `/api/zzp/*` route — those keep ignoring it.
 
-## 5. Requirement 4 — Scoped context endpoint
+## 7. R6 — Documentation
 
-**User story:** As a ZZP user, I want the phone to pre-fill the van and the kilometre reading, so that
-entry stays a few taps.
+1. The admin-facing docs (nl + en) SHALL explain what pairing is, what it can and cannot do *in this
+   release*, and how to revoke.
+2. Because B2 ships the credential **before** its consumer (B4b), the manual SHALL NOT promise login-free
+   trip entry in B2 alone; B4b (its consumer) ships in the same combined release, so the button is visible
+   (no flag, §9).
 
-#### Acceptance criteria
+## 8. R7–R8 — Testing and delivery
 
-1. THE system SHALL expose `GET /api/public/zzp/trips/context` returning **only**: the token's vehicle
-   (`id`, `label`, `plate`, `start_odometer`), the token's `last_end_odometer`, `last_end_address`, the
-   tenant display name, and the tenant's configured `trip_categories` / `trip_purposes` lists.
-2. THE response SHALL contain no other vehicle, no trip rows, no other addresses, no client/project
-   names and no monetary field.
-3. THE endpoint SHALL be readable with `context:read` scope only, throttled per token.
-4. `last_end_odometer` / `last_end_address` SHALL be the **most recent** trip of that vehicle only, so
-   the device page can reproduce the app's "start with previous end" prefill
-   (`ZZPTripQuick.tsx:215-245`) without reading the ledger.
+1. Unit + API tests SHALL cover: mint (hash stored, plaintext once), revoke idempotency, cap, permissions,
+   module gate, tenant isolation, list shape (no hash, no token), re-pair revokes the old row.
+2. Frontend tests SHALL cover: pair → stored key + confirmation, re-pair replaces, unpair clears, list +
+   revoke dialog.
+3. Delivery per steering `43`: PR gate on the branch, Full Test Suite on `test`, promote `test → main`,
+   then archive this spec.
 
----
+## 9. Decisions taken and the one real open item
 
-## 6. Requirement 5 — Frontend device mode
+**Decided (owner, 2026-12-10):** token lifetime **180 days** · max **5** active devices per tenant ·
+scopes `["trips:create"]` · revoke records `revoked_at`/`revoked_by` only (no audit row).
 
-**User story:** As a ZZP user, I want a small phone page that pairs once and then records trips without
-a login screen.
+These were parameters with obvious defaults, not design questions — recorded so nobody re-opens them.
 
-#### Acceptance criteria
+### Release: B2 ships together with its consumer
 
-1. THE frontend SHALL serve `/zzp/device` **outside** `AuthProvider`, following the `/apply` pattern.
-2. WHEN no token is stored, THE page SHALL show the pairing state: "scan the QR from myAdmin, or type
-   the code", and SHALL accept a pasted code.
-3. WHEN a token is stored, THE page SHALL show the quick-entry form with the **same fields and
-   validation** as `ZZPTripQuick` (start/end address, category, purpose, odometer, optional notes).
-4. THE token SHALL be stored in `localStorage` under `myadmin.zzp.deviceToken.v1`, and the page SHALL
-   state plainly that **unpairing happens in myAdmin** (steering `32`: no hidden destructive action).
-5. WHEN a save fails because of the network, THE page SHALL keep the entry in a local queue and retry
-   with the **same** `client_uuid`; a queued trip SHALL survive a page reload.
-6. WHEN the queue is non-empty, THE page SHALL show the count and a manual "send now" action.
-7. WHEN the edge answers `401` (revoked/expired), THE page SHALL drop the token, show "this device is
-   no longer paired", and offer re-pairing.
-8. THE page SHALL meet the existing mobile requirements (44 px targets, single screen, dark-theme
-   contrast) and SHALL be translated in **nl + en**.
-9. THE page SHALL offer the same **"start with previous end"** prefill as the app: start address =
-   `last_end_address`, start odometer = `last_end_odometer`, falling back to the vehicle's
-   `start_odometer` when the vehicle has no trips (R4.1, R4.4).
-10. THE page SHALL offer a **GPS** button that reverse-geocodes the current position into the
-    destination, reusing `services/geocodingService.ts` (`reverseGeocode`) as the app does — no new
-    server endpoint (`ZZPTripQuick.tsx:396-443`).
-11. Route **presets** are explicitly **out of scope** for the device page in v1: they are tenant ledger
-    rows and would need a read grant the device token does not have. The page SHALL NOT show a disabled
-    or broken preset control.
-12. `frontend/src/pages/ZZPTripQuick.tsx` SHALL NOT be modified by this spec, and a regression test
-    SHALL assert that it still renders the GPS button, the previous-end prefill and the preset cards
-    (steering `33`: mock the service boundary, no network).
-
-## 7. Requirement 6 — Admin management and auditability
-
-**User story:** As a ZZP user or tenant admin, I want to see and revoke paired devices, so that a lost
-phone stops working immediately.
-
-#### Acceptance criteria
-
-1. THE authenticated app SHALL list paired devices per tenant with: label, vehicle, paired date,
-   `last_used_at`, state (active / revoked / expired).
-2. THE list SHALL offer **Revoke** with a confirmation dialog (steering `32` destructive-action rule).
-3. WHEN a device is revoked, THE next call with its token SHALL fail with `401` and the device SHALL
-   disappear from the active list.
-4. THE revocation SHALL write an audit trail entry (who revoked, when, which device) — revocations are
-   part of the tax-evidence story, not just operational hygiene.
-5. Device-created trips SHALL be visually distinguishable in `ZZPTrips` (badge "apparaat") and SHALL be
-   correctable **only** in the authenticated app.
-
----
-
-## 8. Requirement 7 — Security controls specific to the Flask edge
-
-**User story:** As the platform owner, I want the public edge to be as narrow as the SAM intake fence,
-so that the new door cannot become the way in.
-
-#### Acceptance criteria
-
-1. CORS for `/api/public/zzp/*` SHALL fail closed: no wildcard, no `null` origin, and
-   `X-Device-Token` SHALL be added to `allow_headers` for that resource only
-   (`backend/src/app.py:344-356`).
-2. Throttling SHALL be implemented and **documented as per-process**: `shared_limiter` uses
-   `memory://` (`backend/src/shared_limiter.py:24-26`) and production is a single waitress process, so
-   the docs SHALL NOT claim a global rate limit; a shared store (Redis) or an edge proxy rule is the
-   follow-up if replicas appear.
-3. THE device path SHALL use a **least-privilege MySQL user** (`INSERT` on `zzp_trips` +
-   `zzp_trip_audit`, `SELECT` on the vehicle/last-trip/parameter tables it needs) — not the app's full
-   grant.
-4. THE token SHALL never appear in: URL, logs, error envelopes, audit rows, support output or crash
-   reports; access logging SHALL record `token_prefix` only.
-5. THE edge SHALL reject: a body without `client_uuid`, unknown `trip_category`/`trip_purpose` values,
-   a `vehicle_id` that is not the token's vehicle, and any attempt to set `administration`,
-   `created_by`, `source` or `is_gap_fill` from the body.
-6. THE response SHALL include `Cache-Control: no-store` in addition to the app-wide security headers.
-
----
-
-## 9. Requirement 8 — Data model and migration
-
-**User story:** As the maintainer, I want the schema change to be additive, reversible and recorded, so
-that production can be migrated without a freeze.
-
-#### Acceptance criteria
-
-1. A new table `zzp_device_tokens` SHALL exist with: `id`, `administration`, `vehicle_id`,
-   `created_by`, `label`, `token_hash` (UNIQUE), `token_prefix`, `scopes`, `pairing_code_hash`,
-   `pairing_expires_at`, `pairing_failed_attempts`, `paired_at`, `last_used_at`, `revoked_at`,
-   `revoked_by`, `expires_at`, `created_at`.
-2. `zzp_trips` SHALL gain `client_uuid CHAR(36) NULL` with `UNIQUE(administration, client_uuid)`, and
-   `source ENUM('app','device') NOT NULL DEFAULT 'app'`.
-3. Both changes SHALL be **additive** (no existing column altered, no data rewritten) and SHALL ship
-   with a migration script in `backend/scripts/database/` plus a `SCHEMA_CHANGES.md` entry.
-4. THE migration SHALL be idempotent (`IF NOT EXISTS`) and SHALL have a documented rollback.
-5. Existing rows SHALL behave as `source='app'` / `client_uuid=NULL` with no read-path change.
-
-## 10. Requirement 9 — Governance
-
-1. `ZZP/rittenregistratie` R11 AC 7 (PWA) and AC 9 ("persistent Cognito session on mobile") SHALL be
-   amended: the mobile entry point is the **device page**, and the authenticated app keeps the idle
-   policy.
-2. A new ADR `docs/decisions/0011-device-credential-flask-public-edge.md` SHALL record: the second
-   exception to ADR 0004's verified-only rule, why the fence is reused but anonymity is not, and the
-   create-only scope (steering `44` covers the SAM edge only).
-3. Steering `22-authentication.md` SHALL gain the device-credential surface; steering `30` / `31` SHALL
-   reference the new route family.
-4. End-user documentation (nl + en) SHALL explain pairing, what the phone can and cannot do, how to
-   revoke, and what to do when the phone is lost
-   (`.kiro/specs/Common/end-user-documentation/`).
-
----
-
-## 11. Requirement 10 — Operations
-
-1. THE edge SHALL log one structured line per accepted create: `device_token_id`, `token_prefix`,
-   `administration`, `trip_id`, `duplicate`, `duration_ms` — never the token.
-2. `/api/health` SHALL NOT change shape; device-path counters SHALL be exposed only if a cheap
-   aggregate already exists (no new per-request DB read).
-3. A runbook section SHALL describe: how to revoke a device, how to find trips from a device, and what
-   to do when a device token leaks.
-
----
-
-## 12. Requirement 11 — Testing
-
-1. Unit tests SHALL cover: token generation/hashing, scope enforcement, code expiry/single-use,
-   revocation, idempotency replay, body-cap rejection, tenant isolation.
-2. API tests SHALL cover every acceptance criterion of R2–R4 with a mocked DB, including the `401`
-   indistinguishability rule.
-3. Integration tests SHALL cover a full pairing → create → context → revoke cycle against MySQL (they
-   self-skip without a DB, like the existing `tests/api` suite).
-4. Property tests SHALL cover: (a) a create is never attributed to another administration,
-   (b) replaying any accepted payload never creates a second row.
-5. Frontend tests SHALL cover: pairing states, queue-and-retry with a stable `client_uuid`, `401`
-   recovery, the revoke flow, the previous-end prefill (including the no-trips fallback) and the GPS
-   button.
-6. A regression test SHALL pin the authenticated quick entry: `ZZPTripQuick` still renders the GPS
-   button, the previous-end prefill and the preset cards (R5.12) — this spec must not change that page.
-
----
-
-## 13. Requirement 12 — CI/CD (steering `43`)
-
-1. No new workflow: the backend route enters `pr-gate.yml` (Backend Gate) and the nightly/dispatched
-   Full Test Suite; the frontend page enters the FTS frontend job.
-2. The deploy path is the existing branch→env one: `test` → Railway TEST backend + Pages preview;
-   `main` → production. No hand-typed deploy, no new secrets (the edge needs none).
-3. THE spec SHALL name the `test → main` promote as the production gate, and SHALL require a Full Test
-   Suite run on `test` before it.
-
----
-
-## 14. Out of scope
-
-- Updating, cancelling, gap-filling, importing, committing or exporting from a device (D5).
-- Billing/invoicing from the device path (that model was removed in the tax-log redesign, `fc31b179f`).
-- Any SAM/DynamoDB intake or sync (rejected, session-hardening §C.4.6).
-- MFA, passkeys, or shorter Cognito refresh lifetimes — that is `Common/cognito-token-hardening`.
-- A native app, push notifications, GPS/automatic trip detection.
-- Multi-user device sharing (one device token = one vehicle + one label).
-
-## 15. Success metrics
-
-- A driver records a trip end-to-end **without a login** after one pairing, in ≤ 20 s.
-- Zero device-created trips attributed to a wrong administration (property test + production review).
-- A revoked device fails the very next call (`401`) with no cached-success path.
-- Device-created trips are visible in `ZZPTrips`, badged, and correctable in the app.
-- No new secrets, no new workflow, no new plane; the SAM decision stands untouched.
-
-## 16. Open decisions needing owner sign-off (session-hardening §C.6 items 6–8, 10)
-
-| # | Question | Recommendation |
-| --- | --- | --- |
-| **O1** | Create-only, or a minimal read too? | **Create + context only** (D1/R4) — no ledger reads |
-| **O2** | Free-text `route_description` / `notes` from the device? | Yes, but `client_name` / `project_name` **app-only** (they touch invoicing/dossiers) |
-| **O3** | Corrections and provenance | Device trips correctable only in the app; `source='device'` badge in the UI |
-| **O4** | Does the Belastingdienst export need a visible "device" marker? | Defer to the export spec; the `source` column is ready either way |
-| **O5** | Token lifetime | **180 days** with re-pairing; revoke is the real control |
-| **O6** | Who signs the ADR (R9.2)? | Owner, in the same session as the Phase 0 sign-off |
+B2 mints the credential; **B4b** is the endpoint that uses it. The owner's rule is **one combined
+`test → main`** for the whole session-hardening programme, and B4b belongs to it — so both reach
+production in the same change and **no feature flag is needed**: the pairing button is visible and works
+from day one. If B4b ever slips out of that release, the button is hidden behind `VITE_ZZP_DEVICE_PAIRING`
+(off) — an instruction for that case, not a question.

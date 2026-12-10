@@ -226,7 +226,9 @@ Per-task REQ mapping is in parentheses. Run commands from `frontend/`.
       deploys from `main`; no SAM paths were touched). Remaining: the four 7.2 browser checks, then ONE
       `test → main` promotion PR — that merge is the production deploy via `deploy-frontend.yml` (SPA **and**
       docs) and needs the owner's explicit per-PR approval. No hand-typed deploy.
-- [ ] 8.4 After PROD verification: mark this spec `Complete` + archive per steering `40`, and update
+- [ ] 8.4 **Promote is deferred to the combined session-hardening release** (owner, 2026-12-10): one
+      `test → main` PR ships this spec together with the rest of the programme — do not promote alone.
+      After that PROD verification: mark this spec `Complete` + archive per steering `40`, and update
       `.kiro/specs/myBacklog/session-hardening.md` so A1/A5 read "shipped → this spec".
 
 ## Definition of done

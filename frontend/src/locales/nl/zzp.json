@@ -377,5 +377,35 @@
     "confirm": "Bevestigen",
     "previous": "Vorige",
     "next": "Volgende"
+  },
+  "devicePairing": {
+    "title": "Apparaten",
+    "intro": "Koppel dit apparaat aan een voertuig. Daarna kan dit apparaat ritten vastleggen zonder opnieuw in te loggen. Per voertuig is er één actief apparaat.",
+    "labelField": "Naam van dit apparaat",
+    "vehicleField": "Voertuig",
+    "vehiclePlaceholder": "Kies een voertuig",
+    "pairButton": "Dit apparaat koppelen",
+    "unpairButton": "Koppeling opheffen",
+    "listTitle": "Gekoppelde apparaten",
+    "listEmpty": "Nog geen apparaten gekoppeld.",
+    "columnLabel": "Apparaat",
+    "columnVehicle": "Voertuig",
+    "columnState": "Status",
+    "revokeButton": "Intrekken",
+    "revokeTitle": "Apparaat intrekken",
+    "revokeBody": "Weet je zeker dat je {{label}} wilt intrekken? Dit apparaat kan daarna niets meer vastleggen.",
+    "replaceWarning": "Dit voertuig is al gekoppeld aan {{label}} ({{prefix}}). Koppelen vervangt dat apparaat.",
+    "replaceConfirm": "Dit voertuig is al gekoppeld aan {{label}}. Doorgaan en dat apparaat vervangen?",
+    "paired": "Apparaat gekoppeld",
+    "unpaired": "Koppeling opgeheven",
+    "revoked": "Apparaat ingetrokken",
+    "loadError": "Apparaten konden niet worden geladen",
+    "pairError": "Koppelen is niet gelukt",
+    "revokeError": "Intrekken is niet gelukt",
+    "state": {
+      "active": "Actief",
+      "expired": "Verlopen",
+      "revoked": "Ingetrokken"
+    }
   }
 }
