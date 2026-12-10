@@ -9,11 +9,12 @@
  */
 
 import { Box, Spinner } from '@chakra-ui/react';
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { IdleSessionDraftContext, type IdleSessionDraftApi } from '../hooks/useIdleSessionDraft';
 import { useIdleSession } from '../hooks/useIdleSession';
 import IdleWarningBanner from './IdleWarningBanner';
+import SignOutDialog from './SignOutDialog';
 
 export interface IdleSessionGuardProps {
   /** Current page id, for per-page policy resolution (R4.1). */
@@ -22,7 +23,10 @@ export interface IdleSessionGuardProps {
 }
 
 export default function IdleSessionGuard({ currentPage, children }: IdleSessionGuardProps) {
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, logout, logoutEverywhere } = useAuth();
+  // Scope choice for the banner's explicit "sign out now". The automatic expiry below never sets
+  // this: at the deadline there is no one to answer a dialog (R3.4).
+  const [scopeOpen, setScopeOpen] = useState(false);
 
   const session = useIdleSession({
     pageId: currentPage,
@@ -66,6 +70,10 @@ export default function IdleSessionGuard({ currentPage, children }: IdleSessionG
     );
   }
 
+  // The banner's "sign out now" is an explicit human action, so it opens the same scope dialog as
+  // the user menu (this device / everywhere / cancel) instead of dropping the user silently.
+  // Cancelling re-arms the idle timer; the automatic expiry below still signs out with no dialog,
+  // because at the deadline there is nobody to answer one (R3.4, R5.2).
   return (
     <IdleSessionDraftContext.Provider value={draftApi}>
       {children}
@@ -74,7 +82,23 @@ export default function IdleSessionGuard({ currentPage, children }: IdleSessionG
         reason={session.reason ?? 'idle'}
         deadlineAt={session.deadlineAt}
         onStay={session.staySignedIn}
-        onSignOutNow={session.signOutNow}
+        onSignOutNow={() => setScopeOpen(true)}
+      />
+      <SignOutDialog
+        isOpen={scopeOpen}
+        onClose={() => {
+          setScopeOpen(false);
+          session.staySignedIn();
+        }}
+        onSignOutHere={() => {
+          setScopeOpen(false);
+          logout();
+        }}
+        onLogoutEverywhere={async () => {
+          setScopeOpen(false);
+          await logoutEverywhere();
+        }}
+        testId="idle-sign-out-dialog"
       />
     </IdleSessionDraftContext.Provider>
   );

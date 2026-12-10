@@ -5,14 +5,8 @@
  * Shows user name/email with roles and tenant information in a dropdown.
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  AlertDialog,
-  AlertDialogBody,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogOverlay,
   Box,
   Button,
   HStack,
@@ -31,8 +25,8 @@ import {
 import { ChevronDownIcon } from '@chakra-ui/icons';
 import { useAuth } from '../context/AuthContext';
 import { useTenant } from '../context/TenantContext';
-import { useTypedTranslation } from '../hooks/useTypedTranslation';
 import EnvironmentIndicator from './EnvironmentIndicator';
+import SignOutDialog from './SignOutDialog';
 
 /**
  * Props for UserMenu
@@ -50,9 +44,7 @@ interface UserMenuProps {
 export default function UserMenu({ onLogout, onSettings }: UserMenuProps) {
   const { user, logoutEverywhere } = useAuth();
   const { currentTenant, availableTenants } = useTenant();
-  const { t } = useTypedTranslation('auth');
   const [signOutOpen, setSignOutOpen] = useState(false);
-  const cancelRef = useRef<HTMLButtonElement>(null);
 
   if (!user) {
     return null;
@@ -208,67 +200,12 @@ export default function UserMenu({ onLogout, onSettings }: UserMenuProps) {
       </PopoverContent>
     </Popover>
 
-    <AlertDialog
+    <SignOutDialog
       isOpen={signOutOpen}
-      leastDestructiveRef={cancelRef}
       onClose={() => setSignOutOpen(false)}
-      isCentered
-    >
-      <AlertDialogOverlay>
-        <AlertDialogContent
-          bg="gray.800"
-          color="white"
-          borderWidth="1px"
-          borderColor="gray.600"
-          borderRadius="md"
-          maxH="90vh"
-          overflowY="auto"
-          data-testid="sign-out-dialog"
-        >
-          <AlertDialogHeader
-            fontSize="lg"
-            fontWeight="bold"
-            color="orange.400"
-            borderBottomWidth="1px"
-            borderColor="gray.700"
-          >
-            {t('session.idle.logoutTitle')}
-          </AlertDialogHeader>
-          <AlertDialogBody color="gray.300">{t('session.idle.logoutBody')}</AlertDialogBody>
-          <AlertDialogFooter borderTopWidth="1px" borderColor="gray.700">
-            <HStack spacing={3}>
-              {/* Chakra's `ghost` variant hard-codes `color: gray.800` in LIGHT color mode (this
-                  theme sets no initialColorMode) → invisible on a gray.800 surface. `sx` is applied
-                  after the variant, so it wins deterministically. */}
-              <Button
-                ref={cancelRef}
-                onClick={() => setSignOutOpen(false)}
-                size="md"
-                minH="44px"
-                variant="ghost"
-                sx={{ color: 'white' }}
-                _hover={{ bg: 'whiteAlpha.200' }}
-              >
-                {t('common:buttons.cancel')}
-              </Button>
-              <Button
-                onClick={handleLogoutEverywhere}
-                size="md"
-                minH="44px"
-                variant="ghost"
-                sx={{ color: 'red.300' }}
-                _hover={{ bg: 'red.900' }}
-              >
-                {t('session.idle.logoutEverywhere')}
-              </Button>
-              <Button onClick={handleSignOutHere} size="md" minH="44px" colorScheme="orange">
-                {t('session.idle.logoutThisDevice')}
-              </Button>
-            </HStack>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialogOverlay>
-    </AlertDialog>
+      onSignOutHere={handleSignOutHere}
+      onLogoutEverywhere={handleLogoutEverywhere}
+    />
     </>
   );
 }
