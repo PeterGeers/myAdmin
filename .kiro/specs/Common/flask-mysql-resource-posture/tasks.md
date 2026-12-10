@@ -55,10 +55,11 @@
 - [ ] 4.1 `_evict_inactive()` runs from the existing maintenance timer as well as from `get_data()`.
 - [ ] 4.2 Unit test `test_mutaties_cache_sweep.py` (scheduled, does not change TTLs).
 
-## Phase 5 — Docs (~0.25 day)
+## Phase 5 — Docs (5.1 done, 5.2 blocked on production)
 
-- [ ] 5.1 `docs/runbooks/flask-mysql-resource-posture.md`: the pool, reading the health fields, what each
-      alarm means, restart-to-clear, and **why logout does not affect any of this**.
+- [x] 5.1 `docs/runbooks/flask-mysql-resource-posture.md`: the pool, reading the health fields, what each
+      alarm means, restart-to-clear, and **why logout does not affect any of this**. **Written** (with
+      before/after table; the "after" column fills in at 6.2/6.4).
 - [ ] 5.2 After numbers recorded next to the before numbers.
 
 ## Phase 6 — Delivery (steering `43`)
