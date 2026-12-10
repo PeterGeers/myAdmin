@@ -29,18 +29,19 @@ ships with its tests (steering `33`/`34`); nothing is "backend first, UI later" 
 
 ## Phase 2 — Token service (~1.5 days)
 
-- [ ] 2.1 `backend/src/services/zzp_device_token_service.py`: `create_pending`, `redeem`
-      (transactional, single-use), `verify(token) -> context | None`, `revoke`, `list_devices`.
-      Formats: `secrets.token_urlsafe(32)` → `zzpd_v1_<43>`; sha256 hex; Crockford-base32 codes.
-- [ ] 2.2 Unit tests `test_zzp_device_token_service.py` (R1, R2.2/R2.5/R2.6 behaviour, revocation,
-      expiry, failure counter, single-use).
+- [ ] 2.1 `backend/src/services/zzp_device_token_service.py`: `mint(administration, vehicle_id, label,
+      created_by) -> (plaintext, row)`, `verify(token) -> context | None`, `revoke`, `list_devices`.
+      Format `secrets.token_urlsafe(32)` → `zzpd_v1_<43>`; sha256 hex; the plaintext is returned once and
+      never persisted (self-pairing, R2).
+- [ ] 2.2 Unit tests `test_zzp_device_token_service.py` (R1: hashing, scopes, expiry, revocation;
+      R2.4: re-pair revokes the previous token; no pending state).
 - [ ] 2.3 Properties P4 + P6 in `test_zzp_device_intake_properties.py`.
 
 ## Phase 3 — Public edge (~2 days)
 
-- [ ] 3.1 `backend/src/routes/zzp_device_public_routes.py`: `POST /api/public/zzp/device-tokens/pair`,
-      `GET /api/public/zzp/trips/context`, `POST /api/public/zzp/trips`; register the blueprint in
-      `app.py`; `@limiter.limit` with the `design.md` §10 values.
+- [ ] 3.1 `backend/src/routes/zzp_device_public_routes.py`: `GET /api/public/zzp/trips/context`,
+      `POST /api/public/zzp/trips`; register the blueprint in `app.py`; `@limiter.limit` with the
+      `design.md` §10 values. (No public pairing route — minting is authenticated, Phase 4.)
 - [ ] 3.2 Token decorator `device_token_required(scope)` in the same module — fail-closed, no oracle.
 - [ ] 3.3 Payload cap before JSON parse (`DEVICE_MAX_BODY_BYTES`); `Cache-Control: no-store`.
 - [ ] 3.4 Extend `TripCrudService.create_trip` with `client_uuid` / `source` (optional, default
@@ -54,10 +55,12 @@ ships with its tests (steering `33`/`34`); nothing is "backend first, UI later" 
 
 ## Phase 4 — Authenticated management (~1 day)
 
-- [ ] 4.1 `POST /api/zzp/device-tokens`, `GET /api/zzp/device-tokens`,
-      `DELETE /api/zzp/device-tokens/<id>` behind `@cognito_required(["zzp_crud"])` +
-      `@tenant_required()` + `@module_required("ZZP")`; `max_devices` check.
-- [ ] 4.2 API tests `test_zzp_device_manage_routes.py` (permissions, module gate, idempotent revoke).
+- [ ] 4.1 `POST /api/zzp/device-tokens` (mints + returns the plaintext **once** — the self-pairing call),
+      `GET /api/zzp/device-tokens`, `DELETE /api/zzp/device-tokens/<id>`, all behind
+      `@cognito_required(["zzp_crud"])` + `@tenant_required()` + `@module_required("ZZP")`;
+      `max_devices` check + per-user mint rate limit.
+- [ ] 4.2 API tests `test_zzp_device_manage_routes.py` (permissions, module gate, idempotent revoke,
+      mint returns the token once and only a hash is stored, re-pair revokes the old id).
 
 ## Phase 5 — Frontend device page (~2.5 days)
 
@@ -81,8 +84,9 @@ ships with its tests (steering `33`/`34`); nothing is "backend first, UI later" 
 
 ## Phase 6 — Admin UI (~1.5 days)
 
-- [ ] 6.1 `components/DevicePairingModal.tsx`: label + vehicle → QR + code + countdown, plus a
-      typeable-code fallback.
+- [ ] 6.1 `components/DeviceLinkCard.tsx` on the quick-entry page: vehicle + label → **"Dit apparaat
+      zonder login gebruiken"** → mint → store the token → confirm (device, vehicle, expiry, where to
+      revoke) + **"koppeling opheffen"**. No QR, no code (R2.1–R2.4, R2.9).
 - [ ] 6.2 "Gekoppelde apparaten" list with revoke + confirmation dialog (steering `32`).
 - [ ] 6.3 `ZZPTrips` badge for `source='device'` (R6.5) + i18n.
 - [ ] 6.4 Tests for the modal, the list and the revoke flow.

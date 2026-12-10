@@ -33,7 +33,7 @@ validation, without any user session.
 | # | Decision | Rationale |
 | --- | --- | --- |
 | **D1** | Token is **opaque, high-entropy, hashed at rest**; scope = *create trip* + *read own context* only | A long-lived Cognito client (option B3) would grant a full user session to a possibly-shared phone; rejected in §B.2 |
-| **D2** | **Pairing code**, not the token, travels in the QR | A QR is a screenshot away from a full credential; the token is minted server-side on redemption and shown nowhere |
+| **D2** | **Self-pairing on the device**: the token is minted into the browser that is already logged in there (no QR, no code) | The secret never crosses a screen; pairs the device the user actually holds. A device that never logged in cannot be paired — accepted, QR deferred (§14) |
 | **D3** | The edge is **Flask**, writing Flask data through the existing `TripService` | Steering `35` rule 5a forbids one plane persisting another plane's data; trips are Flask (`backend/src/services/module_registry.py:23, 285` — no `backing` key) |
 | **D4** | Token resolves **tenant + vehicle + `created_by`**; the request body never carries a tenant | Mirrors SEC-3 (tenant from the credential, never from payload) |
 | **D5** | **Create-only.** No update / cancel / gap-fill / import / commit / export scope | Blast radius must be "extra rows, reviewable", never "silent edits to tax evidence" |
@@ -106,30 +106,41 @@ own van, so that a lost phone cannot read or rewrite my administration.
 
 ---
 
-## 3. Requirement 2 — Pairing flow
+## 3. Requirement 2 — Pairing flow (self-pairing on the device)
 
-**User story:** As a ZZP user at my desk, I want to pair my phone once by scanning a code, so that I
-never have to log in on the road.
+**User story:** As a ZZP user, I want to keep using trip registration on my phone after I have logged in
+there once, without logging in again on the road.
+
+> **Owner decision (2026-12-10):** pairing happens **on the device itself**, from a normal authenticated
+> session there. There is **no QR, no code and no second screen** in v1. The token is minted into the
+> browser that asked for it, so the secret never crosses a screen — the simplest and the strongest
+> variant. Consequence, accepted: a device that has never logged in cannot be paired (a code/QR flow for
+> that case is recorded as a future option, §14).
 
 #### Acceptance criteria
 
-1. THE authenticated app SHALL offer "Apparaat koppelen" (`zzp_crud` + `@tenant_required()` +
-   `@module_required("ZZP")`), which creates a **pending** device-token row and returns a pairing code.
-2. THE pairing code SHALL be ≥ 40 bits, human-typeable (Crockford base32, no `I/L/O/U`), valid for
-   **5 minutes**, single-use, and bound to the pending row.
-3. THE QR payload SHALL encode a **URL containing the pairing code only** — never the device token.
-4. WHEN a phone redeems a valid code (`POST /api/public/zzp/device-tokens/pair`), THE system SHALL mint
-   the device token, store its hash, mark the row paired (`paired_at`), and return the plaintext token
-   **once**, together with the vehicle label and tenant display name.
-5. IF the code is unknown, expired or already redeemed, THEN THE system SHALL answer `400` with a
-   message that does not distinguish the three cases, and SHALL increment a failure counter for
-   throttling.
-6. THE system SHALL rate-limit pairing redemption per source IP (default **10 per hour**) and per code
-   (**5 failed attempts** invalidates it).
-7. THE pairing page SHALL be usable **without any session** and SHALL render outside `AuthProvider`
-   (same pattern as `/apply`, `frontend/src/App.tsx:584-615`).
+1. WHEN the user is authenticated **on that device** and opens the quick-entry page, THE app SHALL offer
+   a clearly labelled action "Dit apparaat zonder login gebruiken" for the currently selected vehicle.
+2. THE action SHALL require `zzp_crud` + `@tenant_required()` + `@module_required("ZZP")` and SHALL mint
+   a fully active device token server-side (no pending state), returning the plaintext **exactly once**
+   in that response.
+3. THE browser SHALL store the token in `localStorage['myadmin.zzp.deviceToken.v1']` together with its
+   `device_token_id`, vehicle label and expiry, and SHALL confirm in-place: device label, vehicle,
+   expiry date, and where to revoke it.
+4. WHEN a token for this device already exists locally, THE action SHALL **revoke the previous token
+   first** and then mint a new one, so a paired browser never leaves an orphan credential behind.
+5. THE minting endpoint SHALL be rate-limited per user (default **10 per hour**) and SHALL refuse a
+   vehicle that is inactive or not in the caller's tenant.
+6. THE device page (`/zzp/device`) SHALL render **without any session** (same pattern as `/apply`,
+   `frontend/src/App.tsx:584-615`); WHEN no token is stored locally, it SHALL say plainly that the
+   device must be paired from the app **on this device** and SHALL deep-link there — it SHALL NOT offer
+   a code input or a QR scanner.
+7. Pairing in the browser SHALL make the **installed PWA work too**: same origin, same `localStorage`,
+   no separate pairing step for the installed icon.
 8. WHEN the authenticated app is refreshed after pairing, THE device list SHALL show the device as
    **active** with its label, vehicle, pairing date and last use.
+9. THE action SHALL be **reversible from the same screen**: "koppeling opheffen" revokes the current
+   device token and clears the local key (steering `32`: no hidden destructive action).
 
 ## 4. Requirement 3 — Public create-trip edge
 
@@ -189,8 +200,9 @@ a login screen.
 #### Acceptance criteria
 
 1. THE frontend SHALL serve `/zzp/device` **outside** `AuthProvider`, following the `/apply` pattern.
-2. WHEN no token is stored, THE page SHALL show the pairing state: "scan the QR from myAdmin, or type
-   the code", and SHALL accept a pasted code.
+2. WHEN no token is stored, THE page SHALL show a pairing hint: "koppel dit apparaat in myAdmin, op dit
+   apparaat" with a deep link to the quick-entry page, and SHALL NOT show a code input or QR scanner
+   (R2.6).
 3. WHEN a token is stored, THE page SHALL show the quick-entry form with the **same fields and
    validation** as `ZZPTripQuick` (start/end address, category, purpose, odometer, optional notes).
 4. THE token SHALL be stored in `localStorage` under `myadmin.zzp.deviceToken.v1`, and the page SHALL
@@ -268,9 +280,9 @@ that production can be migrated without a freeze.
 #### Acceptance criteria
 
 1. A new table `zzp_device_tokens` SHALL exist with: `id`, `administration`, `vehicle_id`,
-   `created_by`, `label`, `token_hash` (UNIQUE), `token_prefix`, `scopes`, `pairing_code_hash`,
-   `pairing_expires_at`, `pairing_failed_attempts`, `paired_at`, `last_used_at`, `revoked_at`,
-   `revoked_by`, `expires_at`, `created_at`.
+   `created_by`, `label`, `token_hash` (UNIQUE, NOT NULL), `token_prefix`, `scopes`,
+   `last_used_at`, `revoked_at`, `revoked_by`, `expires_at`, `created_at`. Rows are created **active**
+   (self-pairing, R2) — there is no pending/pairing-code state.
 2. `zzp_trips` SHALL gain `client_uuid CHAR(36) NULL` with `UNIQUE(administration, client_uuid)`, and
    `source ENUM('app','device') NOT NULL DEFAULT 'app'`.
 3. Both changes SHALL be **additive** (no existing column altered, no data rewritten) and SHALL ship
@@ -342,6 +354,9 @@ that production can be migrated without a freeze.
 - MFA, passkeys, or shorter Cognito refresh lifetimes — that is `Common/cognito-token-hardening`.
 - A native app, push notifications, GPS/automatic trip detection.
 - Multi-user device sharing (one device token = one vehicle + one label).
+- **QR / pairing-code flow** for a device that has never logged in. Deferred on purpose (owner,
+  2026-12-10): it needs a pending state, a short-lived code and a second screen; the self-pairing flow
+  (R2) covers the real case. If it comes back, it is an additive endpoint plus a `pending` state.
 
 ## 15. Success metrics
 
@@ -361,3 +376,4 @@ that production can be migrated without a freeze.
 | **O4** | Does the Belastingdienst export need a visible "device" marker? | Defer to the export spec; the `source` column is ready either way |
 | **O5** | Token lifetime | **180 days** with re-pairing; revoke is the real control |
 | **O6** | Who signs the ADR (R9.2)? | Owner, in the same session as the Phase 0 sign-off |
+| **O7** | Pairing model | **Decided 2026-12-10: self-pairing on the device** (R2) — no QR/code in v1 |
