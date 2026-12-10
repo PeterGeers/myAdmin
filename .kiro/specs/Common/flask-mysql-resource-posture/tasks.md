@@ -50,10 +50,18 @@
       removed; `validate_scalability.py` no longer tests that file - it now asserts waitress-serve in
       `railway.toml`, the 4-thread => DB_POOL_SIZE>=4 rule, and "no dead gunicorn configuration".
 
-## Phase 4 — Cache sweep (D7, ~0.25 day)
+## Phase 4 — Cache sweep (D7, done)
 
-- [ ] 4.1 `_evict_inactive()` runs from the existing maintenance timer as well as from `get_data()`.
-- [ ] 4.2 Unit test `test_mutaties_cache_sweep.py` (scheduled, does not change TTLs).
+- [x] 4.1 `_evict_inactive()` runs from the existing maintenance timer as well as from `get_data()`.
+      **Done, with one recorded deviation:** no maintenance timer exists outside the scalability manager
+      (which can be disabled), so `mutaties_cache.start_eviction_sweeper()` owns an idempotent daemon
+      thread (300 s interval) started once from `app.py`; `run_eviction_sweep()` is the entry point.
+      Riding the manager's timer would have stopped the sweep silently. Verified: the
+      `mutaties-cache-sweeper` thread is present after app import.
+- [x] 4.2 Unit test `test_mutaties_cache_sweep.py` (scheduled, does not change TTLs).
+      **7 tests pass:** evicted-count reporting, a failing sweep is swallowed, zero when nothing is idle,
+      the starter runs once, the loop calls the sweep, `app.py` starts it, and `get_data()` still sweeps
+      on read (no regression).
 
 ## Phase 5 — Docs (5.1 done, 5.2 blocked on production)
 
@@ -66,7 +74,8 @@
 
 - [ ] 6.1 PR into `test`; Backend Gate + CodeQL + GitGuardian green.
 - [ ] 6.2 Set `DB_POOL_SIZE=5` on TEST; deploy; watch 10 minutes of processlist (`5 idle`, no `PoolError`).
-- [ ] 6.3 Full Test Suite on `test` green.
+- [x] 6.3 Full Test Suite on `test` green. **Run 48672290173 at `0a204b2b`: backend lint, backend full
+      suite, frontend full suite and SAM suite — all success.**
 - [ ] 6.4 Promote `test → main` (own window per R11.2, unless the owner combines it); production probe +
       smoke: health `database` block matches the processlist.
 - [ ] 6.5 Mark this spec `Complete`, archive under `Common/_archive/`, set `.config.kiro` `status: done`,
