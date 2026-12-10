@@ -102,7 +102,11 @@ This redesign removes all trip-billing code and data, replaces the formal contac
 3. THE Trip_Module SHALL contain no hardcoded km_rate value (previously 0.23) anywhere in the trips UI or trip service.
 4. THE trip service SHALL expose no getUnbilledTrips operation and SHALL return no billing-derived rows (fields sourced from is_billable or km_rate) in any trip retrieval.
 5. THE frontend trip type definitions SHALL declare no billing-related fields (is_billable, km_rate, and invoice-from-trips payload types).
-6. THE Trip_Module SHALL leave the TimeTracking_Feature screens (ZZPTimeTracking, ZZPInvoices) and the TimeTracking_Feature service unchanged, with zero modifications to their files.
+6. THE Trip_Module SHALL leave the TimeTracking_Feature screens (ZZPTimeTracking, ZZPInvoices)
+   and the TimeTracking_Feature service's invoice/time-entry surface unchanged; the trip-side
+   `createInvoiceFromTrips` helper (and its `CreateInvoiceFromTripsInput` type) SHALL be removed
+   from that service, because it is part of the Trip_Billing_Model and posts to the removed
+   `POST /api/zzp/invoices/from-trips` route.
 
 ### Requirement 6: Route presets learn from imported data
 

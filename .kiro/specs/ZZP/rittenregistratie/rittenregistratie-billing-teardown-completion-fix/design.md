@@ -60,6 +60,21 @@ F1–F3 (type cleanup + guard hardening) are implemented in the working tree. Th
 this spec unchanged; no further frontend design needed beyond re-homing them into a commit on
 this spec's branch.
 
+### D7 — The trip helper inside the shared invoice service is trip code (F4/F5)
+`frontend/src/services/zzpInvoiceService.ts` hosts both the time-entry surface (out of scope)
+and `createInvoiceFromTrips` (Trip_Billing_Model code posting to the now-unregistered
+`POST /api/zzp/invoices/from-trips`). Req 5.6's "leave the service unchanged" therefore applies
+to its **invoice/time-entry** surface only: delete the trip helper + `CreateInvoiceFromTripsInput`
+and the `trips.*` locale billing keys, and keep every invoice/time-entry export plus the
+`timeTracking.*` billing strings. The guard test asserts both halves (present time-entry surface,
+absent trip helper) so the distinction cannot rot.
+
+### D8 — Comments are part of the teardown (B6)
+The route docstring and the blueprint-registration comment are the last places that *name* a
+trip billing endpoint. Fixing them is not cosmetic: an accurate map of the module is how the next
+change knows billing does not exist, rather than believing it is an authenticated route it must
+keep behind auth.
+
 ## Change-with-tests mapping (per steering 30, §Change-With-Tests)
 
 | Product edit | Paired test(s) to update in the same change |
@@ -69,6 +84,9 @@ this spec's branch.
 | remove `create_invoice_from_trips` (service + factory trip branch) | `backend/tests/**/test_zzp_invoice*.py` (drop trip-path cases; KEEP time-entry cases) |
 | route verification/removal | `backend/tests/**/test_zzp_trip_routes*.py` |
 | `frontend/src/types/zzpTrips.ts` | `frontend/src/__tests__/ZZPTripsBillingAbsence.test.ts` (already hardened) |
+| remove trip helper from `zzpInvoiceService.ts` (F4) | `ZZPTripsBillingAbsence.test.ts` Req 5.6 block (keeps time-entry symbols, asserts trip helper absent) |
+| trip locale `billing`/`invoice` keys (F5) | `ZZPTripsBillingAbsence.test.ts` Req 5.6 locale block (en + nl) |
+| route docstring / app comment (B6) | none behavioural — `ruff check` / `ruff format --check` |
 
 ## Risks
 

@@ -166,21 +166,3 @@ export async function getEmailPreview(id: number): Promise<EmailPreviewResponse>
   const resp = await authenticatedGet(buildEndpoint(`${BASE}/${id}/email-preview`));
   return resp.json();
 }
-
-/** Input for creating an invoice from trips. */
-export interface CreateInvoiceFromTripsInput {
-  contact_id: number;
-  trip_ids: number[];
-  km_rate: number;
-  invoice_date: string;
-  payment_terms_days: number;
-}
-
-/**
- * Create an invoice from selected trips.
- * POST /api/zzp/invoices/from-trips
- */
-export async function createInvoiceFromTrips(data: CreateInvoiceFromTripsInput): Promise<InvoiceItemResponse> {
-  const resp = await authenticatedPost(buildEndpoint(`${BASE}/from-trips`), data);
-  return resp.json();
-}

@@ -253,8 +253,9 @@ that the agent must NOT run autonomously.
 - [x] 15. Frontend — `tripService.ts`
   - [x] 15.1 Update `frontend/src/services/tripService.ts`
     - Remove `getUnbilledTrips` (Req 5.4).
-    - Remove the trip-side usage/import of `createInvoiceFromTrips` (do not modify the
-      TimeTracking service file — Req 5.6).
+    - Remove the trip-side `createInvoiceFromTrips` helper (and `CreateInvoiceFromTripsInput`)
+      from `zzpInvoiceService` — it posts to the removed from-trips route. Keep the service's
+      invoice/time-entry exports (Req 5.6).
     - Confirm no hardcoded `km_rate`/`0.23` remains in the service (Req 5.3).
     - _Requirements: 5.3, 5.4, 5.6_ · _Design: tripService modifications_
   - [x] 15.2 Update `tripService.test.ts`
@@ -309,8 +310,9 @@ that the agent must NOT run autonomously.
   - [x] 19.1 Static/smoke assertions
     - No `km_rate`/`0.23` anywhere in trip UI or trip service (Req 5.3).
     - `Trip` type declares no billing fields and has `client_name` (Req 5.5).
-    - TimeTracking files (`ZZPTimeTracking.tsx`, `ZZPInvoices.tsx`, `zzpInvoiceService`) have
-      zero modifications (Req 5.6).
+    - TimeTracking screens (`ZZPTimeTracking.tsx`, `ZZPInvoices.tsx`) unmodified; the
+      invoice/time-entry surface in `zzpInvoiceService` intact, with the trip-side
+      `createInvoiceFromTrips` helper removed (Req 5.6).
     - _Requirements: 5.3, 5.5, 5.6_ · _Design: Smoke/static tests_
 
 - [x] 20. Final checkpoint — full suite green

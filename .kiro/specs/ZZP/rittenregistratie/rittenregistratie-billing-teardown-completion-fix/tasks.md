@@ -97,7 +97,30 @@ full verification.
     python -m pytest tests -k "zzp_trip_routes" -q
     ```
 
-### Verification — full gate (after 1–7)
+- [x] 9. **F4/F5/B6. Remove the last trip-billing references outside the model.** [S] — trip code
+  living in shared files plus stale comments. No behaviour change, but each is a live pointer to a
+  removed feature (and the frontend helper would 404).
+  - **Files**:
+    - `frontend/src/services/zzpInvoiceService.ts` — delete `createInvoiceFromTrips` +
+      `CreateInvoiceFromTripsInput` (they POST to the unregistered `/from-trips` route). Keep every
+      invoice/time-entry export.
+    - `frontend/src/locales/{en,nl}/zzp.json` — delete the `trips.billing` and `trips.invoice`
+      blocks, the `trips.labels.{billable,billed,kmRate,amount}` keys and the
+      `trips.status.{billed,unbilled,billable}` keys. Keep the `timeTracking.*` billing keys.
+    - `backend/src/routes/zzp_trip_routes.py:5`, `backend/src/app.py:200` — drop "billing" from the
+      route docstring and the blueprint comment.
+    - `frontend/src/__tests__/ZZPTripsBillingAbsence.test.ts` — split Req 5.6 into "time-entry
+      surface present" + "trip helper and `trips.*` billing keys absent", including an en/nl
+      locale guard.
+  - **Verification**:
+    ```bash
+    grep -rn "createInvoiceFromTrips\|CreateInvoiceFromTripsInput\|/from-trips" frontend/src --include='*.ts' --include='*.tsx'   # -> guard assertions only
+    grep -rn "billing" backend/src/routes/zzp_trip*.py backend/src/app.py   # -> none
+    cd frontend && npx tsc --noEmit -p tsconfig.json
+    npx vitest run src/__tests__/ZZPTripsBillingAbsence.test.ts
+    ```
+
+### Verification — full gate (after 1–9)
 
 - [x] 8. **V1. Full paired-plane verification.** [S]
   - **Verification**:
