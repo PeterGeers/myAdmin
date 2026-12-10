@@ -112,4 +112,9 @@ describe('IdleWarningBanner', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign out now' }));
     expect(onSignOutNow).toHaveBeenCalledTimes(1);
   });
+
+  it('carries the data-idle-warning marker the hook uses to ignore in-banner activity', () => {
+    renderBanner();
+    expect(screen.getByTestId('idle-warning-banner')).toHaveAttribute('data-idle-warning');
+  });
 });

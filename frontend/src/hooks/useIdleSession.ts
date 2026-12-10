@@ -155,8 +155,8 @@ export function useIdleSession(options: UseIdleSessionOptions): IdleSessionApi {
     setPhase((current) => (current === 'warning' ? 'active' : current));
   }, []);
 
-  /** Record activity; throttled persistence; any user activity ends the warning (R2.1, R3.3). */
-  const registerActivity = useCallback(() => {
+  /** Update the marks only. Never dismisses the warning — that decision belongs to the caller. */
+  const noteActivity = useCallback(() => {
     const marks = marksRef.current;
     if (!marks || finishedRef.current) return;
     const at = now();
@@ -166,10 +166,32 @@ export function useIdleSession(options: UseIdleSessionOptions): IdleSessionApi {
       writeMarks(storage, updated);
       lastPersistRef.current = at;
     }
-    // Unconditional: interacting with the app while the warning is up IS "stay signed in". Gating
-    // this on a mirrored phase ref left the warning stuck when the ref lagged a render.
+  }, [now, storage]);
+
+  /**
+   * Document-level activity: any real interaction keeps the session alive and closes the warning.
+   *
+   * Events originating INSIDE the warning are ignored. Without this, pressing "Nu uitloggen" is read
+   * as "the user is still here": its `pointerdown` dismissed the banner, the element unmounted, and
+   * the following `click` never reached the handler — the sign-out button was dead.
+   */
+  const onDocumentActivity = useCallback(
+    (event: Event) => {
+      const target = event.target as Element | null;
+      if (target && typeof target.closest === 'function' && target.closest('[data-idle-warning]')) {
+        return;
+      }
+      noteActivity();
+      clearWarning();
+    },
+    [noteActivity, clearWarning],
+  );
+
+  /** Explicit "stay signed in" from the banner — resets regardless of the event target. */
+  const staySignedIn = useCallback(() => {
+    noteActivity();
     clearWarning();
-  }, [now, storage, clearWarning]);
+  }, [noteActivity, clearWarning]);
 
   /** Evaluate now and move between active / warning / ended (R2.3, R6.1). */
   const tick = useCallback(() => {
@@ -199,12 +221,12 @@ export function useIdleSession(options: UseIdleSessionOptions): IdleSessionApi {
   useEffect(() => {
     if (!sessionLive) return;
     ACTIVITY_EVENTS.forEach((event) =>
-      window.addEventListener(event, registerActivity, { passive: true }),
+      window.addEventListener(event, onDocumentActivity, { passive: true }),
     );
     return () => {
-      ACTIVITY_EVENTS.forEach((event) => window.removeEventListener(event, registerActivity));
+      ACTIVITY_EVENTS.forEach((event) => window.removeEventListener(event, onDocumentActivity));
     };
-  }, [sessionLive, registerActivity]);
+  }, [sessionLive, onDocumentActivity]);
 
   /** Periodic evaluation (R2.5) — bounded by `checkIntervalSeconds`. */
   useEffect(() => {
@@ -293,7 +315,7 @@ export function useIdleSession(options: UseIdleSessionOptions): IdleSessionApi {
     phase,
     reason,
     deadlineAt,
-    staySignedIn: registerActivity,
+    staySignedIn,
     signOutNow: () => finish('idle'),
     saveDraft,
     loadDraft,
