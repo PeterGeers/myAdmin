@@ -2,7 +2,7 @@
 ZZP Trip Routes: Vehicle, trip, and route preset management endpoints.
 
 Provides CRUD endpoints for vehicles, trips, and route presets in the
-Rittenregistratie module. Import/export/billing endpoints are in
+Rittenregistratie module. Import/export endpoints are in
 zzp_trip_import_export_routes.py.
 
 Reference: .kiro/specs/ZZP/rittenregistratie/design.md §3.1, §3.2, §3.5

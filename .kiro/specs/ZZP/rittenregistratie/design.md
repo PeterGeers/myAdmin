@@ -1,5 +1,12 @@
 # Design Document — Rittenregistratie (ZZP Module)
 
+> **Superseded in part — trip billing is history.** The `Trip_Billing_Model` (billing columns,
+> per-client km rate, invoice-from-trips / unbilled-trips endpoints) was removed by
+> `rittenregistratie-tax-log-redesign` and the code sweep finished by
+> `rittenregistratie-billing-teardown-completion-fix`. Sections below that describe it (notably
+> §3.3 Billing Endpoints, the billing columns in §4, and the billing query notes) are historical;
+> the live design is the redesign's `design.md`. See the banner in `requirements.md`.
+
 ## 1. Architecture Overview
 
 The Rittenregistratie follows the established ZZP module architecture:
@@ -399,7 +406,9 @@ Get correction audit trail for a trip.
 }
 ```
 
-### 3.3 Billing Endpoints
+### 3.3 Billing Endpoints — **REMOVED (superseded)**
+
+> **History only.** These routes are unregistered and the trip service has no billing path.
 
 #### GET /api/zzp/trips/unbilled?contact_id={id}
 

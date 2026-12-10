@@ -2,19 +2,30 @@
 
 ## Introduction
 
-The Rittenregistratie (Trip/Mileage Registration) extends the ZZP module with legally compliant trip administration for Dutch freelancers. It supports both private vehicles used for business (claiming €0.23/km deduction) and business vehicles (tracking private use for bijtelling, max 500 km/year). The module integrates with existing ZZP contacts for client linking, the invoice engine for billable trips, and the parameter system for configuration.
+The Rittenregistratie (Trip/Mileage Registration) extends the ZZP module with legally compliant trip administration for Dutch freelancers. It supports both private vehicles used for business (claiming €0.23/km deduction) and business vehicles (tracking private use for bijtelling, max 500 km/year). Trips carry a free-text client note (Klant) and are configured through the parameter system; the trip module has no contacts link and no invoice/billing integration (see the banner below).
 
 The module is accessible both as part of the ZZP module and as a standalone route (`/Ritten`) for tenants that only need trip registration.
+
+> **Superseded in part — trip billing was never approved and no longer exists.**
+> `rittenregistratie-tax-log-redesign` (commit `fc31b179f`) removed the `Trip_Billing_Model`
+> outright: the `is_billable` / `is_billed` / `invoice_id` / `contact_id` columns, the
+> invoice-from-trips and unbilled-trips routes, and every trip-side billing service path.
+> `rittenregistratie-billing-teardown-completion-fix` then finished the code sweep (service,
+> routes, types, locale strings). The client link is now the free-text `client_name` (Klant).
+> **Requirement 6, design §3.3 and task 10 below are kept as history only and are NOT current
+> requirements.** The authoritative requirements are the redesign's
+> (`rittenregistratie-tax-log-redesign/requirements.md`); a trip is a pure Belastingdienst
+> tax log.
 
 ## Glossary
 
 - **Trip (Rit)**: A single recorded journey with start/end location, km, purpose, and business/private classification
 - **Vehicle (Voertuig)**: A registered car with license plate, type classification, and odometer tracking
 - **Odometer (Kilometerstand)**: The cumulative distance reading of a vehicle's odometer at trip start/end
-- **Business Trip (Zakelijke rit)**: A trip made for business purposes, deductible or billable
+- **Business Trip (Zakelijke rit)**: A trip made for business purposes, deductible (the trip module has no billing concept)
 - **Private Trip (Privérit)**: A trip made for personal reasons, counted toward the 500 km bijtelling threshold for business cars
 - **Bijtelling**: Dutch tax addition for private use of a company car; exempt if private use stays below 500 km/year
-- **Km Rate (Kilometertarief)**: The per-kilometer rate used for billing or tax deduction, configurable per client/contract
+- **Km Rate (Kilometertarief)**: Removed with the `Trip_Billing_Model`. The only rate is the configurable tax-deduction rate (`zzp_ritten.default_km_rate`, default €0.23/km); there is no per-client billing rate.
 - **Route Preset (Favoriete route)**: A saved frequently-used route (from → to) for quick trip entry
 - **Trip Purpose (Ritdoel)**: The business reason for the trip (client visit, meeting, delivery, etc.)
 - **Correction (Correctie)**: A modification to a previously saved trip, with mandatory reason and full audit trail
@@ -130,7 +141,12 @@ The module is accessible both as part of the ZZP module and as a standalone rout
 
 ---
 
-### Requirement 6: Client/Project Linking & Billing
+### Requirement 6: Client/Project Linking & Billing — **REMOVED (superseded)**
+
+> **Void — history only.** No trip-billing concept remains. A trip's client is the free-text
+> `client_name` (redesign Req 2); there is no `contact_id` link, per-client km rate,
+> unbilled-trips filter, or invoice-from-trips path. The acceptance criteria below are retained
+> solely to explain what was built and then removed.
 
 **User Story:** As a ZZP user, I want to link trips to clients and optionally bill travel costs, so that I can include travel expenses on invoices.
 
@@ -210,8 +226,7 @@ _Replaced by Requirement 11 (Mobile-Optimized Quick Entry). The `/Ritten/quick` 
    - `bijtelling_limit`: Private km limit for business cars (default: 500)
    - `trip_categories`: List of trip categories (default: ["Zakelijk", "Privé", "Woon-werk"])
    - `trip_purposes`: List of trip purposes (default: ["Klantbezoek", "Vergadering", "Materiaal ophalen", "Overig"])
-2. THE km rate for CLIENT BILLING SHALL NOT be in the parameter system but stored per client/contract
-3. ALL parameters SHALL be tenant-scoped
+2. ALL parameters SHALL be tenant-scoped
 
 #### Success Metrics
 

@@ -39,6 +39,8 @@ gone.
 | F1 | `frontend/src/types/zzpTrips.ts` | `TripFilters.contact_id`, `TripFilters.is_billed` | ✅ removed (this effort) |
 | F2 | `frontend/src/types/zzpTrips.ts` | `RoutePreset.contact_id` (FK into contacts table; no consumer reads it) | ✅ removed (this effort) |
 | F3 | `frontend/src/__tests__/ZZPTripsBillingAbsence.test.ts` | guard only checked the `Trip` interface — blind to `TripFilters` / `RoutePreset` | ✅ hardened (this effort) |
+| F4 | `frontend/src/services/zzpInvoiceService.ts` | trip-side `createInvoiceFromTrips` + `CreateInvoiceFromTripsInput` posting to the removed `POST /api/zzp/invoices/from-trips` | ✅ removed (this effort) — trip code, even though the file also hosts the time-entry surface |
+| F5 | `frontend/src/locales/{en,nl}/zzp.json` | `trips.billing` and `trips.invoice` blocks; `trips.labels.billable`/`billed`/`kmRate`/`amount`; `trips.status.billed`/`unbilled`/`billable` | ✅ removed (this effort) — `timeTracking.*` billing keys stay |
 
 > F1–F3 are already implemented in the working tree of the CI-fix branch and should be
 > re-homed under this spec (they are the frontend slice of this bugfix). tsc passes;
@@ -53,6 +55,7 @@ gone.
 | B3 | `backend/src/services/zzp_trip_service.py` (~line 137) + `zzp_trip_query_service.py` `mark_as_billed` (~line 302) | live `mark_as_billed` → `UPDATE zzp_trips SET is_billed=TRUE, invoice_id=%s WHERE … is_billed=FALSE` against dropped columns | redesign Req 4.4 |
 | B4 | `backend/src/services/zzp_invoice_service.py` `create_invoice_from_trips` (~line 488) + `zzp_invoice_factory.py` `create_invoice_from_trips` (~line 98) incl. `trip.get("is_billed")` guard (~line 139) | callable invoice-from-trips service path still present | redesign Req 4.4 |
 | B5 | trips routes | confirm `POST /api/zzp/invoices/from-trips` and `GET /api/zzp/trips/unbilled` are unregistered (redesign Req 4.1/4.2) and the list-trips route ignores `is_billed`/`contact_id` filters (Req 4.3) — verify, remove any residual route/handler | redesign Req 4.1–4.3 |
+| B6 | `backend/src/routes/zzp_trip_routes.py:5`, `backend/src/app.py:200` | module docstring / blueprint-registration comment still advertise "billing" on the trip import/export routes | redesign Req 4.3–4.8 |
 
 > **Caveat to resolve during design:** B3/B4 are a *chain* — `create_invoice_from_trips`
 > (service → factory) calls `mark_as_billed`. The parent spec (Req 4.4) requires NO callable
@@ -93,6 +96,10 @@ columns.
 3. THE out-of-scope TimeTracking invoice path (`create_invoice_from_time_entries`,
    `time_tracking_service.mark_as_billed`, and the `invoices`/`time_entries` tables) SHALL
    remain fully intact and unmodified (redesign Req 4 scope boundary).
+4. THE out-of-scope invoice service (`frontend/src/services/zzpInvoiceService.ts`) SHALL keep
+   every invoice and time-entry export, but SHALL expose no trip-side `createInvoiceFromTrips`
+   helper, `CreateInvoiceFromTripsInput` type, or `/from-trips` call (fixes F4). That helper is
+   Trip_Billing_Model code even though it lives in the shared service file.
 
 ### Requirement 3 — Routes conform
 
@@ -105,6 +112,8 @@ billing filters on the list route are ignored without error.
 2. IF a list-trips request carries an `is_billed` or `contact_id` query filter, THEN THE
    trip module SHALL ignore it and return the full unfiltered set with no error (redesign
    Req 4.3).
+3. THE trip route module docstring and the blueprint-registration comment SHALL describe the
+   import/export routes without advertising a billing endpoint (fixes B6).
 
 ### Requirement 4 — Frontend trip types carry no billing fields
 
@@ -117,6 +126,10 @@ formal-contact-link fields, so the UI cannot send them.
    F1/F2; redesign Req 5.5).
 2. A render-free static guard test SHALL assert the absence in (1) across all three
    interfaces, so a reintroduction fails CI (fixes F3).
+3. THE `trips.*` locale namespaces in `frontend/src/locales/{en,nl}/zzp.json` SHALL declare no
+   `billing`/`invoice` block, no `billable`/`billed`/`kmRate`/`amount` labels, and no
+   `billed`/`unbilled`/`billable` statuses (fixes F5). The `timeTracking.*` billing keys SHALL
+   remain.
 
 ### Requirement 5 — Change-with-tests contract
 

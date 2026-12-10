@@ -1,5 +1,11 @@
 # Implementation Plan
 
+> **Superseded in part — trip billing is history.** Task 10 (Client Billing Integration) and the
+> billing-flow dependency notes below describe work that was built and then removed by
+> `rittenregistratie-tax-log-redesign` (code sweep finished by
+> `rittenregistratie-billing-teardown-completion-fix`). They are retained as history only; see the
+> banner in `requirements.md`.
+
 ## Overview
 
 Rittenregistratie (Trip/Mileage Registration) for the ZZP module — legally compliant trip administration for Dutch freelancers. Supports private vehicles (€0.23/km deduction) and business vehicles (bijtelling tracking, max 500 km/year private use).
@@ -181,7 +187,7 @@ Dependencies: Wave 2 core services complete.
 
 ---
 
-- [x] 10. Client Billing Integration
+- [x] 10. Client Billing Integration — **REMOVED (superseded; history only)**
       **Covers:** Requirement 6
   - [x] 10.1 Implement `get_unbilled_trips` in TripService (1h)
     - Filter: tenant + contact_id + is_billable=true + is_billed=false + is_cancelled=false

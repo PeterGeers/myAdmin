@@ -197,7 +197,7 @@ app.register_blueprint(zzp_bp)  # ZZP module routes
 app.register_blueprint(zzp_time_bp)  # ZZP time tracking routes
 app.register_blueprint(zzp_debtor_bp)  # ZZP debtor/creditor routes
 app.register_blueprint(zzp_trip_bp)  # ZZP trip/vehicle routes
-app.register_blueprint(zzp_trip_io_bp)  # ZZP trip import/export/billing routes
+app.register_blueprint(zzp_trip_io_bp)  # ZZP trip import/export routes
 app.register_blueprint(
     storage_bp
 )  # S3 storage endpoints (pre-signed URLs, logo upload)
