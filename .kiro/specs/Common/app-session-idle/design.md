@@ -182,7 +182,8 @@ inconsistency, not something this spec introduced.
 
 `useTypedTranslation('auth')`; a **non-blocking** fixed banner (`role="status"` region for the countdown only,
 no overlay, no focus trap — the page must stay usable so activity can dismiss it); `Esc` = stay signed in;
-countdown in
+`zIndex="overlay"` (1300) so it never covers an open dialog (`modal` 1400); the subtree is marked
+`data-idle-warning` so the hook ignores presses on its own buttons; countdown in
 an `aria-live="polite"` region; buttons ≥44 px; `Esc` = stay signed in.
 
 ## 11. Testing strategy

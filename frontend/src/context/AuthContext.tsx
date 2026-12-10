@@ -7,7 +7,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, ReactNode } from 'react';
 import { getCurrentUser, signOut } from 'aws-amplify/auth';
-import { clearDraft, clearMarks, createResilientStorage } from '../services/idleSession';
+import { clearDraft, clearMarks, createResilientStorage, SESSION_MARK_KEYS } from '../services/idleSession';
 import {
   getCurrentUserRoles,
   getCurrentUserEmail,
@@ -110,7 +110,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
    * Check current authentication state
    * Fetches user info and roles from Cognito
    */
-  const checkAuthState = async () => {
+  const checkAuthState = useCallback(async () => {
     try {
       setLoading(true);
 
@@ -151,14 +151,33 @@ export function AuthProvider({ children }: AuthProviderProps) {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   /**
    * Check authentication state on mount
    */
   useEffect(() => {
     checkAuthState();
-  }, []);
+  }, [checkAuthState]);
+
+  /**
+   * Adopt a session created in ANOTHER tab.
+   *
+   * Cognito tokens live in `localStorage`, so another tab signing in already produced a usable
+   * session here — but this tab's React state still says "signed out" and shows the login form.
+   * Retyping credentials there then fails (the OAuth flow conflicts with the existing session), and
+   * only a manual refresh helps. The idle hook seeds the `sub` mark on any tab that becomes
+   * authenticated, so that storage write is our cross-tab "signed in" signal (R7).
+   */
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onStorage = (event: StorageEvent): void => {
+      if (event.key !== SESSION_MARK_KEYS.sub || !event.newValue) return;
+      if (!user) void checkAuthState();
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [user, checkAuthState]);
 
   /**
    * Sign out of THIS session only.
