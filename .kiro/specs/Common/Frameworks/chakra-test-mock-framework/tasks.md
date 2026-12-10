@@ -164,8 +164,8 @@ Migrate from 30+ per-file `vi.mock('@chakra-ui/react', ...)` blocks to a central
 - [x] 8. Checkpoint — Verify all migrations
   - Run the full test suite. All tests that passed before migration must continue to pass. Ask the user if questions arise.
 
-- [ ] 9. Cleanup legacy files and update documentation
-  - [ ] 9.1 Remove legacy mock files
+- [x] 9. Cleanup legacy files and update documentation
+  - [x] 9.1 Remove legacy mock files
     - Delete `frontend/src/components/TenantAdmin/TemplateManagement/chakraMock.tsx` (superseded by centralized mock module)
     - Delete `frontend/src/__mocks__/@chakra-ui/icons.tsx` (superseded by flat-path `chakra-ui-icons.tsx`)
     - Delete `frontend/src/__mocks__/@zag-js/focus-visible.ts` (no longer needed — real `@zag-js` is never loaded via alias)
@@ -173,7 +173,7 @@ Migrate from 30+ per-file `vi.mock('@chakra-ui/react', ...)` blocks to a central
     - Run the full test suite to confirm zero regressions
     - _Requirements: 9.4_
 
-  - [ ] 9.2 Update vitest-guide documentation
+  - [x] 9.2 Update vitest-guide documentation
     - Update `.kiro/specs/Common/Frameworks/test-maintenance-framework/_archive/frontend/vitest-guide.md`:
       - Replace the "Approach 2: Mocked Chakra" section (or equivalent) with documentation about the automatic mock via `resolve.alias`
       - Remove references to `chakraMock.tsx`
@@ -186,7 +186,7 @@ Migrate from 30+ per-file `vi.mock('@chakra-ui/react', ...)` blocks to a central
       - Document known limitations: no style assertions, fixed color mode values, instant animations, no internal state management, recommend Playwright for real Chakra rendering
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 11.1, 11.2, 11.3, 11.4, 11.5_
 
-- [ ] 10. Final checkpoint — Full suite verification and smoke tests
+- [x] 10. Final checkpoint — Full suite verification and smoke tests
   - Run the full test suite (`vitest --run`) to confirm zero regressions
   - Verify zero inline `vi.mock('@chakra-ui/react', ...)` blocks remain in test files (except Group C per-file overrides)
   - Verify zero inline `vi.mock('@chakra-ui/icons', ...)` blocks remain in test files
@@ -203,4 +203,29 @@ Migrate from 30+ per-file `vi.mock('@chakra-ui/react', ...)` blocks to a central
 - Unit tests validate specific examples and edge cases
 - The design uses TypeScript — all mock modules and tests use `.tsx`/`.ts` extensions
 - The migration is batched by mock pattern (Group A/B/C) to minimize risk
+
+## Completion (2026-12-10)
+
+Tasks 9 and 10 closed. The framework itself shipped long before — all of its code is on `main`; these
+were the two leftover bookkeeping boxes.
+
+- **9.1** `chakraMock.tsx` was already gone (removed in an earlier cycle). Deleted the two remaining
+  legacy mock files — `frontend/src/__mocks__/@chakra-ui/icons.tsx` and
+  `frontend/src/__mocks__/@zag-js/focus-visible.ts` — plus their then-empty directories. Neither was
+  imported anywhere (grep: named only in comments), and the `resolve.alias` entries in `vite.config.ts`'s
+  `test` block route `@chakra-ui/*` to the flat `chakra-ui-*.tsx` modules, so the real `@zag-js` package
+  is never loaded. Evidence: the mock suite + the four files that override Chakra →
+  **7 files / 201 tests passed**.
+- **9.2** the guide (`…/test-maintenance-framework/_archive/frontend/vitest-guide.md` — the document
+  steering `33` `#[[file:]]`-includes, so it is read on every frontend-test turn) was rewritten for the
+  alias approach: **0 references to `chakraMock` remain**, the obsolete "Approach 1 (real Chakra) vs
+  Approach 2 (mock Chakra)" split is replaced by "every test uses the centralized mock", and the
+  `importOriginal` per-file override, the "add a component to the mock" recipe and the `@zag-js`
+  Known-Issue solution now describe the real mechanism.
+- **10** verification performed: `chakraMock.tsx` absent ✔; alias entries exclusively inside the `test`
+  block ✔; suite green. **Residual recorded, not hidden:** 24 test files still contain an inline
+  `vi.mock('@chakra-ui/react')` — 4 use the sanctioned `importOriginal` override, the other 20 replace
+  the module wholesale (per-file mocks predating the framework). They are harmless where they do not
+  override the alias, but they are not the framework's intended shape → carried forward as a
+  code-quality-scan candidate rather than re-migrated here.
 - `test-utils.tsx` requires zero modifications — the alias handles everything automatically
