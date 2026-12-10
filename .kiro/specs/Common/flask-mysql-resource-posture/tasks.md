@@ -1,0 +1,65 @@
+# Flask + MySQL resource posture — Tasks (B3)
+
+**Estimate:** 1–3 days · **Plane:** backend ops only · **No migration, no new AWS resource**
+
+## Phase 0 — Confirm (~0.25 day)
+
+- [ ] 0.1 Owner confirms the two open choices: **release window** (own promote for A4 vs join the
+      session-hardening combine) and **waitress stays** (DD5). Defaults: own promote allowed, waitress stays.
+- [ ] 0.2 Record the **before** numbers from §6 of the design (processlist, `SHOW GLOBAL STATUS`,
+      `/api/health`) in the runbook stub.
+
+## Phase 1 — Pool sizing (D1, ~0.5 day)
+
+- [ ] 1.1 `ScalabilityConfig.db_pool_size` from `DB_POOL_SIZE` (default 5, clamp 1–32, fail fast on junk);
+      legacy pool in `database.py` uses the same value.
+- [ ] 1.2 Collapse readonly/analytics onto the primary pool for a single-process server (keep the classes).
+- [ ] 1.3 Warn at boot when `DB_POOL_SIZE` < waitress threads; document the sizing rule in `.env.example`.
+- [ ] 1.4 Unit tests `test_scalability_pool_sizing.py`.
+
+## Phase 2 — Truthful switch and health (D2, D3, ~0.5 day)
+
+- [ ] 2.1 Delete the cosmetic `scalability_manager = None` in `app.py`; pass the real object to health;
+      one startup line `database pool: <kind> size=<n>`.
+- [ ] 2.2 `_initialize_scalability_manager` reads only `_use_scalability`.
+- [ ] 2.3 `/api/health`: additive `database` block (`pool_kind`, `pool_size`, `threads_connected`,
+      `idle_connections`) with a 30 s cache; `manager_active` accurate.
+- [ ] 2.4 Unit tests `test_health_database_block.py`, `test_database_flag_single_source.py`.
+
+## Phase 3 — Alarm and lifecycle (D4, D5, D6, ~0.5 day)
+
+- [ ] 3.1 Alarm expression `pool_size × instances × 1.2` documented (and applied where alarms are defined),
+      with the deploy-overlap exemption; RSS alert unchanged.
+- [ ] 3.2 Record the InnoDB decision (keep 1 GB) and the revisit metric in the runbook.
+- [ ] 3.3 Delete or correct any `gunicorn.conf.py` / gunicorn numbers; state waitress as the production
+      server with no recycling.
+
+## Phase 4 — Cache sweep (D7, ~0.25 day)
+
+- [ ] 4.1 `_evict_inactive()` runs from the existing maintenance timer as well as from `get_data()`.
+- [ ] 4.2 Unit test `test_mutaties_cache_sweep.py` (scheduled, does not change TTLs).
+
+## Phase 5 — Docs (~0.25 day)
+
+- [ ] 5.1 `docs/runbooks/flask-mysql-resource-posture.md`: the pool, reading the health fields, what each
+      alarm means, restart-to-clear, and **why logout does not affect any of this**.
+- [ ] 5.2 After numbers recorded next to the before numbers.
+
+## Phase 6 — Delivery (steering `43`)
+
+- [ ] 6.1 PR into `test`; Backend Gate + CodeQL + GitGuardian green.
+- [ ] 6.2 Set `DB_POOL_SIZE=5` on TEST; deploy; watch 10 minutes of processlist (`5 idle`, no `PoolError`).
+- [ ] 6.3 Full Test Suite on `test` green.
+- [ ] 6.4 Promote `test → main` (own window per R11.2, unless the owner combines it); production probe +
+      smoke: health `database` block matches the processlist.
+- [ ] 6.5 Mark this spec `Complete`, archive under `Common/_archive/`, set `.config.kiro` `status: done`,
+      update the Common README and session-hardening §B.0/§B.3.
+
+## Gates per phase
+
+| Gate | Command |
+| --- | --- |
+| Backend scoped | `python -m backend.scripts.test_maintenance.scoped_runner backend/src/scalability_manager.py` |
+| Backend lint | `.venv/bin/ruff check src tests` |
+| Production probe | `backend/scripts/railway-db.sh -q "..."` (read-only) |
+| Never | do not run the full backend suite locally (steering `34`) |

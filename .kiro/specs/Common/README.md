@@ -18,6 +18,7 @@ areas (FIN, STR, Members, …), `Common` is itself a grouping of sub-areas.
 | Caching | Caching layer. | [Caching](Caching) |
 | concurrency-and-memory | Concurrency and memory behavior. | [concurrency-and-memory](concurrency-and-memory) |
 | app-session-idle | Client-side idle logout, boot staleness check, hard ceiling, "log out everywhere". | [app-session-idle](app-session-idle) |
+| flask-mysql-resource-posture | One env-sized DB pool, truthful `/api/health`, alarm on instances, cache sweep (backlog B3 / issue A4). | [flask-mysql-resource-posture](flask-mysql-resource-posture) |
 | Docker local | Local Docker dev environment. | [Docker local](Docker%20local) |
 | test-environment | Test environment / APP_ENV model. | [test-environment](test-environment) |
 | Serverless-applications | SAM / serverless application specs. | [Serverless-applications](Serverless-applications) |
