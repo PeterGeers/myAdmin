@@ -155,13 +155,16 @@ Body: {"pairing_code": "K7QM3XZP", "device_label": "iPhone Peter"}   (≤ 512 by
 ```
 Headers: X-Device-Token: zzpd_v1_…
 200 {"success": true,
-     "data": {"vehicle": {"id": 3, "label": "Bus", "plate": "1-ABC-23"},
-              "last_end_odometer": 128450, "tenant_name": "…",
+     "data": {"vehicle": {"id": 3, "label": "Bus", "plate": "1-ABC-23", "start_odometer": 128000},
+              "last_end_odometer": 128450, "last_end_address": "Hoofdstraat 1, Utrecht",
+              "tenant_name": "…",
               "trip_categories": ["Zakelijk","Privé","Woon-werk"],
               "trip_purposes": ["Klantbezoek","Vergadering","Materiaal ophalen","Overig"]}}
 ```
-Reads: the token's vehicle row, `MAX(end_odometer)` for that vehicle, the tenant display name and the
-`zzp_ritten.*` parameter lists — four bounded, indexed queries; no ledger scan.
+Reads: the token's vehicle row, the vehicle's most recent trip (`MAX(trip_date)`, then `MAX(end_odometer)`
+— end odometer **and** end address, so the phone can mirror the app's "start with previous end" prefill),
+the tenant display name and the `zzp_ritten.*` parameter lists — four bounded, indexed queries; no
+ledger scan and no second vehicle.
 
 ### 3.4 `POST /api/public/zzp/trips` (device token)
 
@@ -232,11 +235,25 @@ idle ──code──▶ pairing ──ok──▶ ready ◀──retry── qu
                error(unpair)      unpaired (token dropped, "koppel opnieuw")
 ```
 
-- Reuse `ZZPTripQuick`'s field set and validators rather than duplicating them: extract the inner form
-  into `components/TripQuickForm.tsx` and have both pages consume it (`32` DRY rule, and it keeps the
-  device form honest when the app form changes).
-- QR: a tiny inline generator (no new heavy dependency) rendering `<svg>`/`<canvas>` from the pairing
-  URL; the code is **also** shown as text so a user without a camera can type it.
+**`ZZPTripQuick` is not touched.** An earlier draft proposed extracting its form into a shared
+`TripQuickForm`; that is dropped deliberately — the device page writes its own smaller form. The app's
+GPS button, "start with previous end" prefill (address **and** odometer, with the vehicle
+`start_odometer` fallback and the "Vorige: … km (…)" hint), preset cards and draft restore stay exactly
+as they are, and a regression test pins them (R5.12). What the device page shares with the app:
+
+| Shared | How |
+| --- | --- |
+| Types | `frontend/src/types/zzpTrips.ts` (import only) |
+| GPS reverse geocoding | the existing client-side helper used by `ZZPTripQuick.tsx:396-443`, no new endpoint |
+| Previous-end prefill | the same rule, fed by `last_end_address` / `last_end_odometer` / `vehicle.start_odometer` from R4 |
+| Validation rules | enforced **server-side** by `TripService.create_trip`; the page surfaces the 400 `errors[]` |
+
+Deliberately absent on the device page (and the page must not render dead controls for them): route
+presets (tenant ledger read), correction/import/export, client/project name, draft restore (the offline
+queue replaces it).
+
+- QR: a small inline generator (no new heavy dependency) rendering `<svg>` from the pairing URL; the
+  code is **also** shown as text so a user without a camera can type it.
 - Contrast: the dark theme has no `initialColorMode`, so `variant="ghost"/"outline"` buttons get
   `color: gray.800` and vanish — use `sx={{ color: … }}` (steering `32` standing trap).
 

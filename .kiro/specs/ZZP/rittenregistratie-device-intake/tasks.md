@@ -61,16 +61,23 @@ ships with its tests (steering `33`/`34`); nothing is "backend first, UI later" 
 
 ## Phase 5 — Frontend device page (~2.5 days)
 
-- [ ] 5.1 Extract `components/TripQuickForm.tsx` from `pages/ZZPTripQuick.tsx` (pure refactor, existing
-      tests stay green) so both entries share one form.
+- [ ] 5.0 **Regression guard first:** a test on `pages/ZZPTripQuick.tsx` asserting the GPS button, the
+      previous-end prefill (address + odometer, vehicle `start_odometer` fallback) and the preset cards
+      still render. `ZZPTripQuick` is **not modified** by this spec (requirements §0.4, R5.12) — if a
+      change to it ever looks necessary, stop and re-scope instead.
+- [ ] 5.1 `pages/ZZPDeviceTrips.tsx`: its **own** form (no extraction from `ZZPTripQuick`), reusing only
+      `types/zzpTrips.ts`, the existing GPS reverse-geocode helper, and the previous-end prefill rule
+      fed by the context endpoint (`last_end_address`, `last_end_odometer`, `vehicle.start_odometer`).
 - [ ] 5.2 `services/deviceTripService.ts` + `hooks/useDeviceTripQueue.ts` (token storage, queue with a
       stable `client_uuid`, retry, `401` handling).
-- [ ] 5.3 `pages/ZZPDeviceTrips.tsx` + route wiring: `'zzp-device'` in `appPages.tsx`, early branch in
-      `App.tsx` **before** the auth gate, i18n keys nl + en.
-- [ ] 5.4 Tests: queue/retry, pairing states, `401` recovery (steering `33`: mock at the service
-      boundary, no network).
+- [ ] 5.3 Route wiring: `'zzp-device'` in `appPages.tsx`, early branch in `App.tsx` **before** the auth
+      gate, i18n keys nl + en.
+- [ ] 5.4 Tests: queue/retry, pairing states, `401` recovery, prefill (previous end / no-trips
+      fallback), GPS button present (steering `33`: mock at the service boundary, no network).
 - [ ] 5.5 Mobile pass: 44 px targets, single screen, dark-theme contrast (`sx={{ color: … }}` for
       ghost/outline buttons — steering `32` standing trap).
+- [ ] 5.6 Confirm the authenticated quick entry is visually and behaviourally unchanged in the browser
+      (GPS, prefill, presets, draft) and record it as the QA row for this phase.
 
 ## Phase 6 — Admin UI (~1.5 days)
 
