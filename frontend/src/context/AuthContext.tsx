@@ -7,6 +7,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, ReactNode } from 'react';
 import { getCurrentUser, signOut } from 'aws-amplify/auth';
+import { clearDraft, clearMarks, createResilientStorage } from '../services/idleSession';
 import {
   getCurrentUserRoles,
   getCurrentUserEmail,
@@ -44,6 +45,8 @@ interface AuthContextValue {
 
   // Authentication actions
   logout: () => Promise<void>;
+  /** Revokes every session of this user (Amplify `signOut({ global: true })`). User-initiated only. */
+  logoutEverywhere: () => Promise<void>;
   refreshUserRoles: () => Promise<void>;
   refreshRolesForTenant: (tenant: string) => Promise<void>;
 
@@ -58,6 +61,22 @@ interface AuthContextValue {
  * Authentication context
  */
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+/**
+ * Clear the client-side session state owned by the idle feature: the marks (localStorage) and the
+ * road-route draft (sessionStorage). Best-effort — the storage helpers never throw.
+ *
+ * Called from BOTH sign-out paths, so a draft can never survive into the next user's tab (R4.5,
+ * R5.3, R7.4).
+ */
+function clearSessionState(): void {
+  clearMarks(createResilientStorage());
+  clearDraft(
+    createResilientStorage(() =>
+      typeof window === 'undefined' ? undefined : window.sessionStorage,
+    ),
+  );
+}
 
 /**
  * Props for AuthProvider
@@ -142,17 +161,40 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, []);
 
   /**
-   * Logout user and clear state
+   * Sign out of THIS session only.
+   *
+   * Amplify's default `signOut()` runs `clientSignOut`, which revokes this session's refresh token
+   * server-side — the right semantic for idling out. `{ global: true }` belongs to the explicit
+   * "log out everywhere" action: it would also kill a phone mid-trip.
+   *
+   * Fail-closed (R5.5): marks/draft are cleared in `finally` and local state is dropped even when
+   * Amplify rejects, so a network failure cannot leave a usable-looking session on screen.
    */
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await signOut();
-      setUser(null);
     } catch (error) {
       console.error('Failed to logout:', error);
-      throw error;
+    } finally {
+      clearSessionState();
+      setUser(null);
     }
-  };
+  }, []);
+
+  /**
+   * Sign out of EVERY session of this user (GlobalSignOut) — the explicit "lost device" action.
+   * Same fail-closed cleanup as `logout()` (R5.2, R5.3, R5.5).
+   */
+  const logoutEverywhere = useCallback(async () => {
+    try {
+      await signOut({ global: true });
+    } catch (error) {
+      console.error('Failed to log out everywhere:', error);
+    } finally {
+      clearSessionState();
+      setUser(null);
+    }
+  }, []);
 
   /**
    * Refresh user roles from Cognito
@@ -255,6 +297,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     loading,
     isAuthenticated: !!user,
     logout,
+    logoutEverywhere,
     refreshUserRoles,
     refreshRolesForTenant,
     hasRole,

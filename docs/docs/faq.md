@@ -6,7 +6,9 @@
 
 ### Mijn sessie is verlopen, wat nu?
 
-Sessies verlopen na een periode van inactiviteit. Log gewoon opnieuw in met je gebruikersnaam en wachtwoord. Je werk dat al was opgeslagen gaat niet verloren.
+Je wordt automatisch uitgelogd na **60 minuten zonder activiteit** (vijf minuten van tevoren zie je een melding) en zodra je sessie **ouder is dan 24 uur**. Log opnieuw in met je gebruikersnaam en wachtwoord: opgeslagen werk gaat niet verloren, en een half ingevulde rit wordt op de snelle invoerpagina hersteld. Zie [Automatisch uitloggen](getting-started/first-login.md#automatisch-uitloggen).
+
+Verwachtte je dit niet, of vermoed je dat iemand anders is ingelogd? Kies **Logout → Overal uitloggen** en wijzig je wachtwoord.
 
 ## Bankzaken
 

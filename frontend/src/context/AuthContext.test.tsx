@@ -6,6 +6,14 @@ import { vi } from 'vitest';
 import React from 'react';
 import { getCurrentUser, signOut, fetchAuthSession } from 'aws-amplify/auth';
 import * as authService from '../services/authService';
+import {
+  DRAFT_KEY,
+  createResilientStorage,
+  readMarks,
+  seedMarks,
+  writeDraft,
+  writeMarks,
+} from '../services/idleSession';
 import { AuthProvider, useAuth } from './AuthContext';
 import { render, screen, waitFor } from '@/test-utils';
 
@@ -85,7 +93,7 @@ const setupUnauthenticatedMocks = () => {
 
 // Test component that uses the auth context
 function TestComponent() {
-  const { user, loading, isAuthenticated, hasRole, logout } = useAuth();
+  const { user, loading, isAuthenticated, hasRole, logout, logoutEverywhere } = useAuth();
 
   if (loading) {
     return <div>Loading...</div>;
@@ -102,6 +110,7 @@ function TestComponent() {
       <div data-testid="roles">{user?.roles.join(', ')}</div>
       <div data-testid="has-admin">{hasRole('Administrators') ? 'yes' : 'no'}</div>
       <button onClick={logout}>Logout</button>
+      <button onClick={logoutEverywhere}>LogoutEverywhere</button>
     </div>
   );
 }
@@ -109,6 +118,8 @@ function TestComponent() {
 describe('AuthContext', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
+    sessionStorage.clear();
     
     // Setup default mocks for authService to prevent hanging
     vi.mocked(authService.isAuthenticated).mockResolvedValue(false);
@@ -230,6 +241,82 @@ describe('AuthContext', () => {
 
     await waitFor(() => {
       expect(mockSignOut).toHaveBeenCalled();
+    });
+    // Session-scoped sign-out: no `{ global: true }` (that is the explicit lost-device action).
+    expect(mockSignOut).toHaveBeenCalledWith();
+  });
+
+  describe('sign-out semantics (R5)', () => {
+    const mockUser = {
+      username: 'testuser',
+      userId: 'test-user-id',
+      signInDetails: { loginId: 'test@example.com' },
+    };
+
+    const renderAuthenticated = async () => {
+      const token = createMockToken('test@example.com', ['Administrators']);
+      setupAuthenticatedMocks(mockUser, token, ['Administrators']);
+      mockSignOut.mockResolvedValue(undefined);
+      render(
+        <AuthProvider>
+          <TestComponent />
+        </AuthProvider>
+      );
+      await waitFor(() => {
+        expect(screen.getByTestId('username')).toHaveTextContent('testuser');
+      });
+    };
+
+    const seedIdleState = () => {
+      writeMarks(createResilientStorage(), seedMarks(Date.now(), 'test-user-id'));
+      writeDraft(createResilientStorage(() => window.sessionStorage), {
+        savedAt: Date.now(),
+        form: { startKm: '1000' },
+      });
+    };
+
+    const expectIdleStateCleared = () => {
+      expect(readMarks(createResilientStorage(), 'test-user-id')).toBeNull();
+      expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+    };
+
+    it('logoutEverywhere() performs a GlobalSignOut', async () => {
+      await renderAuthenticated();
+      seedIdleState();
+
+      screen.getByText('LogoutEverywhere').click();
+
+      await waitFor(() => {
+        expect(mockSignOut).toHaveBeenCalledWith({ global: true });
+      });
+      expectIdleStateCleared();
+    });
+
+    it('logout() clears the idle marks and the road-route draft', async () => {
+      await renderAuthenticated();
+      seedIdleState();
+
+      screen.getByText('Logout').click();
+
+      await waitFor(() => {
+        expect(mockSignOut).toHaveBeenCalled();
+      });
+      expectIdleStateCleared();
+    });
+
+    it('drops local state even when Amplify rejects, and never throws (R5.5)', async () => {
+      const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      await renderAuthenticated();
+      seedIdleState();
+      mockSignOut.mockRejectedValue(new Error('network down'));
+
+      screen.getByText('Logout').click();
+
+      await waitFor(() => {
+        expect(screen.getByText('Not authenticated')).toBeInTheDocument();
+      });
+      expectIdleStateCleared();
+      consoleSpy.mockRestore();
     });
   });
 

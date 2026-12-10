@@ -17,6 +17,7 @@ areas (FIN, STR, Members, …), `Common` is itself a grouping of sub-areas.
 | Database | Database schema, migrations, data access. | [Database](Database) |
 | Caching | Caching layer. | [Caching](Caching) |
 | concurrency-and-memory | Concurrency and memory behavior. | [concurrency-and-memory](concurrency-and-memory) |
+| app-session-idle | Client-side idle logout, boot staleness check, hard ceiling, "log out everywhere". | [app-session-idle](app-session-idle) |
 | Docker local | Local Docker dev environment. | [Docker local](Docker%20local) |
 | test-environment | Test environment / APP_ENV model. | [test-environment](test-environment) |
 | Serverless-applications | SAM / serverless application specs. | [Serverless-applications](Serverless-applications) |

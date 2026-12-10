@@ -13,6 +13,14 @@ import { createMockResponse } from '@/test-utils/mockHelpers';
 // environment override this with vi.stubEnv + vi.resetModules + a dynamic import.
 vi.stubEnv('VITE_APP_ENV', 'test');
 
+// Pin the idle-session policy to its locked defaults so the suite is deterministic.
+// Without this, a developer's QA `.env.local` (VITE_IDLE_TIMEOUT_MINUTES=2, per the
+// app-session-idle phase 7.2 runbook) leaks into vitest and makes every idle/guard
+// test see a 2-minute threshold — the tests then fail for an unrelated reason.
+vi.stubEnv('VITE_IDLE_TIMEOUT_MINUTES', '60');
+vi.stubEnv('VITE_IDLE_WARN_MINUTES', '5');
+vi.stubEnv('VITE_SESSION_CEILING_HOURS', '24');
+
 // Suppress React 19 "not wrapped in act(...)" warnings.
 // React 19 aggressively warns about state updates outside act() even when
 // React Testing Library's waitFor/findBy* queries handle them correctly.

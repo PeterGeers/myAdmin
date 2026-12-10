@@ -5,8 +5,14 @@
  * Shows user name/email with roles and tenant information in a dropdown.
  */
 
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import {
+  AlertDialog,
+  AlertDialogBody,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogOverlay,
   Box,
   Button,
   HStack,
@@ -25,6 +31,7 @@ import {
 import { ChevronDownIcon } from '@chakra-ui/icons';
 import { useAuth } from '../context/AuthContext';
 import { useTenant } from '../context/TenantContext';
+import { useTypedTranslation } from '../hooks/useTypedTranslation';
 import EnvironmentIndicator from './EnvironmentIndicator';
 
 /**
@@ -41,17 +48,33 @@ interface UserMenuProps {
  * Displays a button with user name/email that opens a popover with detailed info.
  */
 export default function UserMenu({ onLogout, onSettings }: UserMenuProps) {
-  const { user } = useAuth();
+  const { user, logoutEverywhere } = useAuth();
   const { currentTenant, availableTenants } = useTenant();
+  const { t } = useTypedTranslation('auth');
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   if (!user) {
     return null;
   }
 
+  /** Sign out of this device only — the everyday action (session-scoped `logout`). */
+  const handleSignOutHere = (): void => {
+    setSignOutOpen(false);
+    onLogout();
+  };
+
+  /** GlobalSignOut — the lost-device escape hatch (every session of this user). */
+  const handleLogoutEverywhere = async (): Promise<void> => {
+    setSignOutOpen(false);
+    await logoutEverywhere?.();
+  };
+
   // Get display name (prefer name, then email, then username)
   const displayName = user.name || user.email || user.username;
 
   return (
+    <>
     <Popover placement="bottom-end">
       <PopoverTrigger>
         <Button
@@ -167,13 +190,16 @@ export default function UserMenu({ onLogout, onSettings }: UserMenuProps) {
               </Button>
             )}
 
-            {/* Logout Button */}
+            {/* Logout — ONE entry. The scope choice (this device vs every device) lives in the
+                confirm step, so the menu does not carry a second, rarely-used logout line
+                (REQ5.1 as revised: "distinct choice", not "distinct action"). */}
             <Button
               size="sm"
               colorScheme="orange"
               variant="outline"
-              onClick={onLogout}
+              onClick={() => setSignOutOpen(true)}
               width="full"
+              data-testid="sign-out"
             >
               Logout
             </Button>
@@ -181,5 +207,68 @@ export default function UserMenu({ onLogout, onSettings }: UserMenuProps) {
         </PopoverBody>
       </PopoverContent>
     </Popover>
+
+    <AlertDialog
+      isOpen={signOutOpen}
+      leastDestructiveRef={cancelRef}
+      onClose={() => setSignOutOpen(false)}
+      isCentered
+    >
+      <AlertDialogOverlay>
+        <AlertDialogContent
+          bg="gray.800"
+          color="white"
+          borderWidth="1px"
+          borderColor="gray.600"
+          borderRadius="md"
+          maxH="90vh"
+          overflowY="auto"
+          data-testid="sign-out-dialog"
+        >
+          <AlertDialogHeader
+            fontSize="lg"
+            fontWeight="bold"
+            color="orange.400"
+            borderBottomWidth="1px"
+            borderColor="gray.700"
+          >
+            {t('session.idle.logoutTitle')}
+          </AlertDialogHeader>
+          <AlertDialogBody color="gray.300">{t('session.idle.logoutBody')}</AlertDialogBody>
+          <AlertDialogFooter borderTopWidth="1px" borderColor="gray.700">
+            <HStack spacing={3}>
+              {/* Chakra's `ghost` variant hard-codes `color: gray.800` in LIGHT color mode (this
+                  theme sets no initialColorMode) → invisible on a gray.800 surface. `sx` is applied
+                  after the variant, so it wins deterministically. */}
+              <Button
+                ref={cancelRef}
+                onClick={() => setSignOutOpen(false)}
+                size="md"
+                minH="44px"
+                variant="ghost"
+                sx={{ color: 'white' }}
+                _hover={{ bg: 'whiteAlpha.200' }}
+              >
+                {t('common:buttons.cancel')}
+              </Button>
+              <Button
+                onClick={handleLogoutEverywhere}
+                size="md"
+                minH="44px"
+                variant="ghost"
+                sx={{ color: 'red.300' }}
+                _hover={{ bg: 'red.900' }}
+              >
+                {t('session.idle.logoutEverywhere')}
+              </Button>
+              <Button onClick={handleSignOutHere} size="md" minH="44px" colorScheme="orange">
+                {t('session.idle.logoutThisDevice')}
+              </Button>
+            </HStack>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialogOverlay>
+    </AlertDialog>
+    </>
   );
 }

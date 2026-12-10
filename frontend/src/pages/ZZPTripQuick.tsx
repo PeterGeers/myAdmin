@@ -19,8 +19,56 @@ import { createTrip, getTrips } from '../services/tripService';
 import { getVehicles } from '../services/vehicleService';
 import { getRoutePresets } from '../services/routePresetService';
 import { formatAddressLine, reverseGeocode } from '../services/geocodingService';
+import { useIdleSessionDraft } from '../hooks/useIdleSessionDraft';
 import type { Vehicle, Trip, RoutePreset } from '../types/zzpTrips';
 import { RoutePresetCards } from '../components/zzp/RoutePresetCards';
+
+/**
+ * Form fields persisted by the road-route draft (R4.3). Only the user's input is stored — vehicles,
+ * presets and GPS state are re-fetched, so a draft never carries stale fleet data.
+ */
+export interface TripQuickDraft {
+  selectedVehicleId: number | null;
+  selectedPresetId: number | null;
+  startOdometer: string;
+  endOdometer: string;
+  startAddress: string;
+  endAddress: string;
+  tripCategory: string;
+  tripPurpose: string;
+  clientName: string;
+}
+
+const DRAFT_STRING_FIELDS = [
+  'startOdometer',
+  'endOdometer',
+  'startAddress',
+  'endAddress',
+  'tripCategory',
+  'tripPurpose',
+  'clientName',
+] as const;
+
+/** Shape guard: an unknown/older draft is ignored instead of half-applied. */
+export function isTripQuickDraft(value: unknown): value is TripQuickDraft {
+  if (typeof value !== 'object' || value === null) return false;
+  const draft = value as Record<string, unknown>;
+  if (!DRAFT_STRING_FIELDS.every((field) => typeof draft[field] === 'string')) return false;
+  return ['selectedVehicleId', 'selectedPresetId'].every(
+    (field) => draft[field] === null || typeof draft[field] === 'number',
+  );
+}
+
+/** A pristine form is not worth persisting (saves would otherwise start on open). */
+function hasDraftContent(draft: TripQuickDraft): boolean {
+  return Boolean(
+    draft.startOdometer ||
+      draft.endOdometer ||
+      draft.startAddress ||
+      draft.endAddress ||
+      draft.clientName,
+  );
+}
 
 /**
  * Mobile-optimized quick trip entry page.
@@ -38,6 +86,7 @@ const ZZPTripQuick: React.FC = () => {
     locationPermissionDenied: 'Locatie toegang afgewezen',
     noAddressFound: 'Geen adres gevonden voor deze locatie',
     startAddressFromLastTrip: 'Vertrekadres automatisch ingevuld uit vorige rit',
+    draftRestored: 'Concept hersteld',
   }
   const endOdometerRef = useRef<HTMLInputElement>(null);
 
@@ -66,6 +115,70 @@ const ZZPTripQuick: React.FC = () => {
   const [fetchingLoc, setFetchingLoc] = useState(false);
   const lastLocCallRef = useRef<number | null>(null);
 
+  // Idle-session draft (R4): the guard supplies it, the policy enables it on this page only.
+  const draftApi = useIdleSessionDraft();
+  const draftApiRef = useRef(draftApi);
+  draftApiRef.current = draftApi;
+  const draftHydratedRef = useRef(false);
+  // A restored draft is the user's own typing: suppress the automatic vehicle pre-fill for the
+  // rest of this visit so it cannot overwrite it (R4.3).
+  const draftWasRestoredRef = useRef(false);
+  // True only once the user has actually edited a field (see the root Box `onChange`).
+  const userEditedRef = useRef(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+
+  // Restore an in-progress trip saved before a sign-out. Runs once, on mount, so it can never
+  // overwrite input the user typed afterwards (R4.3).
+  useEffect(() => {
+    if (draftHydratedRef.current) return;
+    draftHydratedRef.current = true;
+
+    const saved = draftApiRef.current?.loadDraft();
+    if (!isTripQuickDraft(saved)) return;
+
+    draftWasRestoredRef.current = true;
+    setSelectedVehicleId(saved.selectedVehicleId);
+    setSelectedPresetId(saved.selectedPresetId);
+    setStartOdometer(saved.startOdometer);
+    setEndOdometer(saved.endOdometer);
+    setStartAddress(saved.startAddress);
+    setEndAddress(saved.endAddress);
+    setTripCategory(saved.tripCategory || 'Zakelijk');
+    setTripPurpose(saved.tripPurpose);
+    setClientName(saved.clientName);
+    setDraftRestored(true);
+  }, []);
+
+  // Persist on change (debounced inside the hook). Skipped while submitting so the post-submit
+  // reset cannot immediately re-create a draft, and skipped for a pristine form.
+  useEffect(() => {
+    if (!draftHydratedRef.current || !userEditedRef.current || submitting) return;
+    const draft: TripQuickDraft = {
+      selectedVehicleId,
+      selectedPresetId,
+      startOdometer,
+      endOdometer,
+      startAddress,
+      endAddress,
+      tripCategory,
+      tripPurpose,
+      clientName,
+    };
+    if (!hasDraftContent(draft)) return;
+    draftApiRef.current?.saveDraft(draft);
+  }, [
+    selectedVehicleId,
+    selectedPresetId,
+    startOdometer,
+    endOdometer,
+    startAddress,
+    endAddress,
+    tripCategory,
+    tripPurpose,
+    clientName,
+    submitting,
+  ]);
+
   // Load initial data
   useEffect(() => {
     const loadData = async () => {
@@ -79,8 +192,8 @@ const ZZPTripQuick: React.FC = () => {
         setVehicles(activeVehicles);
         setPresets(presetResp.data || []);
 
-        // Auto-select first active vehicle
-        if (activeVehicles.length > 0) {
+        // Auto-select first active vehicle (unless the user's draft already names one)
+        if (activeVehicles.length > 0 && !draftWasRestoredRef.current) {
           setSelectedVehicleId(activeVehicles[0].id);
         }
       } catch (err) {
@@ -100,7 +213,7 @@ const ZZPTripQuick: React.FC = () => {
 
   // Fetch last trip when vehicle changes to pre-fill start odometer
   useEffect(() => {
-    if (!selectedVehicleId) return;
+    if (!selectedVehicleId || draftWasRestoredRef.current) return;
 
     const fetchLastTrip = async () => {
       try {
@@ -257,6 +370,11 @@ const ZZPTripQuick: React.FC = () => {
       setClientName('');
       setKlantError(null);
       setSelectedPresetId(null);
+
+      // The trip is in the ledger now — the draft has done its job (R4.4).
+      draftApiRef.current?.clearDraft();
+      userEditedRef.current = false;
+      setDraftRestored(false);
     } catch (err) {
       toast({
         title: 'Fout bij registreren',
@@ -331,8 +449,20 @@ const ZZPTripQuick: React.FC = () => {
     );
   }
 
+  // Any child input/select change is real user input; the programmatic pre-fill below does not fire
+  // a change event, so a merely prefilled form is never persisted as a draft (R4.3).
   return (
-    <Box p={4} bg="gray.800" color="white" minH="100vh" maxW="500px" mx="auto">
+    <Box
+      p={4}
+      bg="gray.800"
+      color="white"
+      minH="100vh"
+      maxW="500px"
+      mx="auto"
+      onChange={() => {
+        userEditedRef.current = true;
+      }}
+    >
       {/* Header - minimal */}
       <Flex align="center" mb={4}>
         <Button
@@ -366,6 +496,32 @@ const ZZPTripQuick: React.FC = () => {
           </option>
         ))}
       </Select>
+
+      {/* Draft restored after a re-authentication (R4.3) — non-blocking, dismissable */}
+      {draftRestored && (
+        <HStack
+          bg="blue.900"
+          borderRadius="md"
+          px={3}
+          py={2}
+          mb={3}
+          justify="space-between"
+          data-testid="trip-draft-restored"
+        >
+          <Text fontSize="sm" color="blue.100">
+            {trips.draftRestored}
+          </Text>
+          <Button
+            size="sm"
+            variant="ghost"
+            colorScheme="blue"
+            minH="44px"
+            onClick={() => setDraftRestored(false)}
+          >
+            OK
+          </Button>
+        </HStack>
+      )}
 
       {/* Route Preset Cards */}
       <Text fontSize="sm" color="gray.400" mb={2}>
