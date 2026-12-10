@@ -41,12 +41,34 @@ validation, without any user session.
 | **D7** | Revocation is immediate and admin-driven (`revoked_at`); no "undelete" | Lost/stolen phone is the main threat |
 | **D8** | The device token is **not a session**: no roles, no module UI, no refresh, no expiry extension | It must not become a weaker second door into the application |
 
-### 0.4 What this spec does NOT change
+### 0.4 What this spec does NOT change (UI guarantee)
 
-- `/zzp/ritten/quick` (authenticated quick entry) stays exactly as it is — S2 keeps its session and its
-  idle policy. The device path is an **additional** entry, not a replacement.
-- The idle policy in `Common/app-session-idle` is untouched (60 min / 24 h / 5-min warning).
-- The SAM plane is untouched: no `ZZP_TRIPS` module key, no intake pipeline, no sync (rejected, §C.4.6).
+**The authenticated app keeps its current trip UI, byte for byte.** This spec adds a *second* entry; it
+does not touch the first. Concretely, `/zzp/ritten/quick` (`frontend/src/pages/ZZPTripQuick.tsx`) and
+everything it composes stay exactly as they are today:
+
+| App behaviour (must stay identical) | Where it lives today | This spec |
+| --- | --- | --- |
+| **GPS** button: reverse-geocodes the current position into the destination | `ZZPTripQuick.tsx:396-443, 560-575` | untouched |
+| **"Start with previous end"**: start address = last trip's end address, start odometer = last `end_odometer`, else the vehicle's `start_odometer` (with the "Vorige: … km (…)" hint) | `ZZPTripQuick.tsx:215-245, 615-625` | untouched |
+| Route **preset cards** (`zzp_route_presets`, one-tap fill) | `components/zzp/RoutePresetCards.tsx` | untouched |
+| Draft restore ("Concept hersteld") and the idle-draft flow | `Common/app-session-idle` + `hooks/useIdleSessionDraft.ts` | untouched |
+| Gap warnings, validation, category/purpose lists, correction/audit flows in `ZZPTrips` | `ZZPTripQuick.tsx`, `services/zzp_trip_service.py` | untouched |
+| The authenticated route family (`/api/zzp/*`) and its decorators | `routes/zzp_trip_routes.py` | untouched |
+
+Two consequences, both deliberate:
+
+- **No component is extracted from `ZZPTripQuick`.** An earlier draft of this spec proposed lifting its
+  form into a shared `TripQuickForm`. That is exactly the kind of refactor that can change a working
+  screen, so it is **forbidden here**: the device page gets its own (smaller) form, and `ZZPTripQuick`
+  is guarded by a regression test that asserts GPS, the previous-end prefill and the preset cards still
+  render (R5.9).
+- **The device page is a subset.** It has no route presets (they are tenant ledger rows; giving the
+  public path that read contradicts O1) and no correction/import/export actions. Those stay in the app.
+
+Other invariants: `/zzp/ritten/quick` (authenticated quick entry) keeps its session and its idle policy;
+the idle policy in `Common/app-session-idle` is untouched (60 min / 24 h / 5-min warning); the SAM plane
+is untouched — no `ZZP_TRIPS` module key, no intake pipeline, no sync (rejected, §C.4.6).
 
 ## 1. Glossary
 
@@ -148,11 +170,14 @@ entry stays a few taps.
 #### Acceptance criteria
 
 1. THE system SHALL expose `GET /api/public/zzp/trips/context` returning **only**: the token's vehicle
-   (`id`, `label`, `plate`), the token's `last_end_odometer`, the tenant display name, and the tenant's
-   configured `trip_categories` / `trip_purposes` lists.
-2. THE response SHALL contain no other vehicle, no trip rows, no addresses, no client/project names and
-   no monetary field.
+   (`id`, `label`, `plate`, `start_odometer`), the token's `last_end_odometer`, `last_end_address`, the
+   tenant display name, and the tenant's configured `trip_categories` / `trip_purposes` lists.
+2. THE response SHALL contain no other vehicle, no trip rows, no other addresses, no client/project
+   names and no monetary field.
 3. THE endpoint SHALL be readable with `context:read` scope only, throttled per token.
+4. `last_end_odometer` / `last_end_address` SHALL be the **most recent** trip of that vehicle only, so
+   the device page can reproduce the app's "start with previous end" prefill
+   (`ZZPTripQuick.tsx:215-245`) without reading the ledger.
 
 ---
 
@@ -177,6 +202,18 @@ a login screen.
    no longer paired", and offer re-pairing.
 8. THE page SHALL meet the existing mobile requirements (44 px targets, single screen, dark-theme
    contrast) and SHALL be translated in **nl + en**.
+9. THE page SHALL offer the same **"start with previous end"** prefill as the app: start address =
+   `last_end_address`, start odometer = `last_end_odometer`, falling back to the vehicle's
+   `start_odometer` when the vehicle has no trips (R4.1, R4.4).
+10. THE page SHALL offer a **GPS** button that reverse-geocodes the current position into the
+    destination, reusing `services/geocodingService.ts` (`reverseGeocode`) as the app does — no new
+    server endpoint (`ZZPTripQuick.tsx:396-443`).
+11. Route **presets** are explicitly **out of scope** for the device page in v1: they are tenant ledger
+    rows and would need a read grant the device token does not have. The page SHALL NOT show a disabled
+    or broken preset control.
+12. `frontend/src/pages/ZZPTripQuick.tsx` SHALL NOT be modified by this spec, and a regression test
+    SHALL assert that it still renders the GPS button, the previous-end prefill and the preset cards
+    (steering `33`: mock the service boundary, no network).
 
 ## 7. Requirement 6 — Admin management and auditability
 
@@ -279,7 +316,10 @@ that production can be migrated without a freeze.
 4. Property tests SHALL cover: (a) a create is never attributed to another administration,
    (b) replaying any accepted payload never creates a second row.
 5. Frontend tests SHALL cover: pairing states, queue-and-retry with a stable `client_uuid`, `401`
-   recovery, and the revoke flow.
+   recovery, the revoke flow, the previous-end prefill (including the no-trips fallback) and the GPS
+   button.
+6. A regression test SHALL pin the authenticated quick entry: `ZZPTripQuick` still renders the GPS
+   button, the previous-end prefill and the preset cards (R5.12) — this spec must not change that page.
 
 ---
 
