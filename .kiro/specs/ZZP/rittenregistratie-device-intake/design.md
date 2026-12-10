@@ -1,402 +1,179 @@
-# Paired-Device Trip Intake — Design
+# B2 — Device pairing: Design
 
-**Status:** Draft · pairs with `requirements.md` (this spec) · **Flask plane + MySQL + frontend**
-**Reads with:** steering `30` (routes/services), `31` (backend DB), `32` (frontend), `35` rule 5a,
-`40` (all-planes delivery), `43` (CI/CD), `44` (public-edge fence), ADR `0004` / `0008` / `0010`.
+**Scope:** B2 only (session-hardening §B.2). Nothing in the existing trip logic changes.
 
----
-
-## 1. Architecture
+## 1. Flow
 
 ```
-  Phone browser (/zzp/device, NO session)          Desktop app (authenticated, unchanged)
-            │                                             │
-            │ 1. POST /api/public/zzp/device-tokens/pair  │ 0. POST /api/zzp/device-tokens
-            │    {pairing_code}                           │    {label, vehicle_id}  (+JWT, X-Tenant)
-            │                                             │    → pairing_code (5 min, single use)
-            │    → {token, vehicle, tenant}               │    → QR = /zzp/device?c=<code>
-            │                                             │
-            │ 2. GET  /api/public/zzp/trips/context       │
-            │    X-Device-Token → vehicle + last_km       │
-            │                                             │
-            │ 3. POST /api/public/zzp/trips               │
-            │    X-Device-Token → TripService.create_trip │
-            ▼                                             ▼
-   ┌──────────────────────────────────────────────────────────────────┐
-   │ Flask (single waitress process)                                  │
-   │  routes/zzp_device_public_routes.py  ← token decorator           │
-   │  services/zzp_device_token_service.py ← mint/hash/verify/revoke  │
-   │  services/zzp_trip_service.py (UNCHANGED) ← validation + write   │
-   └──────────────────────────────────────────────────────────────────┘
-                                   │
-                                   ▼
-                       MySQL: zzp_device_tokens, zzp_trips(+client_uuid,+source),
-                              zzp_trip_audit(action='device_create')
+  Phone, myAdmin app OPEN AND LOGGED IN
+        │
+        │ 1. Rittenregistratie tab → button "Apparaat koppelen"
+        │    (new panel; ZZPTripQuick untouched)
+        ├─▶ POST /api/zzp/device-tokens  {label, vehicle_id}      (JWT + X-Tenant)
+        │      ↳ row created ACTIVE: token_hash, token_prefix, expires_at
+        │      ↳ plaintext token returned ONCE
+        │
+        │ 2. app stores {token, device_token_id, label, vehicle_id, expires_at}
+        │    in localStorage['myadmin.zzp.deviceToken.v1']  (+ confirmation card)
+        │
+        │ 3. same panel lists paired devices, with Revoke
+        ├─▶ GET    /api/zzp/device-tokens
+        └─▶ DELETE /api/zzp/device-tokens/<id>
 ```
 
-**Nothing on the authenticated path changes.** The app keeps `@cognito_required` + `@tenant_required()`
-+ `@module_required("ZZP")`; the device edge is a *sibling* route family under `/api/public/zzp/*`,
-which already exists as a CORS resource (`backend/src/app.py:344-356`).
+No QR, no code, no second device, no public endpoint. The token is minted into the browser that will
+hold it, so it never crosses a screen.
 
-### 1.1 Sequence — pairing
-
-| Step | Actor | Call | Result |
-| --- | --- | --- | --- |
-| 1 | Desktop app | `POST /api/zzp/device-tokens {label, vehicle_id}` | row `pending`, `pairing_code` (plain) returned once, `pairing_expires_at = now+5m` |
-| 2 | Desktop app | renders QR `https://<app>/zzp/device?c=<CODE>` | no token anywhere |
-| 3 | Phone | opens URL, shows "pair this phone with <vehicle>?" | code prefilled, editable |
-| 4 | Phone | `POST /api/public/zzp/device-tokens/pair {pairing_code, device_label?}` | server mints token, stores hash, sets `paired_at`, returns plaintext token **once** |
-| 5 | Phone | stores `localStorage['myadmin.zzp.deviceToken.v1']` | paired |
-| 6 | Desktop | list refresh | device `active`, label + vehicle + last use |
-
-Pairing codes are hashed too (`pairing_code_hash`): a DB dump must not yield usable codes, and the same
-table serves "code was used/expired/failed too often" without a second store.
-
-## 2. Data model
-
-### 2.1 New table `zzp_device_tokens`
+## 2. Data model — one new table, additive
 
 ```sql
 CREATE TABLE IF NOT EXISTS zzp_device_tokens (
-  id                      INT AUTO_INCREMENT PRIMARY KEY,
-  administration          VARCHAR(100) NOT NULL,
-  vehicle_id              INT          NOT NULL,
-  created_by              VARCHAR(255) NOT NULL,            -- user email that started pairing
-  label                   VARCHAR(100) NOT NULL,            -- "Peter – bus"
-  token_hash              CHAR(64)     NULL,                -- sha256 hex, set on redeem
-  token_prefix            VARCHAR(16)  NULL,                -- 'zzpd_v1_ab12cd34' for support/UI
-  scopes                  JSON         NOT NULL,            -- ["trips:create","context:read"]
-  pairing_code_hash       CHAR(64)     NULL,                -- sha256 of the code (normalised)
-  pairing_expires_at      DATETIME     NOT NULL,
-  pairing_failed_attempts TINYINT      NOT NULL DEFAULT 0,
-  paired_at               DATETIME     NULL,
-  last_used_at            DATETIME     NULL,
-  revoked_at              DATETIME     NULL,
-  revoked_by              VARCHAR(255) NULL,
-  expires_at              DATETIME     NOT NULL,            -- now + 180 days, set on redeem
-  created_at              TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  id            INT AUTO_INCREMENT PRIMARY KEY,
+  administration VARCHAR(100) NOT NULL,
+  vehicle_id     INT          NOT NULL,
+  created_by     VARCHAR(255) NOT NULL,   -- user who paired
+  label          VARCHAR(100) NOT NULL,   -- "Mijn telefoon"
+  token_hash     CHAR(64)     NOT NULL,   -- sha256 hex, never the token
+  token_prefix   VARCHAR(16)  NOT NULL,   -- zzpd_v1_xxxxxxxxx (display/log only)
+  scopes         JSON         NOT NULL,   -- ["trips:create"]
+  last_used_at   DATETIME     NULL,       -- set by B4b
+  revoked_at     DATETIME     NULL,
+  revoked_by     VARCHAR(255) NULL,
+  expires_at     DATETIME     NOT NULL,
+  created_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  active_vehicle_id INT AS (CASE WHEN revoked_at IS NULL THEN vehicle_id END) STORED,
   UNIQUE KEY uq_device_token_hash (token_hash),
-  UNIQUE KEY uq_device_pairing_hash (pairing_code_hash),
+  UNIQUE KEY uq_active_device_per_vehicle (active_vehicle_id),   -- one ACTIVE device per vehicle
   KEY idx_device_admin (administration, revoked_at),
   CONSTRAINT fk_device_vehicle FOREIGN KEY (vehicle_id) REFERENCES zzp_vehicles(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 
-Notes:
-- `token_hash` is `NULL` while pending → a pending row cannot authenticate anything even if a code leaks
-  past its TTL.
-- `token_prefix` is the **only** token-derived value that may be logged or displayed.
-- No slow-KDF work factor is needed: 256 bits of CSPRNG entropy makes a fast hash sufficient, and it
-  keeps verification a single indexed lookup on the hot path.
+`zzp_trips`, `zzp_trip_audit` and `zzp_vehicles` are **not** altered. Migration script probes
+`information_schema` first (pattern: `backend/scripts/database/apply_*.py`), idempotent, with rollback
+(`DROP TABLE`).
 
-### 2.2 Changes to existing tables (additive only)
+## 3. API — three authenticated calls, no public route
 
-```sql
-ALTER TABLE zzp_trips
-  ADD COLUMN client_uuid CHAR(36) NULL AFTER created_by,
-  ADD COLUMN source ENUM('app','device') NOT NULL DEFAULT 'app' AFTER client_uuid,
-  ADD UNIQUE KEY uq_trip_client_uuid (administration, client_uuid);
-```
-
-- Existing rows: `client_uuid = NULL`, `source = 'app'` — no read path changes, `get_trip` untouched.
-- `INSERT` in `TripCrudService.create_trip` gains two optional values; the authenticated route keeps
-  passing `NULL` / `'app'`, so the app path keeps its current behaviour exactly.
-- `ADD COLUMN IF NOT EXISTS` is not portable across every MySQL 8/9 build, so the migration script
-  probes `information_schema.COLUMNS` first (pattern copied from `backend/scripts/database/apply_*.py`).
-
-### 2.3 Audit for device writes and revocations
-
-- Trip create: `zzp_trip_audit(action='device_create', changed_by='device:<label>', version=1)`.
-  `changed_fields` carries `{"source":"device","client_uuid":"…"}` so provenance is queryable.
-- Revocation has no trip to attach to, so it is recorded **twice**: `revoked_at`/`revoked_by` on the row
-  (operational truth) and a structured log line (audit trail). A dedicated `zzp_device_token_audit`
-  table is deliberately **not** introduced in v1 — a second append-only table for one action is
-  overkill; the row is never deleted, only revoked.
-
----
-
-## 3. API contracts
-
-All device routes live in `backend/src/routes/zzp_device_public_routes.py` (blueprint
-`zzp_device_public_bp`), registered in `app.py` beside the other blueprints. Error envelope = the
-existing `{"success": false, "error": "…", "code": "…"}` shape from `legacy_handle_route_errors`.
-
-### 3.1 `POST /api/zzp/device-tokens` (authenticated)
+### 3.1 `POST /api/zzp/device-tokens` (mint)
 
 ```
-Headers: Authorization: Bearer <idToken>, X-Tenant: <administration>
-Body:    {"label": "Peter – bus", "vehicle_id": 3}
-201      {"success": true,
-          "data": {"device_token_id": 12, "label": "Peter – bus", "vehicle_id": 3,
-                   "pairing_code": "K7QM-3XZP", "pairing_expires_at": "2026-12-10T20:15:00Z",
-                   "pairing_url": "https://myadmin.jabaki.nl/zzp/device?c=K7QM3XZP"}}
+Body: {"label": "Mijn telefoon", "vehicle_id": 3}
+201   {"success": true, "data": {"device_token_id": 12, "token": "zzpd_v1_…",
+        "label": "Mijn telefoon", "vehicle_id": 3, "expires_at": "2027-06-08T…"}}
 ```
-- Decorators: `@cognito_required(["zzp_crud"])` + `@tenant_required()` + `@module_required("ZZP")`.
-- Rejects an inactive vehicle, an empty/over-long label, and more than `zzp_ritten.max_devices`
-  (default 5) active devices per tenant.
+- Gates: `@cognito_required(["zzp_crud"])` + `@tenant_required()` + `@module_required("ZZP")`.
+- Creates an **active** row; plaintext appears here only.
+- Rejects inactive vehicle, empty/long label, and > `zzp_ritten.max_devices` (5) active rows.
+- Rate limit per user (`DEVICE_MINT_RATE_LIMIT`, `10 per hour`).
 
-### 3.2 `POST /api/public/zzp/device-tokens/pair` (public)
+### 3.2 `GET /api/zzp/device-tokens`
 
 ```
-Body: {"pairing_code": "K7QM3XZP", "device_label": "iPhone Peter"}   (≤ 512 bytes)
-200   {"success": true, "data": {"token": "zzpd_v1_…", "vehicle": {...}, "tenant_name": "…",
-                                 "expires_at": "2027-06-08T…"}}
-400   {"success": false, "error": "Ongeldige of verlopen code", "code": "PAIRING_INVALID"}
-429   rate limited
+200 {"success": true, "data": [{"id":12,"label":"Mijn telefoon","vehicle_id":3,
+      "vehicle_label":"Bus","token_prefix":"zzpd_v1_xxxxxxxxx",
+      "created_at":"…","expires_at":"…","last_used_at":null,"state":"active"}]}
 ```
-- Body cap 512 B; `Cache-Control: no-store`; `Retry-After` on 429.
-- Wrong/expired/used code → the **same** 400 body; the server increments `pairing_failed_attempts`
-  and invalidates the code at 5.
-- A successful redeem is transactional: verify → set hash/prefix/`paired_at`/`expires_at` → null
-  `pairing_code_hash`, so single-use is structural rather than a flag.
+Never returns `token_hash` or a full token.
 
-### 3.3 `GET /api/public/zzp/trips/context` (device token)
+### 3.3 `DELETE /api/zzp/device-tokens/<id>`
 
 ```
-Headers: X-Device-Token: zzpd_v1_…
-200 {"success": true,
-     "data": {"vehicle": {"id": 3, "label": "Bus", "plate": "1-ABC-23", "start_odometer": 128000},
-              "last_end_odometer": 128450, "last_end_address": "Hoofdstraat 1, Utrecht",
-              "tenant_name": "…",
-              "trip_categories": ["Zakelijk","Privé","Woon-werk"],
-              "trip_purposes": ["Klantbezoek","Vergadering","Materiaal ophalen","Overig"]}}
+200 {"success": true, "data": {"id":12, "revoked_at":"…", "revoked_by":"user@…"}}
 ```
-Reads: the token's vehicle row, the vehicle's most recent trip (`MAX(trip_date)`, then `MAX(end_odometer)`
-— end odometer **and** end address, so the phone can mirror the app's "start with previous end" prefill),
-the tenant display name and the `zzp_ritten.*` parameter lists — four bounded, indexed queries; no
-ledger scan and no second vehicle.
+Soft revoke, idempotent, tenant-scoped (404 for another tenant's id).
 
-### 3.4 `POST /api/public/zzp/trips` (device token)
+## 4. Frontend
 
-```
-Headers: X-Device-Token: zzpd_v1_…     Content-Type: application/json
-Body (≤ 8 KiB): {"client_uuid": "…uuid4…", "trip_date": "2026-12-10",
-                 "start_time": "08:15", "end_time": "09:02",
-                 "start_address": "…", "end_address": "…",
-                 "start_odometer": 128450, "end_odometer": 128487,
-                 "trip_category": "Zakelijk", "trip_purpose": "Klantbezoek",
-                 "route_description": null, "notes": null}
-201 {"success": true, "data": {"trip_id": 4711, "distance_km": 37}, "next_start_km": 128487,
-     "warnings": [{"type":"odometer_gap", …}]}
-200 (replay) {"success": true, "duplicate": true, "data": {"trip_id": 4711, "distance_km": 37}}
-```
-
-Server-side steps, in order (each one gets a test):
-1. `X-Device-Token` present and shape-valid (`zzpd_v1_` + 43 url-safe chars) → else `401`.
-2. hash → row lookup → active (`revoked_at IS NULL`, `expires_at > now`) → else `401`.
-3. scope `trips:create` present → else `403`.
-4. body size ≤ 8 KiB **before** `request.get_json()` → else `413`.
-5. `has_module(db, administration, 'ZZP')` → else `403` (mirrors `@module_required("ZZP")`).
-6. body whitelist: unknown keys ignored; protected keys (`administration`, `created_by`, `source`,
-   `is_gap_fill`) refused; `vehicle_id` in the body must match the token.
-7. `client_uuid` a valid UUIDv4 → else `400`.
-8. replay probe `SELECT id FROM zzp_trips WHERE administration=%s AND client_uuid=%s` → `200`.
-9. `TripService.create_trip(administration, data, created_by=f"device:{label}")` → `201`.
-10. `UPDATE zzp_device_tokens SET last_used_at = NOW()` (best effort, after a successful write).
-11. one structured log line.
-
-### 3.5 Device management (authenticated)
-
-```
-GET    /api/zzp/device-tokens           → list (label, vehicle, paired_at, last_used_at, state)
-DELETE /api/zzp/device-tokens/<id>      → 200 {success, data:{id, revoked_at, revoked_by}}
-```
-- Both `@cognito_required(["zzp_crud"])` + `@tenant_required()` + `@module_required("ZZP")`.
-- `DELETE` is a soft revoke (`revoked_at`, `revoked_by`), idempotent (revoking twice = `200`).
-- The list never returns `token_hash`, `pairing_code_hash` or a full token — `token_prefix` at most.
-
----
-
-## 4. Frontend design
-
-### 4.1 Route placement
-
-`/zzp/device` must render **without** `AuthProvider`, exactly like `/apply`
-(`frontend/src/App.tsx:584-615`). `resolveInitialPage` / the page-type union in
-`frontend/src/appPages.tsx` gains `'zzp-device'`; `App.tsx` gains an early branch **before** the auth
-gate, so an unpaired phone never sees a login form it cannot use.
-
-### 4.2 Components
-
-| File | Responsibility |
+| File | Role |
 | --- | --- |
-| `frontend/src/pages/ZZPDeviceTrips.tsx` | pairing state machine + the trip form (mobile-first) |
-| `frontend/src/services/deviceTripService.ts` | `pairWithCode`, `getDeviceContext`, `createDeviceTrip`, token storage, queue |
-| `frontend/src/hooks/useDeviceTripQueue.ts` | localStorage queue, retry, stable `client_uuid` |
-| `frontend/src/pages/ZZPSettings.tsx` *(existing settings surface)* | "Gekoppelde apparaten" list + revoke |
-| `frontend/src/components/DevicePairingModal.tsx` | authenticated side: label + vehicle → QR + code |
+| `frontend/src/pages/ZZPTrips.tsx` | gains **one additional button** "Apparaat koppelen" in its existing actions area |
+| `frontend/src/components/zzp/DevicePairingPanel.tsx` (new) | modal/panel: label + vehicle → mint → store → confirmation; list + revoke |
+| `frontend/src/services/deviceTokenService.ts` (new) | `mintDeviceToken`, `listDeviceTokens`, `revokeDeviceToken`, local storage helpers |
 
-State machine (unpaired → paired → revoked):
+- Stable local key: `myadmin.zzp.deviceToken.v1`.
+- The button is always rendered: no feature flag, because B2 ships in the same combined promote as its
+  consumer B4b (DD6, requirements §9).
+- `ZZPTripQuick.tsx` is **not** touched — GPS on To, From prefill, presets, draft stay as they are.
+- Dark theme: no `initialColorMode`, so ghost/outline buttons need `sx={{ color: … }}` (steering `32`).
+- Destructive action (revoke) uses a confirmation dialog (steering `32`).
 
-```
-idle ──code──▶ pairing ──ok──▶ ready ◀──retry── queue
-                  │ error            │ 401
-                  ▼                  ▼
-               error(unpair)      unpaired (token dropped, "koppel opnieuw")
-```
+## 5. Security
 
-**`ZZPTripQuick` is not touched.** An earlier draft proposed extracting its form into a shared
-`TripQuickForm`; that is dropped deliberately — the device page writes its own smaller form. The app's
-GPS button, "start with previous end" prefill (address **and** odometer, with the vehicle
-`start_odometer` fallback and the "Vorige: … km (…)" hint), preset cards and draft restore stay exactly
-as they are, and a regression test pins them (R5.12). What the device page shares with the app:
-
-| Shared | How |
+| Concern | Control |
 | --- | --- |
-| Types | `frontend/src/types/zzpTrips.ts` (import only) |
-| GPS reverse geocoding | the existing client-side helper used by `ZZPTripQuick.tsx:396-443`, no new endpoint |
-| Previous-end prefill | the same rule, fed by `last_end_address` / `last_end_odometer` / `vehicle.start_odometer` from R4 |
-| Validation rules | enforced **server-side** by `TripService.create_trip`; the page surfaces the 400 `errors[]` |
+| DB dump | only `token_hash` + `token_prefix` exist |
+| Token in logs / support | prefix only; the plaintext is never logged or returned after mint |
+| Shared browser | mint requires a live authenticated session on that device; the row is labelled, listed and revocable |
+| Lost phone | revoke is immediate; `revoked_at` + `revoked_by` recorded |
+| Privilege creep | the token authenticates **no** existing route; `/api/zzp/*` keeps ignoring it |
+| Caps | per-user mint rate limit; per-tenant max active devices |
 
-Deliberately absent on the device page (and the page must not render dead controls for them): route
-presets (tenant ledger read), correction/import/export, client/project name, draft restore (the offline
-queue replaces it).
+## 6. Errors
 
-- QR: a small inline generator (no new heavy dependency) rendering `<svg>` from the pairing URL; the
-  code is **also** shown as text so a user without a camera can type it.
-- Contrast: the dark theme has no `initialColorMode`, so `variant="ghost"/"outline"` buttons get
-  `color: gray.800` and vanish — use `sx={{ color: … }}` (steering `32` standing trap).
-
----
-
-## 5. Security analysis
-
-### 5.1 What the fence inherits from the SAM intake (ADR 0008 / 0010, steering `44`)
-
-| Control | SAM application form | This Flask edge |
+| Case | Status | `code` |
 | --- | --- | --- |
-| Payload cap before parse | API Gateway + handler check | route-level cap (8 KiB) before JSON parse |
-| Fail-closed CORS | per-tenant embed origins | `/api/public/zzp/*` resource, allowlist only |
-| Throttle | stage throttle + usage plan (global) | `shared_limiter` — **per process**, documented as such |
-| Least privilege | per-function IAM role | **new**: single-purpose MySQL user |
-| Non-probeable errors | 404 for unknown slugs | identical 401/400 bodies; no oracle |
-| No session | no `Authorization` at all | token, not a session; no cookies, no roles |
-
-### 5.2 Threat table
-
-| Threat | Control | Residual |
-| --- | --- | --- |
-| Lost/stolen phone | hashed token, admin revoke, `last_used_at`, 180-day expiry | until revoked the phone can add trips (never read or edit) |
-| Cross-tenant write | administration from the token, never the body; one tenant per token | none by construction (property P1) |
-| QR shoulder-surf / screenshot | QR carries a **5-minute single-use code**, not the token | an attacker who redeems first takes the pairing slot — visible in the device list |
-| Token leak via URL/log/referrer | header only; `token_prefix` logged; `Cache-Control: no-store` | a debug proxy that logs headers would leak it — never enable header logging |
-| Replay / double entry | `client_uuid` + unique index; replay returns the same `trip_id` | none |
-| Ledger pollution | create-only, no delete/edit scope, `source='device'` for review | extra rows are possible — accepted blast radius |
-| Impersonation in the audit trail | `changed_by` server-stamped as `device:<label>` | label is user-chosen but bound to the tenant |
-| Privilege creep into the app | separate route family; `@cognito_required` routes ignore the header | review needed whenever a new `/api/public/zzp/*` route appears |
-| Brute force on pairing | 5 failures invalidates the code; 10 redemptions/hour per IP | codes are 40+ bits; brute force is not viable |
-
-### 5.3 What this design does **not** claim
-
-- The device page is not a boundary for the phone's own storage: like any `localStorage` token it can be
-  copied off an unlocked/rooted device. Revocation, not storage, is the control.
-- The throttle is **per process**. Production is one waitress process today; if that becomes two, the
-  effective limit doubles. Documented, not hidden.
-- The device token is **not** a session: no roles, no app access, no self-refresh.
-
----
-
-## 6. Error handling
-
-| Situation | Status | Body `code` |
-| --- | --- | --- |
-| Missing/malformed header | 401 | `DEVICE_TOKEN_INVALID` |
-| Unknown / revoked / expired | 401 | `DEVICE_TOKEN_INVALID` (identical) |
-| Scope missing | 403 | `DEVICE_SCOPE_DENIED` |
+| Not logged in / no permission | 401 / 403 | existing middleware behaviour |
 | Module ZZP inactive | 403 | `MODULE_INACTIVE` |
-| Body too large | 413 | `PAYLOAD_TOO_LARGE` |
-| Missing/invalid `client_uuid` | 400 | `CLIENT_UUID_INVALID` |
-| Field validation failure | 400 | `VALIDATION_FAILED` + `errors[]` |
-| Duplicate replay | 200 | — (`duplicate: true`) |
-| Pairing code bad/expired/used | 400 | `PAIRING_INVALID` (identical) |
-| Rate limited | 429 | `RATE_LIMITED` + `Retry-After` |
-| Unexpected exception | 500 | `INTERNAL_ERROR` (no stack, no token, no SQL) |
+| Vehicle inactive / other tenant | 400 / 404 | `VEHICLE_INVALID` |
+| Label empty or > 100 chars | 400 | `VALIDATION_FAILED` |
+| Device cap reached | 409 | `DEVICE_LIMIT_REACHED` |
+| Mint rate limited | 429 | `RATE_LIMITED` |
+| Unknown / other tenant's id | 404 | `NOT_FOUND` |
 
-Fail-closed: if the token lookup itself raises, the answer is `401`, never "proceed".
+## 7. Testing
 
----
-
-## 7. Correctness properties (property-based, `hypothesis`)
-
-| # | Property | How |
+| Layer | File | Covers |
 | --- | --- | --- |
-| **P1** | For any accepted create, the stored `administration` equals the token's | generate tokens across tenants + bodies carrying a foreign `administration` |
-| **P2** | Replaying an accepted payload N times yields exactly one row, same `trip_id` | N ∈ 2..5 with one `client_uuid` |
-| **P3** | A revoked or expired token never writes | revoked/expired rows, assert no row appears |
-| **P4** | A pending (unpaired) row never authenticates | mint pending rows, assert 401 |
-| **P5** | A body over the cap never reaches the JSON parser | oversize bodies + parser spy |
-| **P6** | Pairing-code redemption is single-use | redeem twice; second is 400 and no second token exists |
+| Unit | `backend/tests/unit/test_zzp_device_token_service.py` | mint (hash stored, prefix), revoke idempotency, cap, expiry filter, tenant binding |
+| API | `backend/tests/api/test_zzp_device_tokens_routes.py` | 3 routes, permissions, module gate, no hash/token in GET, 404 cross-tenant |
+| Frontend | `components/zzp/__tests__/DevicePairingPanel.test.tsx` | mint → key stored → confirmation; re-pair revokes old; unpair clears; list + revoke dialog |
+| Frontend | `pages/__tests__/ZZPTrips.pairingButton.test.tsx` | button visible only with the flag; `ZZPTripQuick` regression (GPS To-only, prefill, presets) |
 
----
+## 8. Decisions
 
-## 8. Testing strategy
-
-| Layer | Location | Focus |
-| --- | --- | --- |
-| Unit — token service | `backend/tests/unit/test_zzp_device_token_service.py` | mint/hash/verify/revoke, scopes, expiry, failure counter |
-| Unit — crud delta | `backend/tests/unit/test_zzp_trip_crud_operations.py` (extend) | `client_uuid`/`source` written, replay probe, `device_create` audit |
-| API — public | `backend/tests/api/test_zzp_device_public_routes.py` | every status in §6, body cap, protected keys, indistinguishability |
-| API — manage | `backend/tests/api/test_zzp_device_manage_routes.py` | pair create, list, revoke, module gating, permissions |
-| Integration | `backend/tests/integration/test_zzp_device_intake_flow.py` | pair → context → create → replay → revoke (self-skips without DB) |
-| Property | `backend/tests/unit/test_zzp_device_intake_properties.py` | P1–P6 |
-| Frontend | `pages/__tests__/ZZPDeviceTrips.test.tsx`, `hooks/__tests__/useDeviceTripQueue.test.ts`, `components/__tests__/DevicePairingModal.test.tsx` | state machine, queue/retry with a stable uuid, 401 recovery, revoke |
-| E2E (optional) | `frontend/e2e/zzp-device-intake.spec.ts` | pair on desktop → record on a mobile viewport |
-
-Do **not** run the backend suite in full locally (steering `34`): use
-`python -m backend.scripts.test_maintenance.scoped_runner backend/src/routes/zzp_device_public_routes.py`
-and the paired test files; the Full Test Suite covers the rest.
-
----
-
-## 9. Decisions
-
-| # | Decision | Alternatives rejected | Consequence |
+| # | Decision | Alternative rejected | Consequence |
 | --- | --- | --- | --- |
-| **DD1** | Pairing **code** redeemed by the phone; token minted server-side | token inside the QR | one extra round-trip, no credential in a screenshot |
-| **DD2** | SHA-256 of a 256-bit random token, no KDF | bcrypt/argon2 | single indexed lookup; entropy carries the security |
-| **DD3** | Reuse `TripService.create_trip` | a new device write path | device writes inherit every validation; no drift |
-| **DD4** | `client_uuid` on `zzp_trips` + unique index | separate idempotency table | one column, one index, atomic with the insert |
-| **DD5** | Replay → `200 duplicate:true` | `409 Conflict` | the phone cannot tell "retry worked" from "first try worked"; simpler queue |
-| **DD6** | Soft revoke only | hard delete | audit trail and "who revoked" survive |
-| **DD7** | `source` column on `zzp_trips` | infer provenance from a `created_by` prefix | queryable provenance for review/export |
-| **DD8** | Device page is a **separate route**, not a logged-out mode | "app without a session" | the device page cannot inherit any app capability |
+| DD1 | Self-pairing from the app on the device | QR/code from a desktop | no secret on a screen; a never-logged-in device cannot be paired (accepted) |
+| DD2 | SHA-256 of a 256-bit random token, no KDF | bcrypt/argon2 | one indexed lookup; entropy carries the security |
+| DD3 | Plaintext returned once, never stored server-side | server-side "show again" | re-pairing is the only recovery |
+| DD4 | Soft revoke only | delete row | `revoked_by`/`revoked_at` survive |
+| DD5 | Button on the Rittenregistratie tab | quick-entry page / settings page | no change to `ZZPTripQuick`; discoverable where trips live |
+| DD6 | **No feature flag**: B2 and its consumer B4b ship in the same combined promote | shipping a credential with no consumer | the button is visible and works on the day it ships; no env switch to remember |
+| DD7 | **Separate table** `zzp_device_tokens` with **one ACTIVE row per vehicle** (generated column + unique index) | embedding columns on `zzp_vehicles`; or unlimited active devices per vehicle | history is kept, the old phone dies on re-pair, and no existing vehicle code changes |
 
-### 9.1 ADR outline — `docs/decisions/0011-device-credential-flask-public-edge.md`
-
-1. **Context** — idle logout breaks road capture; tax evidence needs a credential, not anonymity; the
-   SAM migration is rejected (session-hardening §C.4.6).
-2. **Decision** — a second exception to ADR 0004's verified-only rule: a token-authenticated **Flask**
-   public edge, create-only, scoped to one administration + vehicle.
-3. **Why not** — long-lived Cognito client (B3: full session on a shared phone), anonymous write
-   (pollutes evidence), SAM intake (rule 5a).
-4. **Consequences** — a new route family and table to operate; per-process throttling; a second place
-   where tenant isolation must be proven (P1/P3).
-5. **Amends** — `ZZP/rittenregistratie` R11 AC 7 / AC 9.
-
----
-
-## 10. Configuration
+## 9. Config
 
 | Key | Default | Where |
 | --- | --- | --- |
 | `DEVICE_TOKEN_TTL_DAYS` | 180 | backend env |
-| `DEVICE_MAX_BODY_BYTES` | 8192 | backend env |
-| `DEVICE_PAIR_CODE_TTL_MINUTES` | 5 | backend env |
-| `DEVICE_PAIR_RATE_LIMIT` | `10 per hour` | `shared_limiter` string |
-| `DEVICE_CREATE_RATE_LIMIT` | `120 per hour;20 per minute` | `shared_limiter` string |
+| `DEVICE_MINT_RATE_LIMIT` | `10 per hour` | `shared_limiter` |
 | `zzp_ritten.max_devices` | 5 | parameter service (tenant-scoped) |
-| `DB_DEVICE_USER` / `DB_DEVICE_PASSWORD` | — | backend env (least-privilege grant) |
+| *(no flag)* | — | contingency only, see DD6 |
 
-No frontend secret, no new AWS resource, no Cognito change.
+## 10. Migration and rollback
 
----
+1. `backend/scripts/database/apply_zzp_device_tokens_migration.py` — probe, `CREATE TABLE IF NOT EXISTS`,
+   summary output. Nothing else touched.
+2. `SCHEMA_CHANGES.md` entry with the DDL and the rollback (`DROP TABLE zzp_device_tokens;`).
+3. **Local Docker MySQL is the test database; Railway is production.** Run the script locally first and
+   verify with `SHOW CREATE TABLE`; the production run happens only inside the combined promote window
+   (`backend/scripts/railway-db.sh`), never before it. Reverting the code while the table exists is safe
+   (the routes 404/500, no other feature reads it).
 
-## 11. Migration and rollback
+### 8.1 Why the credential is a table and not vehicle columns (R4 question, 2026-12-10)
 
-1. `backend/scripts/database/apply_zzp_device_tokens_migration.py` — probes `information_schema`, then
-   `CREATE TABLE IF NOT EXISTS` + the two `zzp_trips` columns + the unique index, and prints a summary.
-2. `backend/scripts/database/SCHEMA_CHANGES.md` — new dated entry (purpose, DDL, rollback).
-3. Run order: TEST first (`railway-db.sh` against TEST), verify, then production inside the promote
-   window.
-4. **Rollback:** drop the index, drop the two columns, drop the table. Nothing existing is altered, and
-   the routes fail closed (`500`) if the table is missing — code ships after the migration.
+| # | Reason |
+| --- | --- |
+| 1 | **History.** A table keeps every pairing (`revoked_at`, `revoked_by`, prefix). Columns overwrite: the record of an old phone being cut off disappears — bad for an evidence-grade domain. |
+| 2 | **More than one phone.** Replacing a phone, or a phone plus a tablet, needs N rows. With columns you either silently replace the old credential or need `device1_*`, `device2_*` columns. |
+| 3 | **No touch to working code.** `zzp_vehicle_service.update_vehicle` builds its UPDATE from the request data and `get_vehicle` feeds the vehicle API — adding credential columns would mean editing that service and auditing every vehicle SELECT/response for leakage. A new table changes nothing. |
+| 4 | **Accidental revocation.** Any future `UPDATE zzp_vehicles` that writes a wide column set could blank the credential. |
+| 5 | **Scope may widen.** Today it is one device = one vehicle; if a later spec ties one device to a tenant instead, a FK on a child table is a small change, embedded columns are not. |
+
+**Decided (2026-12-10, owner): pairing is the action that *changes the device of a vehicle* — exactly one
+ACTIVE device per vehicle.** A new pairing for that vehicle revokes the active one first (recorded with
+`revoked_at`/`revoked_by`), then mints the new row, so history accumulates while only one credential works.
+Enforced at the database level by the generated `active_vehicle_id` column plus its unique index, and in
+the UI by a confirmation that names the device being replaced. A lost phone is therefore replaced by
+pairing again from any logged-in device that can see that vehicle — no administrator needed.

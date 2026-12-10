@@ -6,6 +6,52 @@ This document tracks database schema changes for the year-end closure feature.
 
 ## Changes
 
+### 0. Create zzp_device_tokens (B2 — device pairing)
+
+**Date**: 2026-12-10
+**Migration Script**: `apply_zzp_device_tokens_migration.py`
+**Purpose**: hold the per-vehicle device credential used by a paired phone (ZZP trip registration).
+Additive only — no existing table, column or data is modified.
+
+```sql
+CREATE TABLE IF NOT EXISTS zzp_device_tokens (
+  id                INT AUTO_INCREMENT PRIMARY KEY,
+  administration    VARCHAR(100) NOT NULL,
+  vehicle_id        INT          NOT NULL,
+  created_by        VARCHAR(255) NOT NULL,
+  label             VARCHAR(100) NOT NULL,
+  token_hash        CHAR(64)     NOT NULL,
+  token_prefix      VARCHAR(16)  NOT NULL,
+  scopes            JSON         NOT NULL,
+  last_used_at      DATETIME     NULL,
+  revoked_at        DATETIME     NULL,
+  revoked_by        VARCHAR(255) NULL,
+  expires_at        DATETIME     NOT NULL,
+  created_at        TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  active_vehicle_id INT AS (CASE WHEN revoked_at IS NULL THEN vehicle_id END) STORED,
+  UNIQUE KEY uq_device_token_hash (token_hash),
+  UNIQUE KEY uq_active_device_per_vehicle (active_vehicle_id),
+  KEY idx_device_admin (administration, revoked_at),
+  CONSTRAINT fk_device_vehicle FOREIGN KEY (vehicle_id) REFERENCES zzp_vehicles(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+```
+
+**Invariants**
+
+- `token_hash` is SHA-256 hex; the plaintext token is never stored.
+- `uq_device_token_hash` — one row per credential.
+- `active_vehicle_id` + `uq_active_device_per_vehicle` — **exactly one ACTIVE device per vehicle**;
+  revoking a row (setting `revoked_at`) removes it from the index, so a new pairing can take the slot.
+- `fk_device_vehicle` — a device cannot outlive its vehicle row.
+
+**Rollback**
+
+```sql
+DROP TABLE zzp_device_tokens;
+```
+
+Safe at any time: nothing else references the table, and reverting the code leaves an unused table.
+
 ### 1. Add parameters Column to rekeningschema Table
 
 **Date**: 2026-03-01  

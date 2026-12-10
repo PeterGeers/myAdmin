@@ -85,6 +85,7 @@ from routes.verification_routes import verification_bp
 from routes.year_end_config_routes import year_end_config_bp
 from routes.year_end_routes import year_end_bp
 from routes.zzp_debtor_routes import zzp_debtor_bp
+from routes.zzp_device_token_routes import zzp_device_bp
 from routes.zzp_routes import zzp_bp
 from routes.zzp_time_routes import zzp_time_bp
 from routes.zzp_trip_import_export_routes import zzp_trip_io_bp
@@ -197,6 +198,7 @@ app.register_blueprint(zzp_bp)  # ZZP module routes
 app.register_blueprint(zzp_time_bp)  # ZZP time tracking routes
 app.register_blueprint(zzp_debtor_bp)  # ZZP debtor/creditor routes
 app.register_blueprint(zzp_trip_bp)  # ZZP trip/vehicle routes
+app.register_blueprint(zzp_device_bp)  # ZZP device pairing (B2)
 app.register_blueprint(zzp_trip_io_bp)  # ZZP trip import/export routes
 app.register_blueprint(
     storage_bp
