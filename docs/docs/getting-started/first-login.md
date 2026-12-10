@@ -52,7 +52,7 @@ myAdmin beveiligt je sessie op een gedeelde of onbeheerde computer. Je hoeft hie
 | 60 minuten geen activiteit | Vijf minuten van tevoren verschijnt een melding met een aftellende klok. Kies **Ingelogd blijven** om door te werken; zonder actie word je automatisch uitgelogd. |
 | Sessie ouder dan 24 uur | Je wordt uitgelogd, ook als je al die tijd actief bent geweest. Daarna log je opnieuw in. |
 | Tabblad gesloten en later weer geopend | Was je langer dan 60 minuten weg, dan zie je meteen het inlogscherm — ook als het tabblad al die tijd dicht was. |
-| Rit invoeren op de telefoon | Een half ingevulde rit blijft bewaard. Na opnieuw inloggen zie je **Concept hersteld** en staan je gegevens er weer. |
+| Rit invoeren op de telefoon | Een half ingevulde rit blijft bewaard zolang je ingelogd bent (bijvoorbeeld na het herladen van de pagina). Bij uitloggen — zelf of automatisch — wordt het concept gewist, zodat er geen ritgegevens achterblijven. |
 
 !!! info "Waarom automatisch uitloggen?"
     Een computer die niet op slot gaat, is de meest voorkomende manier waarop iemand anders met jouw rechten kan werken. Automatisch uitloggen beperkt dat.
@@ -87,4 +87,4 @@ Nu je bent ingelogd, stel je modules in: [Modules instellen](onboarding.md)
 | Kan niet inloggen      | Verkeerd wachtwoord | Gebruik "Wachtwoord vergeten" of neem contact op met je beheerder |
 | Pagina laadt niet      | Netwerkprobleem     | Controleer je internetverbinding en ververs de pagina             |
 | Geen modules zichtbaar | Onvoldoende rechten | Neem contact op met je beheerder voor de juiste rechten           |
-| Onverwacht uitgelogd   | 60 minuten inactief, of de sessie is ouder dan 24 uur | Log opnieuw in. Een half ingevulde rit staat klaar op de snelle invoerpagina |
+| Onverwacht uitgelogd   | 60 minuten inactief, of de sessie is ouder dan 24 uur | Log opnieuw in. Een half ingevulde rit is bij het uitloggen gewist, dus vul die opnieuw in |

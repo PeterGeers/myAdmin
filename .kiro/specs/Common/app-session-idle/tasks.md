@@ -173,10 +173,19 @@ Per-task REQ mapping is in parentheses. Run commands from `frontend/`.
       security. **One stale row was found and fixed:** `zzp/snelle-invoer.md`/`.en.md` said *"your session will
       be renewed"* — now states 60 minutes + "Concept hersteld" with a link to the new section (the trip page
       is exactly where the draft matters). Docs rebuilt (`mkdocs build` exit 0) and both cross-links resolve.
-- [ ] 7.2 Manual matrix (**human pass — the only Phase 7 item left**). **2026-12-10: owner verified the
-      core flow** — idle → non-blocking banner with countdown → automatic logout → reopen lands on the login
-      screen. Still to confirm from the table below: **#4 two tabs, #5 draft restore, #6 log out everywhere
-      vs this device, #7 keyboard/AT**. Setup:
+- [ ] 7.2 Manual matrix (**human pass**). **2026-12-10: owner verified** — idle → non-blocking banner with
+      countdown → automatic logout → reopen lands on the login screen; **#4 two tabs** (signing out in one tab
+      drops the other within ≤30 s *by design* — one clock, one session — and signing in again in one tab
+      brings the other tab back into the app at the page it was on); **#6 scope dialog** (menu → Logout shows
+      "Dit apparaat / Overal uitloggen / Annuleren"; "Dit apparaat" ends this browser's tabs and re-login
+      restores them). Fixed on the way: the banner's "Nu uitloggen" now opens the same scope dialog instead of
+      dropping the user silently — only the automatic expiry signs out without asking (nobody to answer a
+      dialog at 0 s) — and the banner sits at `zIndex="overlay"` (1300) so it can never cover a dialog.
+      **#5 clarified by the owner's run:** an unconfirmed trip entry is *deliberately discarded on sign-out*
+      (R5.6 clears marks + draft; leftover trip data must not stay on a shared machine). The docs claimed it
+      survived a logout — corrected in nl + en (`faq`, `first-login`, `zzp/snelle-invoer`): the draft is kept
+      while you stay signed in (reload/navigation) and cleared on any sign-out.
+      Still to confirm from the table below: **#5 reload restore, #7 keyboard/AT**. Setup:
       ```bash
       cd frontend
       # 2-minute idle + 1-minute warning (the 5-minute default warn lead would be clamped to the
@@ -193,11 +202,9 @@ Per-task REQ mapping is in parentheses. Run commands from `frontend/`.
       | 2 | Wait another minute (or "Nu uitloggen") | Login screen; no console errors |
       | 3 | Sign in, close the tab, reopen after 2 min | Login screen immediately (no protected content flash) |
       | 4 | Two tabs (same browser): keep working in tab A for ~2.5 min | Tab B never shows the banner (shared activity); then idle A and sign out there → B drops to the login screen within ≤30 s |
-      | 5 | `/zzp/ritten/quick`: type a trip, let it log out, sign in again and return to the page | "Concept hersteld" + the typed values back (prefill must not overwrite them) |
+      | 5 | `/zzp/ritten/quick`: type a trip, **reload** the page (stay signed in) | "Concept hersteld" + the typed values back (prefill must not overwrite them). *After a sign-out the draft is cleared by design (verified by the owner) — no leftover trip data* |
       | 6 | Second browser profile/private window signed in as the **same** user, then A → Logout → **Overal uitloggen** | A goes to login. B stays usable until its next reload/token refresh (the access token lives up to 60 min) — **reload B → login screen**. "Dit apparaat" must leave B untouched |
       | 7 | Keyboard/AT (from 6.3) | `Esc` closes the banner (= stay signed in); focus is **not** trapped (you can keep typing behind it); screen reader announces whole minutes, not every second; after the deadline focus lands on the sign-in form |
-      | 6 | Person menu → Logout → **Overal uitloggen** (second device signed in) | Both devices land on the login screen; "Dit apparaat" only ends this one |
-      | 7 | Keyboard/AT (from 6.3) | `Esc` and overlay-click both stay signed in; screen reader announces the dialog then the countdown **once per minute**; focus returns to the sign-in form after the deadline |
       Afterwards delete `frontend/.env.local` (or drop the two lines) so the 60-minute default applies again.
 - [x] 7.3 Record the known limitation in the manual's security note (tamper-able marks; does not revoke an
       exfiltrated token) — no stronger claim anywhere.

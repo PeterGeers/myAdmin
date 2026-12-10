@@ -52,7 +52,7 @@ myAdmin protects your session on a shared or unattended computer. You don't need
 | 60 minutes without activity | Five minutes beforehand a dialog appears with a countdown. Choose **Stay signed in** to keep working; without action you are signed out automatically. |
 | Session older than 24 hours | You are signed out even if you were active the whole time. Sign in again afterwards. |
 | Tab closed and reopened later | If you were away longer than 60 minutes you go straight to the login screen — even when the tab was closed all that time. |
-| Entering a trip on your phone | A half-completed trip is kept. After signing in again you see **Draft restored** with your input back in place. |
+| Entering a trip on your phone | A half-completed trip is kept while you stay signed in (for example after reloading the page). Signing out — by you or automatically — clears the draft, so no trip data is left behind. |
 
 !!! info "Why automatic sign-out?"
     A computer that isn't locked is the most common way someone else ends up working with your permissions. Automatic sign-out limits that.
@@ -87,4 +87,4 @@ Now that you're logged in, set up your modules: [Setting Up Modules](onboarding.
 | Can't log in       | Wrong password           | Use "Forgot password" or contact your administrator    |
 | Page won't load    | Network issue            | Check your internet connection and refresh the page    |
 | No modules visible | Insufficient permissions | Contact your administrator for the correct permissions |
-| Signed out unexpectedly | 60 minutes idle, or the session is older than 24 hours | Sign in again. A half-completed trip is waiting on the quick-entry page |
+| Signed out unexpectedly | 60 minutes idle, or the session is older than 24 hours | Sign in again. A half-completed trip is cleared on sign-out, so enter it again |
