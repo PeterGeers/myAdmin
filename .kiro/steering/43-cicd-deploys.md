@@ -32,12 +32,10 @@ Zero bypass actors; **0 required approvals** by decision (a solo maintainer cann
 isn't protected" banner is a FALSE POSITIVE — do NOT add a classic rule; it forks the truth.
 
 Drift check (owner-run; CI has no Administration token): `python3 scripts/check_branch_rulesets.py
-[--strict | --offline]`. CI gates the COMMITTED config via
-`backend/tests/unit/test_branch_ruleset_drift.py` (`pr-gate.yml` + nightly). Change a ruleset in a
-reviewed PR, then OWNER-RUN `scripts/apply_branch_rulesets.sh --dry-run` → the same script.
+[--strict | --offline]`; CI gates the COMMITTED config via `test_branch_ruleset_drift.py`
+(`pr-gate.yml` + nightly). Change a ruleset in a reviewed PR, then OWNER-RUN the apply script.
 
-> **Known gap:** on `main` only the security scans are required — no per-PR lint/test gate blocks a
-> `test → main` merge (dropped `Backend Gate` 2026-12-02 for dispatch lag).
+> **Known gap:** on `main` only the security scans are required — no per-PR lint/test gate blocks a `test → main` merge (dropped `Backend Gate` 2026-12-02 for dispatch lag).
 
 ## Quality gates (no deploy)
 
@@ -63,16 +61,14 @@ only its paired tests (`34`/`30`).
 | `deploy-sam-pretokengen.yml` | `main`/`test`, `sam/pretokengen/**`, `sam/shared/**`, self | PreTokenGen Lambda + layer |
 | `deploy-frontend.yml` | `main`, `frontend/**`, `docs/**`, self | Production SPA + MkDocs → GitHub Pages |
 
-All: `config-env` from the branch (dispatch defaults `test`), OIDC → `NonprofitDeployRole` (**no
-stored secrets**), `concurrency`, per-env `samconfig.toml` params. **Deploys touch the DATA account
-only**; the Pre-Token-Gen trigger is an identity-account manual step (`sam/pretokengen/DEPLOY.md`).
+All: `config-env` from the branch (dispatch defaults `test`), OIDC → `NonprofitDeployRole` (**no stored
+secrets**), `concurrency`, per-env `samconfig.toml` params. **Deploys touch the DATA account only**; Pre-Token-Gen is an identity-account manual step (`sam/pretokengen/DEPLOY.md`).
 
 ## Infrastructure-as-Code (Terraform)
 
-**No Terraform workflow exists** (SAM + frontend only); `infrastructure/*.tf` is applied manually.
-State/provider facts, the plan-first runbook, the stateful-resource STOP rule and the deploy ordering
-live in `infrastructure/README.md` → "Terraform apply runbook". Owner-run only: `destroy`,
-`-replace=`, state surgery.
+**No Terraform workflow exists** (SAM + frontend only); `infrastructure/*.tf` is applied manually,
+plan-first. State/provider facts, the stateful-resource STOP rule and the deploy ordering live in
+`infrastructure/README.md` → "Terraform apply runbook". Owner-run: `destroy`, `-replace=`, state surgery.
 
 ## Promote `test` → `main` (production)
 
@@ -81,7 +77,7 @@ live in `infrastructure/README.md` → "Terraform apply runbook". Owner-run only
 3. **Preview changesets** — SAM `sam deploy --config-env prod --no-execute-changeset`; Terraform
    `plan -out` if `.tf` changed; no `Replacement: True` on a stateful resource.
 4. **Clear security gates** — CodeQL AND GitGuardian green; fix root cause, don't suppress.
-5. **Merge with a MERGE COMMIT** (not squash) — **OWNER-RUN** (below).
+5. **Merge with a MERGE COMMIT** (not squash) — the owner, or the agent only after the owner explicitly approves THIS PR (Non-negotiables).
 6. **Watch the deploys**, then trust the CLI (`gh run list` lags): `aws cloudformation describe-stacks --stack-name sam-members --profile nonprofit-deploy --region eu-west-1 --query 'Stacks[0].[StackStatus]' --output text` → `UPDATE_COMPLETE` (test: `test-sam-members`).
 
 ## Non-negotiables
@@ -91,9 +87,13 @@ live in `infrastructure/README.md` → "Terraform apply runbook". Owner-run only
   `apply_branch_rulesets.sh`, never click-ops.
 - **No AWS secrets in CI** (OIDC only); **branch decides the env**; **dispatch defaults `test`**;
   **a merge to `main` IS a production deploy**.
-- **The `main` merge is OWNER-RUN:** an agent opens the promotion PR, watches the gates and reports
-  it ready, but must NOT `gh pr merge` a `main` base (GitHub records the token holder as `merged_by`,
-  so an agent merge ships unreviewed). Merging into `test` stays allowed.
+- **A `main` merge needs the owner's explicit, per-PR approval — then either side may execute it.**
+  An agent opens the promotion PR, watches the gates and reports it ready; it may run
+  `gh pr merge <n> --merge` ONLY when the owner has approved *that* PR (by number/title) in the
+  conversation, **after** the gates are green. Approval is per-PR and never standing/blanket. Before
+  merging the agent re-reads `gh pr checks`, confirms head=`test` / base=`main`, and posts the
+  approval + gate evidence as a PR comment — GitHub still records the token holder as `merged_by`,
+  and that comment is the audit trail. Never `--delete-branch` (it would delete `test`). No approval → the merge stays the owner's; merging into `test` stays allowed without it.
 - **A stuck promote has ONE scripted escape hatch:** `release-main.json` `enforcement: "disabled"` →
   `apply_branch_rulesets.sh` → merge → restore `active` → `--strict` check. Treat the window as a
   production hazard.
