@@ -162,6 +162,8 @@ keeps me signed in and a sign-out elsewhere is respected.
 4. THE Session_Marks SHALL be cleared on sign-out and SHALL NOT be written while unauthenticated.
 5. IF `localStorage` is unavailable or full, THEN THE component SHALL fall back to in-memory marks, keep
    working, and SHALL NOT throw.
+6. WHEN another tab becomes authenticated, THIS tab SHALL adopt that session (tokens are shared in
+   `localStorage`) without a reload and without asking the user to enter credentials again.
 
 ### Requirement 8 — i18n, accessibility and no flash
 

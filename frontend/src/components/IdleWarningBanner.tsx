@@ -82,13 +82,15 @@ export default function IdleWarningBanner({
 
   // `data-idle-warning` marks this subtree for the idle hook, which ignores activity that originates
   // inside it — a button press here must reach its handler, not be read as "the user is still here".
+  // `zIndex="overlay"` (1300) keeps the banner above page content but BELOW dialogs (`modal` 1400);
+  // `toast` (1700) drew it on top of open dialogs and hid their action buttons on small screens.
   return (
     <Box
       position="fixed"
       bottom={{ base: 3, md: 6 }}
       left="50%"
       transform="translateX(-50%)"
-      zIndex="toast"
+      zIndex="overlay"
       w={{ base: 'calc(100vw - 1.5rem)', md: 'auto' }}
       maxW="560px"
       bg="gray.800"

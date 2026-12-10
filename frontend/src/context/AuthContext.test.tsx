@@ -11,6 +11,7 @@ import {
   createResilientStorage,
   readMarks,
   seedMarks,
+  SESSION_MARK_KEYS,
   writeDraft,
   writeMarks,
 } from '../services/idleSession';
@@ -317,6 +318,31 @@ describe('AuthContext', () => {
       });
       expectIdleStateCleared();
       consoleSpy.mockRestore();
+    });
+
+    it('adopts a session created in another tab (R7)', async () => {
+      setupUnauthenticatedMocks();
+      render(
+        <AuthProvider>
+          <TestComponent />
+        </AuthProvider>
+      );
+      await waitFor(() => {
+        expect(screen.getByText('Not authenticated')).toBeInTheDocument();
+      });
+
+      // Another tab signs in: it writes the `sub` mark, and the tokens it obtained live in the
+      // shared localStorage. This tab must re-check instead of leaving the user to retype
+      // credentials against an existing session.
+      const token = createMockToken('test@example.com', ['Administrators']);
+      setupAuthenticatedMocks(mockUser, token, ['Administrators']);
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: SESSION_MARK_KEYS.sub, newValue: 'test-user-id' })
+      );
+
+      await waitFor(() => {
+        expect(screen.getByTestId('username')).toHaveTextContent('testuser');
+      });
     });
   });
 
