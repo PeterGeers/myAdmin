@@ -136,15 +136,11 @@ init_limiter(app)
 
 # The active environment (TEST vs PRODUCTION) is selected solely by the APP_ENV env var.
 
-# Initialize scalability manager early
-try:
-    # Scalability manager disabled — advanced pooling handled directly by DatabaseManager
-    scalability_manager = None
-    print("⚠️ Scalability Manager disabled to avoid database pool issues", flush=True)
-
-except Exception as e:
-    print(f"⚠️ Scalability Manager initialization failed: {e}", flush=True)
-    scalability_manager = None
+# Connection pool: ONE pool, sized from DB_POOL_SIZE (spec B3 / D2).
+# This used to be a cosmetic `scalability_manager = None` plus a "disabled" print, while
+# DatabaseManager._use_scalability stayed True and the manager was built anyway. There is
+# no local copy any more: the database layer is the single source of truth and /api/health
+# reads it live.
 
 build_folder = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "..", "frontend", "build"
@@ -277,17 +273,16 @@ def serve_docs(path="index.html"):
         return jsonify({"error": "Documentation not found"}), 404
 
 
-# Set scalability manager reference for system_health_bp
-from routes.system_health_routes import set_scalability_manager
-
-set_scalability_manager(scalability_manager)
-
-# Set scalability manager for scalability_bp
-from scalability_routes import (
-    set_scalability_manager as set_scalability_bp_manager,
+# Report the pool we actually built, once, from the database layer (spec B3 / D2).
+# The blueprints above have already instantiated DatabaseManager, so the kind is final.
+from services.database_connection import (
+    pool_kind as _pool_kind,
+)
+from services.database_connection import (
+    pool_size as _pool_size,
 )
 
-set_scalability_bp_manager(scalability_manager)
+print(f"database pool: {_pool_kind()} size={_pool_size()}", flush=True)
 
 # Set config for folder_bp (after config is instantiated)
 # This is done later after config is created

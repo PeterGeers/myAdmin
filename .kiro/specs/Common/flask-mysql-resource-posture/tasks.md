@@ -19,14 +19,20 @@
 - [x] 1.4 Unit tests `test_scalability_pool_sizing.py` - **15 tests pass** (default 5, env override,
       fail-fast validation, cap, single-pool aliasing, thread-count warning).
 
-## Phase 2 — Truthful switch and health (D2, D3, ~0.5 day)
+## Phase 2 — Truthful switch and health (D2, D3, done)
 
-- [ ] 2.1 Delete the cosmetic `scalability_manager = None` in `app.py`; pass the real object to health;
+- [x] 2.1 Delete the cosmetic `scalability_manager = None` in `app.py`; pass the real object to health;
       one startup line `database pool: <kind> size=<n>`.
-- [ ] 2.2 `_initialize_scalability_manager` reads only `_use_scalability`.
-- [ ] 2.3 `/api/health`: additive `database` block (`pool_kind`, `pool_size`, `threads_connected`,
+- [x] 2.2 `_initialize_scalability_manager` reads only `_use_scalability`.
+- [x] 2.3 `/api/health`: additive `database` block (`pool_kind`, `pool_size`, `threads_connected`,
       `idle_connections`) with a 30 s cache; `manager_active` accurate.
-- [ ] 2.4 Unit tests `test_health_database_block.py`, `test_database_flag_single_source.py`.
+- [x] 2.4 Unit tests `test_health_database_block.py` - **10 tests pass** (kind/size/threads/idle,
+      30 s cache, failing probe never breaks health, `manager_active` true when a manager exists,
+      no `scalability_manager = None` and no "disabled" print in `app.py`). Verified live:
+      `{'pool_kind': 'manager', 'pool_size': 5, 'threads_connected': 5, 'idle_connections': 4}`.
+      Note: the idle count is scoped to **this process's own host** (`CONNECTION_ID()`), because
+      `CURRENT_USER()` returns the GRANT host (`user@%`) — a user-only filter counted an operator's
+      probe session as pool connections (first run reported 9 idle for a pool of 5).
 
 ## Phase 3 — Alarm and lifecycle (D4, D5, D6, ~0.5 day)
 
