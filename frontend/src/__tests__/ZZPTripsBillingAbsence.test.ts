@@ -11,9 +11,16 @@
  *   - Req 5.3 — no hardcoded km_rate / 0.23 anywhere in the trip UI or trip service.
  *   - Req 5.5 — the frontend `Trip` type declares no billing-related fields and
  *               HAS the free-text `client_name` field.
- *   - Req 5.6 — the out-of-scope TimeTracking feature files (ZZPTimeTracking,
- *               ZZPInvoices, zzpInvoiceService) are left intact: their billing
- *               surface is still present (they were NOT gutted by this spec).
+ *   - Req 5.6 — the out-of-scope TimeTracking feature keeps its time-entry
+ *               invoicing surface (ZZPTimeTracking, ZZPInvoices, the time-entry
+ *               helpers in zzpInvoiceService). The *trip*-side billing helper
+ *               (`createInvoiceFromTrips`) is part of the removed
+ *               Trip_Billing_Model and is asserted absent — from the service file,
+ *               from the `trips.*` locale namespaces, and from the trip module.
+ *
+ * The trip-billing teardown is complete: nothing here may reference a
+ * billable/billed/invoice-from-trips concept. Billing is not an authenticated
+ * trip operation that "stays behind" the routes — it does not exist at all.
  *
  * Follows .kiro/steering/33-frontend-testing.md (Vitest + jsdom). Mirrors the
  * "static source check" pattern already used in ZZPTrips.test.tsx.
@@ -157,14 +164,13 @@ describe('Req 5.5 — Trip type: no billing fields, has client_name', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Req 5.6 — the TimeTracking feature is out of scope and must be left with ZERO
-// modifications. A static source read cannot by itself prove the git diff is
-// empty, but it CAN prove the files were not gutted: their billing surface is
-// still fully present. (A git-level untouched check is a stronger, separate
-// verification done outside this hang-free test.) If any of these symbols
-// disappeared, the files were edited by this spec — which is forbidden.
+// Req 5.6 — the TimeTracking feature keeps its OWN surface (time-entry
+// invoicing). A static source read cannot prove the git diff is empty, but it
+// CAN prove those files were not gutted. The *trip*-side helpers are the
+// opposite: they belong to the removed Trip_Billing_Model and must be gone even
+// when they live in a shared file (zzpInvoiceService).
 // ---------------------------------------------------------------------------
-describe('Req 5.6 — TimeTracking files intact (billing surface still present)', () => {
+describe('Req 5.6 — TimeTracking time-entry surface intact', () => {
   it('ZZPTimeTracking.tsx still wires up time-entry invoicing', () => {
     const src = readSource('../pages/ZZPTimeTracking.tsx');
     // Imports and invokes the time-entry → invoice action.
@@ -185,21 +191,63 @@ describe('Req 5.6 — TimeTracking files intact (billing surface still present)'
     expect(src).toContain('InvoiceStatusBadge');
   });
 
-  it('zzpInvoiceService.ts still exposes its full invoice/billing surface', () => {
+  it('zzpInvoiceService.ts keeps its invoice + time-entry surface', () => {
     const src = readSource('../services/zzpInvoiceService.ts');
-    // The invoice service belongs to the TimeTracking feature and is NOT edited
-    // by this spec — every pre-existing export must remain, including the
-    // trip-side createInvoiceFromTrips (its *trip-side callers* were removed,
-    // but this out-of-scope service file itself is left untouched).
     for (const sym of [
       'getInvoices',
       'getInvoice',
       'createInvoice',
       'copyLastInvoice',
       'createInvoiceFromTimeEntries',
-      'createInvoiceFromTrips',
     ]) {
       expect(src).toContain(sym);
     }
   });
+
+  it('zzpInvoiceService.ts exposes no trip-billing helper', () => {
+    const src = readSource('../services/zzpInvoiceService.ts');
+    // createInvoiceFromTrips / CreateInvoiceFromTripsInput are part of the
+    // removed Trip_Billing_Model. The backend route they posted to
+    // (POST /api/zzp/invoices/from-trips) is unregistered, so the helper is
+    // dead code that would 404 — it must not survive in the shared service.
+    expect(src).not.toContain('createInvoiceFromTrips');
+    expect(src).not.toContain('CreateInvoiceFromTripsInput');
+    expect(src).not.toContain('/from-trips');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Req 5.6 (cont.) — the trip locale namespace carries no billing surface.
+// `trips.*` is the trip module's namespace; a billing/invoice label there is a
+// live pointer to a removed feature and would tempt a reintroduction. The
+// separate `timeTracking.*` namespace legitimately keeps its billing keys.
+// ---------------------------------------------------------------------------
+describe('Req 5.6 — trip locale strings carry no billing surface', () => {
+  const locales = {
+    en: '../locales/en/zzp.json',
+    nl: '../locales/nl/zzp.json',
+  } as const;
+
+  for (const [label, rel] of Object.entries(locales)) {
+    const trips = JSON.parse(readSource(rel)).trips as Record<string, unknown>;
+
+    it(`${label}: trips namespace has no billing/invoice block`, () => {
+      expect(trips.billing).toBeUndefined();
+      expect(trips.invoice).toBeUndefined();
+    });
+
+    it(`${label}: trips.labels has no billable/billed/kmRate/amount keys`, () => {
+      const labels = trips.labels as Record<string, unknown>;
+      for (const key of ['billable', 'billed', 'kmRate', 'amount']) {
+        expect(labels[key]).toBeUndefined();
+      }
+    });
+
+    it(`${label}: trips.status has no billed/unbilled/billable keys`, () => {
+      const status = trips.status as Record<string, unknown>;
+      for (const key of ['billed', 'unbilled', 'billable']) {
+        expect(status[key]).toBeUndefined();
+      }
+    });
+  }
 });

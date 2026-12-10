@@ -417,9 +417,10 @@ implementation follows in the tasks phase.
 
 **`frontend/src/services/tripService.ts`**
 
-- Remove `getUnbilledTrips` (Req 5.4) and the trip-side usage of `createInvoiceFromTrips`
-  (the function lives in `zzpInvoiceService`/the TimeTracking feature — remove only the
-  trip usage/import; do not modify the TimeTracking service file — Req 5.6).
+- Remove `getUnbilledTrips` (Req 5.4) and the trip-side `createInvoiceFromTrips` helper in
+  `zzpInvoiceService` (plus its `CreateInvoiceFromTripsInput`). That helper is part of the
+  Trip_Billing_Model and posts to the removed `POST /api/zzp/invoices/from-trips` route; the
+  service's invoice/time-entry surface stays untouched (Req 5.6).
 
 **`frontend/src/types/zzpTrips.ts`**
 
@@ -429,9 +430,10 @@ implementation follows in the tasks phase.
 
 ### Frontend — out of scope (unchanged)
 
-`ZZPTimeTracking.tsx`, `ZZPInvoices.tsx`, and `zzpInvoiceService` are not modified
-(Req 5.6). The only interaction is removing the trip module's *import/usage* of
-`createInvoiceFromTrips`, not editing the function's own file.
+`ZZPTimeTracking.tsx` and `ZZPInvoices.tsx` are not modified, and the invoice/time-entry
+surface of `zzpInvoiceService` stays (Req 5.6). Only the trip-side `createInvoiceFromTrips`
+helper is removed from it — the helper and its input type are Trip_Billing_Model code, and the
+route it called is gone.
 
 ## Correctness Properties
 

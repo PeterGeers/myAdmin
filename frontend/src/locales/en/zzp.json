@@ -167,10 +167,6 @@
       "project": "Project",
       "notes": "Notes",
       "routeDescription": "Route Description",
-      "billable": "Billable",
-      "billed": "Billed",
-      "kmRate": "Km Rate",
-      "amount": "Amount",
       "correctionReason": "Correction Reason",
       "cancelReason": "Cancellation Reason",
       "previousOdometer": "Previous reading: {{km}}"
@@ -187,9 +183,6 @@
       "overig": "Other"
     },
     "status": {
-      "billed": "Billed",
-      "unbilled": "Unbilled",
-      "billable": "Billable",
       "cancelled": "Cancelled",
       "gapFill": "Unregistered",
       "corrected": "Corrected"
@@ -235,21 +228,6 @@
       "yearly": "Yearly",
       "monthly": "Monthly",
       "quarterly": "Quarterly"
-    },
-    "billing": {
-      "invoiceSelected": "Invoice Selected",
-      "selectTrips": "Select trips to invoice",
-      "noUnbilled": "No unbilled trips for this contact",
-      "createInvoice": "Create Invoice",
-      "tripsInvoiced": "{{count}} trip(s) invoiced",
-      "billedProtected": "Cannot edit a billed trip"
-    },
-    "invoice": {
-      "button": "Invoice",
-      "noContact": "No client linked to selected trips",
-      "multipleContacts": "Selected trips have different clients",
-      "created": "Invoice created",
-      "error": "Error creating invoice"
     },
     "toast": {
       "created": "Trip created",
