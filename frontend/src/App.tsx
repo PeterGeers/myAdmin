@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 // Critical path — keep eagerly loaded
 import Login from './pages/Login';
 import ProtectedRoute from './components/ProtectedRoute';
+import IdleSessionGuard from './components/IdleSessionGuard';
 import TenantSelector from './components/TenantSelector';
 import UserMenu from './components/UserMenu';
 import { LanguageSelector } from './components/LanguageSelector';
@@ -566,7 +567,11 @@ function AppContent() {
         </Box>
       }
     >
-      {renderPage()}
+      {/* The idle guard wraps the page body: the boot staleness check must finish before any
+          authenticated page mounts (design §9 / R1.3, R1.6, R8.4). */}
+      <IdleSessionGuard currentPage={currentPage}>
+        {renderPage()}
+      </IdleSessionGuard>
     </Suspense>
   );
 }

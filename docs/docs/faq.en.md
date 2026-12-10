@@ -6,7 +6,9 @@
 
 ### My session expired, what now?
 
-Sessions expire after a period of inactivity. Simply log in again with your username and password. Any work that was already saved is not lost.
+You are signed out automatically after **60 minutes without activity** (a warning appears five minutes beforehand) and once your session is **older than 24 hours**. Sign in again with your username and password: saved work is not lost, and a half-completed trip is restored on the quick-entry page. See [Automatic sign-out](getting-started/first-login.md#automatic-sign-out).
+
+If you did not expect this, or suspect someone else is signed in, choose **Logout → Log out everywhere** and change your password.
 
 ## Banking
 

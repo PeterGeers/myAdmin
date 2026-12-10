@@ -38,6 +38,7 @@ const CHAKRA_PROPS = new Set<string>([
 
   // Component-specific props
   'isDisabled', 'isLoading', 'loadingText', 'isInvalid', 'isRequired', 'isReadOnly',
+  'isCentered',
   'isChecked', 'isOpen', 'onClose', 'onOpen', 'onToggle',
   'leftIcon', 'rightIcon',
   'templateColumns', 'colSpan', 'rowSpan',

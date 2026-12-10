@@ -43,11 +43,38 @@ After logging in, you'll see the main menu with the following sections:
 | **PDF Validation** | Check Google Drive links                             |
 | **Admin**          | Settings and user management _(administrators only)_ |
 
+## Automatic sign-out
+
+myAdmin protects your session on a shared or unattended computer. You don't need to configure anything.
+
+| Situation | What happens |
+| --- | --- |
+| 60 minutes without activity | Five minutes beforehand a dialog appears with a countdown. Choose **Stay signed in** to keep working; without action you are signed out automatically. |
+| Session older than 24 hours | You are signed out even if you were active the whole time. Sign in again afterwards. |
+| Tab closed and reopened later | If you were away longer than 60 minutes you go straight to the login screen — even when the tab was closed all that time. |
+| Entering a trip on your phone | A half-completed trip is kept. After signing in again you see **Draft restored** with your input back in place. |
+
+!!! info "Why automatic sign-out?"
+    A computer that isn't locked is the most common way someone else ends up working with your permissions. Automatic sign-out limits that.
+
+### Sign out everywhere
+
+Lost your device, or suspect someone else is signed in?
+
+1. Click your name in the top right.
+2. Choose **Logout**.
+3. Choose **Log out everywhere** in the dialog.
+
+Every session on all your devices is ended. Choose **This device** if you only want to sign out here.
+
+!!! warning "What automatic sign-out does not do"
+    Signing out ends your sessions, but it cannot undo a login token that has already been stolen. If you suspect your credentials were compromised, choose **Log out everywhere**, change your password and tell your administrator. The activity timestamp kept in your browser can be altered by anyone with access to that browser: it is a hygiene measure, not a security boundary.
+
 ## Tips
 
 - Use the **search function** in the menu to quickly navigate to a module
 - Click the :material-help-circle: icon in the top-right of any page for contextual help
-- Your session expires after a period of inactivity — log in again if that happens
+- After 60 minutes without activity you are signed out automatically — see [Automatic sign-out](#automatic-sign-out)
 
 ## Next step
 
@@ -60,3 +87,4 @@ Now that you're logged in, set up your modules: [Setting Up Modules](onboarding.
 | Can't log in       | Wrong password           | Use "Forgot password" or contact your administrator    |
 | Page won't load    | Network issue            | Check your internet connection and refresh the page    |
 | No modules visible | Insufficient permissions | Contact your administrator for the correct permissions |
+| Signed out unexpectedly | 60 minutes idle, or the session is older than 24 hours | Sign in again. A half-completed trip is waiting on the quick-entry page |
