@@ -69,14 +69,17 @@ ships with its tests (steering `33`/`34`); nothing is "backend first, UI later" 
       still render. `ZZPTripQuick` is **not modified** by this spec (requirements §0.4, R5.12) — if a
       change to it ever looks necessary, stop and re-scope instead.
 - [ ] 5.1 `pages/ZZPDeviceTrips.tsx`: its **own** form (no extraction from `ZZPTripQuick`), reusing only
-      `types/zzpTrips.ts`, the existing GPS reverse-geocode helper, and the previous-end prefill rule
-      fed by the context endpoint (`last_end_address`, `last_end_odometer`, `vehicle.start_odometer`).
+      `types/zzpTrips.ts`, the existing GPS reverse-geocode helper (**To field only**), and the
+      previous-end prefill rule fed by the context endpoint (`last_end_address`, `last_end_odometer`,
+      `vehicle.start_odometer`). Prefill runs on **every open** and again after each successful save
+      (R5.9/R5.10).
 - [ ] 5.2 `services/deviceTripService.ts` + `hooks/useDeviceTripQueue.ts` (token storage, queue with a
       stable `client_uuid`, retry, `401` handling).
 - [ ] 5.3 Route wiring: `'zzp-device'` in `appPages.tsx`, early branch in `App.tsx` **before** the auth
       gate, i18n keys nl + en.
 - [ ] 5.4 Tests: queue/retry, pairing states, `401` recovery, prefill (previous end / no-trips
-      fallback), GPS button present (steering `33`: mock at the service boundary, no network).
+      fallback), GPS button present on **To only** and absent on From, next entry prefilled after a save
+      (steering `33`: mock at the service boundary, no network).
 - [ ] 5.5 Mobile pass: 44 px targets, single screen, dark-theme contrast (`sx={{ color: … }}` for
       ghost/outline buttons — steering `32` standing trap).
 - [ ] 5.6 Confirm the authenticated quick entry is visually and behaviourally unchanged in the browser

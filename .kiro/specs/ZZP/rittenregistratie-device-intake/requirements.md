@@ -49,8 +49,8 @@ everything it composes stay exactly as they are today:
 
 | App behaviour (must stay identical) | Where it lives today | This spec |
 | --- | --- | --- |
-| **GPS** button: reverse-geocodes the current position into the destination | `ZZPTripQuick.tsx:396-443, 560-575` | untouched |
-| **"Start with previous end"**: start address = last trip's end address, start odometer = last `end_odometer`, else the vehicle's `start_odometer` (with the "Vorige: … km (…)" hint) | `ZZPTripQuick.tsx:215-245, 615-625` | untouched |
+| **GPS** button, **destination only** (never on From): reverse-geocodes the current position into the To field | `ZZPTripQuick.tsx:396-443, 560-575` | untouched; the device page gets the same button, same placement |
+| **"Start with previous end"**: From address = previous trip's end address, From odometer = previous `end_odometer`, else the vehicle's `start_odometer` (with the "Vorige: … km (…)" hint). Definition: `ZZP/rittenregistratie` R11 AC 11–14 | `ZZPTripQuick.tsx:215-245, 615-625` | untouched; the device page implements the **same** contract (R4, R5.9) |
 | Route **preset cards** (`zzp_route_presets`, one-tap fill) | `components/zzp/RoutePresetCards.tsx` | untouched |
 | Draft restore ("Concept hersteld") and the idle-draft flow | `Common/app-session-idle` + `hooks/useIdleSessionDraft.ts` | untouched |
 | Gap warnings, validation, category/purpose lists, correction/audit flows in `ZZPTrips` | `ZZPTripQuick.tsx`, `services/zzp_trip_service.py` | untouched |
@@ -186,9 +186,12 @@ entry stays a few taps.
 2. THE response SHALL contain no other vehicle, no trip rows, no other addresses, no client/project
    names and no monetary field.
 3. THE endpoint SHALL be readable with `context:read` scope only, throttled per token.
-4. `last_end_odometer` / `last_end_address` SHALL be the **most recent** trip of that vehicle only, so
-   the device page can reproduce the app's "start with previous end" prefill
-   (`ZZPTripQuick.tsx:215-245`) without reading the ledger.
+4. `last_end_odometer` / `last_end_address` SHALL come from the **one** non-cancelled trip of that
+   vehicle with the **highest `end_odometer`** (mirroring the server's own gap rule,
+   `zzp_trip_query_service.py:244-271` — `ORDER BY end_odometer DESC LIMIT 1`), so the "From" kilometre
+   reading can never move backwards when someone back-dates a trip. WHEN that vehicle has no trips, THE
+   endpoint SHALL return the vehicle's `start_odometer` and `null` for the address.
+5. The endpoint SHALL be `Cache-Control: no-store` (per-device, changes with every save).
 
 ---
 
@@ -214,16 +217,22 @@ a login screen.
    no longer paired", and offer re-pairing.
 8. THE page SHALL meet the existing mobile requirements (44 px targets, single screen, dark-theme
    contrast) and SHALL be translated in **nl + en**.
-9. THE page SHALL offer the same **"start with previous end"** prefill as the app: start address =
-   `last_end_address`, start odometer = `last_end_odometer`, falling back to the vehicle's
-   `start_odometer` when the vehicle has no trips (R4.1, R4.4).
-10. THE page SHALL offer a **GPS** button that reverse-geocodes the current position into the
-    destination, reusing `services/geocodingService.ts` (`reverseGeocode`) as the app does — no new
-    server endpoint (`ZZPTripQuick.tsx:396-443`).
-11. Route **presets** are explicitly **out of scope** for the device page in v1: they are tenant ledger
+9. **On open — every time, before the user types anything** — THE page SHALL read the context (R4) and
+   prefill the **From** fields: From address = `last_end_address`, From odometer = `last_end_odometer`
+   (vehicle `start_odometer` when the vehicle has no trips). The prefill is **re-read on each open**; the
+   page SHALL NOT cache a previous vehicle's reading across sessions and SHALL NOT leave the From fields
+   empty when the context is available.
+10. WHEN a save succeeds, THE page SHALL refresh the context so the **next** entry starts at the new end
+    reading, and SHALL clear the form's destination fields for the next trip.
+11. THE page SHALL offer a **GPS** button on the **destination (To) field only** — never on From: From
+    is "where the last trip ended" (R5.9) and is only ever typed over, exactly like the app
+    (`ZZPTripQuick.tsx:396-443`, one button bound to the end address). It SHALL reuse
+    `services/geocodingService.ts` (`reverseGeocode`) — no new server endpoint, no camera, no location
+    permission request until the button is pressed.
+12. Route **presets** are explicitly **out of scope** for the device page in v1: they are tenant ledger
     rows and would need a read grant the device token does not have. The page SHALL NOT show a disabled
     or broken preset control.
-12. `frontend/src/pages/ZZPTripQuick.tsx` SHALL NOT be modified by this spec, and a regression test
+13. `frontend/src/pages/ZZPTripQuick.tsx` SHALL NOT be modified by this spec, and a regression test
     SHALL assert that it still renders the GPS button, the previous-end prefill and the preset cards
     (steering `33`: mock the service boundary, no network).
 

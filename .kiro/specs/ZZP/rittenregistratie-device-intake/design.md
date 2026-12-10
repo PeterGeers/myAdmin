@@ -149,10 +149,11 @@ Headers: X-Device-Token: zzpd_v1_…
               "trip_categories": ["Zakelijk","Privé","Woon-werk"],
               "trip_purposes": ["Klantbezoek","Vergadering","Materiaal ophalen","Overig"]}}
 ```
-Reads: the token's vehicle row, the vehicle's most recent trip (`MAX(trip_date)`, then `MAX(end_odometer)`
-— end odometer **and** end address, so the phone can mirror the app's "start with previous end" prefill),
-the tenant display name and the `zzp_ritten.*` parameter lists — four bounded, indexed queries; no
-ledger scan and no second vehicle.
+Reads: the token's vehicle row; the vehicle's trip with the highest `end_odometer`
+(`ORDER BY end_odometer DESC LIMIT 1`, the same rule as `detect_gap`,
+`zzp_trip_query_service.py:244-271`) to supply **both** the end odometer and its end address — so the From
+fields can never move backwards after a back-dated entry; the tenant display name and the `zzp_ritten.*`
+parameter lists. Four bounded, indexed queries; no ledger scan, no second vehicle, `Cache-Control: no-store`.
 
 ### 3.3 `POST /api/public/zzp/trips` (device token)
 
@@ -232,7 +233,7 @@ as they are, and a regression test pins them (R5.12). What the device page share
 | Shared | How |
 | --- | --- |
 | Types | `frontend/src/types/zzpTrips.ts` (import only) |
-| GPS reverse geocoding | the existing client-side helper used by `ZZPTripQuick.tsx:396-443`, no new endpoint |
+| GPS reverse geocoding | `services/geocodingService.ts` via the **To field only** (From is the previous trip's end, typed over manually) — the same helper `ZZPTripQuick.tsx:396-443` uses, no new endpoint |
 | Previous-end prefill | the same rule, fed by `last_end_address` / `last_end_odometer` / `vehicle.start_odometer` from R4 |
 | Validation rules | enforced **server-side** by `TripService.create_trip`; the page surfaces the 400 `errors[]` |
 

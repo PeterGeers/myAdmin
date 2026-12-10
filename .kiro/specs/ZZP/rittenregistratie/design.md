@@ -672,6 +672,21 @@ Layout follows the ZZPTimeTracking pattern:
 
 ### 5.3 ZZPTripQuick.tsx (Mobile Quick Entry)
 
+**Prefill contract** (requirements R11 AC 11–14 — the definition, in one place):
+
+| Field | Filled from | Never from |
+| --- | --- | --- |
+| **From address** | the vehicle's previous trip **end address** | GPS |
+| **From odometer** | that trip's **end odometer** (`start_odometer` if the vehicle has no trips) | GPS |
+| **To address** | the user, or the **GPS** button (`reverseGeocode`) | the previous trip |
+
+- "Previous trip" = the vehicle's non-cancelled trip with the **highest `end_odometer`** — the server's own
+  gap rule (`zzp_trip_query_service.py`, `detect_gap`), so a back-dated entry cannot make From go backwards.
+- The prefill runs on **open** and on **vehicle change**, and is skipped when a draft is restored (the
+  draft wins). GPS sits on the **To** field only; From states where the last trip ended.
+- The device page (`ZZP/rittenregistratie-device-intake`) implements the same contract, fed by its context
+  endpoint instead of the trip list.
+
 Minimal, single-screen design:
 
 ```
