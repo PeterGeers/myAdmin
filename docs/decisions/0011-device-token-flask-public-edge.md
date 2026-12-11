@@ -41,9 +41,11 @@ a phone with no session, needing to write into the same ledger.
    and `POST …/trips` (create). Authenticated **only** by the `X-Device-Token` header: never a query
    parameter, cookie or body field. Missing, malformed, unknown, revoked and expired tokens all answer
    **one identical `401`** body — no oracle. Scopes are enforced per route.
-2. **Identity from the credential.** The token resolves tenant, vehicle and label; the request body
-   can never carry them (those keys are refused, not ignored). The row records
-   `created_by = 'device:<label>'`.
+2. **Identity from the credential.** The token resolves tenant, vehicle and label; the body can never
+   carry identity (`administration`, `created_by` are refused, not ignored). It **may** name a vehicle
+   (`vehicle_id`) or the Klant note (`client_name`) — the vehicle only when the token's administration
+   owns it, which the edge checks. The row records `created_by = 'device:<label>'`.
+   *(Amended 2026-12-11: the device posts the same body as the app — see point 8.)*
 3. **Create-only + one read.** No listing, no edits, no export, no delete. Blast radius of a leaked
    credential is "extra rows, reviewable" — never silent edits to tax evidence.
 4. **Idempotent by `client_uuid`.** A phone in a tunnel retries; `UNIQUE(administration, client_uuid)`
@@ -55,9 +57,11 @@ a phone with no session, needing to write into the same ledger.
 7. **Throttled per token and per IP — and the limit is per process.** `shared_limiter` is `memory://`
    and production is a single waitress process, so this is stated as a limitation, not sold as a
    global rate limit. Redis or an edge rule is the follow-up **if replicas appear**.
-8. **The phone renders the app's own screen.** The entry point is the existing Quick Trip screen in
-   **device mode** (`/zzp/device` outside `AuthProvider`; no second form), so the driver keeps the
-   screen they know and there is one form to keep correct.
+8. **The phone renders the app's own screen — the same fields, not a reduced copy.** The driver opens
+   the app's own `/zzp/ritten/quick`; with a device token and no session the page renders there with the
+   device credential (`/zzp/device` redirects). Presets, the Klant field and the vehicle selector render
+   in both modes — parity approved 2026-12-11 — and a test asserts both modes expose the same controls.
+   *(Earlier text said `/zzp/device`, outside `AuthProvider`: the URL moved; the rule stands.)*
 9. **The credential is dropped on a `401`**, and the driver is sent back to the app to pair again.
    Nothing is silently retried with a credential the edge has stopped accepting.
 
@@ -69,8 +73,9 @@ a phone with no session, needing to write into the same ledger.
 - **Why not the SAM edge (ADR 0008's shape)?** It would mean a second writer into MySQL plus an API
   Gateway for rate limiting, to serve a handful of cheap create calls — and it would put trip
   validation in a second place. The Flask plane already owns that logic.
-- **Why reject unknown body keys instead of ignoring them?** Silent acceptance is how a client
-  smuggles a field through and nobody notices until a reviewer asks why a device wrote a client name.
+- **Why reject unknown body keys instead of ignoring them?** Silent acceptance is how a client smuggles
+  a field through. Identity keys stay refused; the fields the screen actually renders (`client_name`,
+  `vehicle_id`) are whitelisted **and** validated, so parity never becomes a free-for-all.
 - **Why the same screen rather than a second page?** Duplicated forms drift; the driver was promised
   "the Quick Trip app". One form, one regression surface.
 - **Why keep the app's idle policy untouched?** A laptop left open in an office is not a phone in a

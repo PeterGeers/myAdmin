@@ -153,6 +153,25 @@ green (Backend Gate included — see 6.1). **Phase 3 next.** The single combined
       `eslint`: 0 errors (warnings identical in kind to the sibling test files); `tsc` clean for the new
       files.
 
+## Phase 4b — parity correction (owner, 2026-12-11)
+
+The device page rendered the same *component* but a **reduced** screen: presets and the Klant field were
+hidden behind a mode flag (my own spec text — R4.4/R5.9/§12 (3) — required that reduction). The owner
+rejected it: *it must be the same code, not two similar versions.* Corrected as approved:
+
+- [x] The page hides **no** field: presets, Klant and the vehicle selector render in both modes. What
+      differs is the data — the edge now returns what the screen renders (`context.route_presets`,
+      `context.vehicles`) and accepts the app's own body (`client_name`, a `vehicle_id` validated to the
+      token's administration). One page, one URL: `/zzp/ritten/quick` (the app's own); `/zzp/device`
+      redirects there. `ZZPDeviceTrips` (the second shell page) is gone; its states moved into the page
+      (`DeviceTripGate`) beside the credential provider (`DeviceModeProvider`).
+- [x] Tests: `ZZPTripQuick.device.test.tsx` asserts the **parity** (both modes expose the same controls)
+      plus the states/queue/uuid rules; backend `test_zzp_device_public_routes.py` covers the context
+      shape and `client_name`/`vehicle_id` acceptance **and** refusal; P1 restated (identity from the
+      token; the vehicle only when the administration owns it).
+- [x] Record corrected with the code: R4.4 + R5.9 + §12 (3), `design.md` §4 rows, ADR 0011 points 2/8,
+      steering 22/30, and the nl+en user docs (which now describe what the screen actually does).
+
 ## Phase 5 — Governance and docs (~0.5 day)
 
 - [x] 5.1 ADR `docs/decisions/0011-device-token-flask-public-edge.md` (filename avoids the

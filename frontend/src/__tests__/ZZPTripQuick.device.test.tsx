@@ -1,11 +1,13 @@
 /**
- * Device-mode tests (B4b — the paired-device edge).
+ * Device-mode + parity tests (B4b — the paired-device edge).
  *
- * The point of this suite: `/zzp/device` renders the **existing** Quick Trip component, so these
- * tests drive the real page through the real shell and assert the three states (unpaired / ready /
- * unpaired-after-401) plus the device-mode behaviours from requirements R5: prefill on open, GPS on
- * **To** only, presets and the app-only Klant field hidden, the offline queue with a manual "send
- * now", and a stable `client_uuid` across a retry.
+ * The point of this suite: the paired phone renders the **same page** as the app (the same component
+ * at the app's own URL), so the tests drive the real page through the real provider and assert that
+ * **the same fields and controls appear in both modes** — presets, Klant, the vehicle selector, the
+ * same inputs — with only the credential differing. A field hidden behind a mode flag fails here.
+ *
+ * Also covered: the three handshake states (unpaired / ready / unpaired-after-401), the prefill from
+ * the scoped context, the offline queue with a manual "send now" and a stable `client_uuid`.
  *
  * Assertions use test ids and the page's hardcoded labels, so the suite does not depend on which
  * language the i18n detector picks in jsdom.
@@ -32,8 +34,9 @@ vi.mock('../services/vehicleService', () => ({ getVehicles: vi.fn() }));
 vi.mock('../services/routePresetService', () => ({ getRoutePresets: vi.fn() }));
 
 import React from 'react';
-import '../i18n'; // real resources for the shell's copy (nl/en) — assertions still use test ids
-import ZZPDeviceTrips from '../pages/ZZPDeviceTrips';
+import '../i18n'; // real resources for the page's copy (nl/en) — assertions still use test ids
+import DeviceModeProvider from '../components/zzp/DeviceModeProvider';
+import ZZPTripQuick from '../pages/ZZPTripQuick';
 import { clearStoredToken, getStoredToken } from '../services/deviceTokenService';
 import {
   DeviceUnpairedError,
@@ -49,8 +52,26 @@ import { render, screen, fireEvent, waitFor, within } from '@/test-utils';
 
 const TOKEN = ['zzpd', 'v1', 'fixture'].join('_');
 
+const PRESETS = [
+  {
+    id: 7,
+    from_address: 'Hoofdstraat 1, Utrecht',
+    to_address: 'Klantlaan 2, Utrecht',
+    default_category: 'Zakelijk',
+    default_purpose: 'Klantbezoek',
+    typical_distance_km: 37,
+    use_count: 9,
+    is_manual: true,
+  },
+];
+
 const CONTEXT: DeviceContext = {
   vehicle: { id: 3, license_plate: 'BUS-01', start_odometer: 128000 },
+  vehicles: [
+    { id: 3, license_plate: 'BUS-01', start_odometer: 128000 },
+    { id: 4, license_plate: 'BUS-02', start_odometer: 90000 },
+  ],
+  route_presets: PRESETS,
   last_end_odometer: 128450,
   last_end_address: 'Hoofdstraat 1, Utrecht',
   tenant_name: 'Testbedrijf BV',
@@ -60,37 +81,33 @@ const CONTEXT: DeviceContext = {
 
 const storedToken = { token: TOKEN, device_token_id: 11, label: 'Van 1', vehicle_id: 3, expires_at: '' };
 
+/** The paired phone: the provider plus the app's own page — exactly what App.tsx renders. */
+const renderDevice = () =>
+  render(
+    <DeviceModeProvider>
+      <ZZPTripQuick />
+    </DeviceModeProvider>,
+  );
+
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
 });
 
-describe('the shell states', () => {
+describe('the paired phone states', () => {
   it('with no token: points at pairing in the app and renders no form', async () => {
     vi.mocked(getStoredToken).mockReturnValue(null);
-    render(<ZZPDeviceTrips />);
+    renderDevice();
 
     expect(await screen.findByTestId('device-unpaired')).toBeInTheDocument();
     expect(screen.queryByText('REGISTREER RIT')).toBeNull();
     expect(getDeviceContext).not.toHaveBeenCalled();
   });
 
-  it('with a token: renders the Quick Trip form for the token’s vehicle', async () => {
-    vi.mocked(getStoredToken).mockReturnValue(storedToken);
-    vi.mocked(getDeviceContext).mockResolvedValue(CONTEXT);
-    render(<ZZPDeviceTrips />);
-
-    expect(await screen.findByTestId('device-vehicle')).toHaveTextContent('BUS-01');
-    expect(screen.getByText('REGISTREER RIT')).toBeInTheDocument();
-    // The edge is the only data source in device mode — the authenticated services are never called.
-    expect(getVehicles).not.toHaveBeenCalled();
-    expect(getRoutePresets).not.toHaveBeenCalled();
-  });
-
   it('when the credential is rejected: forgets it and says the device is not paired', async () => {
     vi.mocked(getStoredToken).mockReturnValue(storedToken);
     vi.mocked(getDeviceContext).mockRejectedValue(new DeviceUnpairedError());
-    render(<ZZPDeviceTrips />);
+    renderDevice();
 
     expect(await screen.findByTestId('device-unpaired')).toBeInTheDocument();
     expect(clearStoredToken).toHaveBeenCalled();
@@ -99,64 +116,73 @@ describe('the shell states', () => {
   it('when the network is down: offers a retry instead of a broken form', async () => {
     vi.mocked(getStoredToken).mockReturnValue(storedToken);
     vi.mocked(getDeviceContext).mockRejectedValue(new Error('NetworkError'));
-    render(<ZZPDeviceTrips />);
+    renderDevice();
 
     expect(await screen.findByTestId('device-error')).toBeInTheDocument();
   });
 });
 
-describe('the form in device mode (R5)', () => {
-  const renderReady = async () => {
-    vi.mocked(getStoredToken).mockReturnValue(storedToken);
-    vi.mocked(getDeviceContext).mockResolvedValue(CONTEXT);
-    render(<ZZPDeviceTrips />);
-    await screen.findByTestId('device-vehicle');
-  };
+/** The paired phone with a valid credential and the same data the app's screen renders. */
+const renderDeviceReady = async () => {
+  vi.mocked(getStoredToken).mockReturnValue(storedToken);
+  vi.mocked(getDeviceContext).mockResolvedValue(CONTEXT);
+  renderDevice();
+  // The form is on screen once the handshake is ready.
+  await screen.findByText('REGISTREER RIT');
+};
+
+describe('parity: the same screen as the app (approved 2026-12-11)', () => {
+  it('renders the same controls as the logged-in page — presets, Klant, the vehicle selector', async () => {
+    await renderDeviceReady();
+
+    // Route presets, the one-tap cards, are here (they come from the context on a paired phone).
+    expect(screen.getByText('Snelkeuze route')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', {
+        name: /Hoofdstraat 1, Utrecht naar Klantlaan 2, Utrecht/,
+      }),
+    ).toBeInTheDocument();
+
+    // The Klant field is here, and it is a real input (not a dead control).
+    const klant = screen.getByLabelText('Klant');
+    expect(klant).toBeInTheDocument();
+    fireEvent.change(klant, { target: { value: 'Acme BV' } });
+    expect((klant as HTMLInputElement).value).toBe('Acme BV');
+
+    // The vehicle selector is here, with every active vehicle of this administration.
+    const select = screen.getByLabelText('Selecteer voertuig') as HTMLSelectElement;
+    expect(select).toBeInTheDocument();
+    expect([...select.options].map((o) => o.value)).toEqual(['3', '4']);
+    expect([...select.options].map((o) => o.textContent?.trim().split(' ')[0])).toEqual([
+      'BUS-01',
+      'BUS-02',
+    ]);
+
+    // The same form fields as the app: From/To, both odometers, category and purpose.
+    expect(screen.getByPlaceholderText('Van')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Naar')).toBeInTheDocument();
+    expect(screen.getByLabelText('Start km-stand')).toBeInTheDocument();
+    expect(screen.getByLabelText('Eind km-stand')).toBeInTheDocument();
+
+    // The edge is the only data source in device mode — the authenticated services are never called.
+    expect(getVehicles).not.toHaveBeenCalled();
+    expect(getRoutePresets).not.toHaveBeenCalled();
+  });
 
   it('prefills From from the context on open — never from GPS', async () => {
-    await renderReady();
+    await renderDeviceReady();
 
-    expect(screen.getByLabelText('Start km-stand')).toHaveValue('128450');
+    await waitFor(() => expect(screen.getByLabelText('Start km-stand')).toHaveValue('128450'));
     expect((screen.getByPlaceholderText('Van') as HTMLInputElement).value).toBe(
       'Hoofdstraat 1, Utrecht',
     );
-  });
-
-  it('shows no presets and no app-only Klant field (no dead controls)', async () => {
-    await renderReady();
-
-    expect(screen.queryByText('Snelkeuze route')).toBeNull();
-    expect(screen.queryByLabelText('Klant')).toBeNull();
-  });
-
-  it('takes the prefill from the context, never from GPS', async () => {
-    // GPS placement itself (To only, never From) is proven for this very component by
-    // ZZPTripQuick.gps.test.tsx, which device mode runs unchanged. What device mode must prove is
-    // that the *prefill* comes from the scoped context read and that nothing GPS-derived runs on
-    // open — so we assert on the wiring rather than re-driving geolocation here.
-    await renderReady();
-
+    // The GPS control is present (same page) but nothing GPS-derived runs on open.
     expect(screen.getByLabelText('GPS-locatie ophalen voor bestemming')).toBeInTheDocument();
     expect(reverseGeocode).not.toHaveBeenCalled();
-    expect((screen.getByPlaceholderText('Van') as HTMLInputElement).value).toBe(
-      'Hoofdstraat 1, Utrecht',
-    );
-    expect(screen.getByLabelText('Start km-stand')).toHaveValue('128450');
   });
 
-  const fillAndSubmit = async () => {
-    fireEvent.change(screen.getByPlaceholderText('Naar'), { target: { value: 'Klant' } });
-    fireEvent.change(screen.getByLabelText('Eind km-stand'), { target: { value: '128487' } });
-    // A Chakra Select renders its `placeholder` as a disabled option, not as a placeholder
-    // attribute — so the purpose is addressed by role. In device mode the vehicle selector is a
-    // read-only line, so the two comboboxes are category and purpose.
-    const combos = screen.getAllByRole('combobox');
-    fireEvent.change(combos[combos.length - 1], { target: { value: 'Klantbezoek' } });
-    fireEvent.click(screen.getByText('REGISTREER RIT'));
-  };
-
-  it('saves through the edge — no client_name — and advances the next entry', async () => {
-    await renderReady();
+  it('saves the same body as the app — with Klant and the selected vehicle', async () => {
+    await renderDeviceReady();
     vi.mocked(createDeviceTrip).mockResolvedValue({
       trip_id: 4711,
       distance_km: 37,
@@ -165,10 +191,12 @@ describe('the form in device mode (R5)', () => {
       warnings: [],
     });
 
-    fireEvent.change(screen.getByPlaceholderText('Naar'), { target: { value: 'Klant' } });
+    fireEvent.change(screen.getByLabelText('Klant'), { target: { value: 'Acme BV' } });
+    fireEvent.change(screen.getByPlaceholderText('Naar'), { target: { value: 'Klantlaan 2' } });
     fireEvent.change(screen.getByLabelText('Eind km-stand'), { target: { value: '128487' } });
+    // Comboboxes in order: vehicle, category, purpose.
     const combos = screen.getAllByRole('combobox');
-    fireEvent.change(combos[combos.length - 1], { target: { value: 'Klantbezoek' } });
+    fireEvent.change(combos[2], { target: { value: 'Klantbezoek' } });
     fireEvent.click(screen.getByText('REGISTREER RIT'));
 
     await waitFor(() => expect(createDeviceTrip).toHaveBeenCalled());
@@ -176,21 +204,35 @@ describe('the form in device mode (R5)', () => {
     expect(token).toBe(TOKEN);
     expect(payload).toMatchObject({
       start_address: 'Hoofdstraat 1, Utrecht',
-      end_address: 'Klant',
+      end_address: 'Klantlaan 2',
       start_odometer: 128450,
       end_odometer: 128487,
       trip_category: 'Zakelijk',
       trip_purpose: 'Klantbezoek',
+      // Parity: the Klant note and the selector's vehicle travel in the body, like in the app.
+      client_name: 'Acme BV',
+      vehicle_id: 3,
     });
     expect(payload.client_uuid).toMatch(/^[0-9a-f-]{36}$/i);
-    // The app-only field is never sent by the device path (the edge refuses it anyway).
-    expect(payload).not.toHaveProperty('client_name');
+    // Identity keys are never part of the body.
+    expect(payload).not.toHaveProperty('administration');
+    expect(payload).not.toHaveProperty('created_by');
     // The next entry starts where this one ended.
     await waitFor(() => expect(screen.getByLabelText('Start km-stand')).toHaveValue('128487'));
   });
+});
+
+describe('the offline queue (R5.6)', () => {
+  const fillAndSubmit = async () => {
+    fireEvent.change(screen.getByPlaceholderText('Naar'), { target: { value: 'Klantlaan 2' } });
+    fireEvent.change(screen.getByLabelText('Eind km-stand'), { target: { value: '128487' } });
+    const combos = screen.getAllByRole('combobox');
+    fireEvent.change(combos[2], { target: { value: 'Klantbezoek' } });
+    fireEvent.click(screen.getByText('REGISTREER RIT'));
+  };
 
   it('queues the entry on a network failure and shows the count plus "send now"', async () => {
-    await renderReady();
+    await renderDeviceReady();
     vi.mocked(createDeviceTrip).mockRejectedValue(new Error('NetworkError'));
 
     await fillAndSubmit();
@@ -203,7 +245,7 @@ describe('the form in device mode (R5)', () => {
   });
 
   it('retries a queued entry with the SAME client_uuid when "send now" is pressed', async () => {
-    await renderReady();
+    await renderDeviceReady();
     vi.mocked(createDeviceTrip).mockRejectedValueOnce(new Error('NetworkError'));
 
     await fillAndSubmit();
@@ -226,7 +268,7 @@ describe('the form in device mode (R5)', () => {
   });
 
   it('drops the credential when a save comes back 401', async () => {
-    await renderReady();
+    await renderDeviceReady();
     vi.mocked(createDeviceTrip).mockRejectedValue(new DeviceUnpairedError());
 
     await fillAndSubmit();
@@ -235,6 +277,3 @@ describe('the form in device mode (R5)', () => {
     expect(clearStoredToken).toHaveBeenCalled();
   });
 });
-
-
-

@@ -153,9 +153,13 @@ class TestDeviceContext:
         assert response.status_code == 200
 
         payload = response.get_json()["data"]
-        # Exactly these keys — nothing about other vehicles, trips or money (R3.3).
+        # Exactly these keys — what the app's own screen renders (R3.3), no trip rows, no money.
+        # `vehicles` + `route_presets` are the parity addition (approved 2026-12-11): the selector's
+        # options and the one-tap cards, both scoped to the token's administration.
         assert set(payload) == {
             "vehicle",
+            "vehicles",
+            "route_presets",
             "last_end_odometer",
             "last_end_address",
             "tenant_name",
@@ -169,11 +173,31 @@ class TestDeviceContext:
         assert payload["tenant_name"] == "Testbedrijf BV"
         assert payload["trip_categories"] == ["Zakelijk", "Privé"]
 
-        # Bounded, and every tenant read scoped to the token's own tenant.
-        assert 3 <= len(calls) <= 5
+        # The selector's options — the same shape the app's vehicle list uses, and active-only.
+        assert payload["vehicles"] == [
+            {"id": VEHICLE_ID, "license_plate": "BUS-01", "start_odometer": 128000}
+        ]
+        vehicle_reads = [sql for sql, _ in calls if "FROM zzp_vehicles" in sql]
+        assert len(vehicle_reads) == 2  # the token's vehicle + the selector's options
+        for sql in vehicle_reads:
+            assert "administration = %s" in sql
+        # Only the selector's options filter on `is_active` — the token's own vehicle is by id.
+        assert len([sql for sql in vehicle_reads if "is_active = TRUE" in sql]) == 1
+
+        # Route presets come from the app's own service (same tenant-scoped query shape).
+        assert payload["route_presets"] == []
+        preset_reads = [sql for sql, _ in calls if "FROM zzp_route_presets" in sql]
+        assert len(preset_reads) == 2  # auto-learned (top X) + manual
+        for sql in preset_reads:
+            assert "administration = %s" in sql
+
+        # Bounded, and every read that touches tenant data scoped to the token's own tenant.
+        assert 5 <= len(calls) <= 9
         for sql, params in calls:
             if "FROM zzp_device_tokens" in sql:
                 continue  # keyed by the token hash, not by the tenant
+            if "parameters" in sql:
+                continue  # config lookup by name (+ tenant), not tenant rows
             assert params and params[0] == TENANT, sql
 
         assert response.headers["Cache-Control"] == "no-store"
@@ -345,11 +369,15 @@ class TestDeviceCreate:
         assert response.status_code == 200
         assert response.get_json()["duplicate"] is True
 
-    def test_protected_and_unknown_keys_are_refused(self, client):
+    def test_identity_keys_and_unknown_fields_are_refused(self, client):
+        """`administration`/`created_by`/`project_name` are never read from the body — nor is any
+        field the edge does not know. Parity added `client_name` + `vehicle_id` to the whitelist
+        (see below), so the refused set is now the identity keys and anything unknown."""
         for extra in (
-            {"client_name": "Acme"},
             {"project_name": "X"},
             {"administration": "Other"},
+            {"created_by": "device:someone"},
+            {"trip_distance_km": 12},
         ):
             response, service, _ = _post(client, payload={**VALID_TRIP, **extra})
             assert response.status_code == 400
@@ -357,6 +385,48 @@ class TestDeviceCreate:
             assert body["code"] == "VALIDATION_FAILED"
             assert body["errors"] == sorted(extra)
             service.create_trip.assert_not_called()
+
+    def test_client_name_and_vehicle_id_follow_the_app(self, client):
+        """The device posts the app's own body: the Klant field and the selector's vehicle are
+        accepted, and the vehicle is checked against the token's administration (below)."""
+        calls = []
+        response, service, _ = _post(
+            client,
+            db=_db(vehicles=[{"id": VEHICLE_ID}], calls=calls),
+            payload={**VALID_TRIP, "client_name": "Acme BV", "vehicle_id": VEHICLE_ID},
+        )
+        assert response.status_code == 201
+        sent = service.create_trip.call_args.args[1]
+        assert sent["client_name"] == "Acme BV"
+        assert sent["vehicle_id"] == VEHICLE_ID
+        # The ownership check is scoped to the token's tenant and to active vehicles.
+        ownership = [
+            (sql, params)
+            for sql, params in calls
+            if "FROM zzp_vehicles" in sql
+            and "WHERE administration = %s AND id = %s" in sql
+        ]
+        assert len(ownership) == 1
+        assert ownership[0][1] == (TENANT, VEHICLE_ID)
+
+    def test_vehicle_of_another_administration_is_refused(self, client):
+        """A body-supplied vehicle that the token's administration does not own never becomes a write."""
+        response, service, _ = _post(
+            client,
+            db=_db(vehicles=[]),
+            payload={**VALID_TRIP, "vehicle_id": 999},
+        )
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "VALIDATION_FAILED"
+        service.create_trip.assert_not_called()
+
+    def test_vehicle_without_the_token_falls_back_to_the_tokens_vehicle(self, client):
+        """Older clients (and the offline queue) send no vehicle at all: the token's vehicle applies."""
+        response, service, _ = _post(client, payload={**VALID_TRIP})
+        assert response.status_code == 201
+        sent = service.create_trip.call_args.args[1]
+        assert sent["vehicle_id"] == DEVICE_ROW["vehicle_id"]
+        assert "administration" not in sent
 
     def test_body_over_the_cap_never_reaches_the_parser(self, client):
         """Property P4: a >8 KiB body is refused before json.loads ever runs."""

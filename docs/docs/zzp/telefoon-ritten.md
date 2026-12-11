@@ -5,7 +5,7 @@
 ## Overzicht
 
 Op een **gekoppeld apparaat** opent hetzelfde invulscherm als de [Snelle Invoer](snelle-invoer.md), maar
-op een eigen adres (`/zzp/device`). Je hoeft daar niet in te loggen: het apparaat gebruikt zijn eigen
+op hetzelfde adres als in de app, `/zzp/ritten/quick`. Je hoeft daar niet in te loggen: het apparaat gebruikt zijn eigen
 toegangssleutel — zie [Apparaten koppelen](apparaten.md). Daardoor kun je ritten blijven vastleggen als je
 sessie in de app is verlopen, precies wanneer je onderweg bent.
 
@@ -46,7 +46,7 @@ ze opnieuw in.
 1. Open op de gekoppelde telefoon:
 
     ```
-    https://[jouw-domein]/zzp/device
+    https://[jouw-domein]/zzp/ritten/quick
     ```
 
 2. Zet het adres op je beginscherm (iOS: **Zet op beginscherm** via het deel-icoon; Android:
@@ -66,8 +66,9 @@ ze opnieuw in.
 3. Vul de **eindtellerstand** in (lees die af van je dashboard) en kies de **categorie**.
 4. Bevestig. De rit staat direct in je rittenregistratie.
 
-!!! tip "Klant of project koppelen?"
-    Dat doe je in de app; dit scherm is bedoeld voor het vastleggen van ritten onderweg.
+!!! tip "Klant en projecten"
+    De **Klant**-notitie vul je ook hier in (die gaat mee met de rit). Een **project** koppelen doe je in
+    de app.
 
 ## Geen bereik? De rit wacht op je toestel
 
@@ -86,9 +87,9 @@ bewaard en wordt hij automatisch verzonden zodra er weer verbinding is.
 
 | Kan wel | Kan niet |
 | --- | --- |
-| Ritten vastleggen, ook zonder bereik | Klant of project koppelen |
-| Van/tellerstand voorvullen, categorie, reisdoel, presets | Ritten bekijken, wijzigen of verwijderen |
-| GPS voor het naar-adres | Rapporten, export of facturen |
+| Ritten vastleggen, ook zonder bereik | Een project koppelen |
+| Route-presets, categorie, reisdoel en Klant invullen | Ritten bekijken, wijzigen of verwijderen |
+| Van/tellerstand voorvullen, GPS voor het naar-adres | Rapporten, export of facturen |
 
 ## Koppeling ingetrokken of verlopen
 

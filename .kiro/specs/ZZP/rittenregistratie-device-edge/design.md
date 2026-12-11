@@ -84,14 +84,15 @@ No second form is written; the server edge is identical either way.
 | --- | --- |
 | `pages/ZZPDeviceTrips.tsx` | the **route shell**: outside `AuthProvider`, decides the state (no token → point at pairing; token → render the form; `401` → drop the token) |
 | `hooks/useDeviceMode.ts` | `isDeviceMode` = *token present **and** no session*; exposes the device context/categories, the create call and the queue to the shared component |
-| `pages/ZZPTripQuick.tsx` | **gains a mode branch only.** Logged-in path byte-identical; in device mode the data/actions come from the device hooks, presets/import-export are hidden, and a "send now"/queue chip is shown |
+| `pages/ZZPTripQuick.tsx` | **one page, both modes.** Logged-in path byte-identical; in device mode the *data/actions* come from the device hooks while the rendered fields/controls are the same (presets, Klant, vehicle selector included), plus a "send now"/queue chip |
 | `services/deviceTripService.ts` | `getDeviceContext`, `createDeviceTrip` (sends `X-Device-Token`) |
 | `hooks/useDeviceTripQueue.ts` | localStorage queue, stable `client_uuid`, retry, `401` handling |
-| `appPages.tsx` / `App.tsx` | `'zzp-device'` + an early branch **before** `AuthProvider` |
+| `appPages.tsx` / `App.tsx` | the app's own `/zzp/ritten/quick` path; `AppContent` renders the same page with the device credential when there is **no session** (`/zzp/device` redirects there) |
 
 Shares with the app: `types/zzpTrips.ts`, `services/geocodingService.ts` (GPS on **To** only), the
-prefill rule and the server-side validation. Lacks, deliberately: presets, corrections, import/export,
-client/project name, draft restore (the offline queue replaces it).
+prefill rule, the rendered form **including** presets/Klant/vehicle selector, and the server-side
+validation. Lacks, deliberately: corrections, import/export, `project_name`, draft restore (the offline
+queue replaces it). *(Amended 2026-12-11: presets + Klant are part of the device form.)*
 
 ## 5. Security
 

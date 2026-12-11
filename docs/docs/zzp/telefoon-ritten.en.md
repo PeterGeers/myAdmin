@@ -5,7 +5,7 @@
 ## Overview
 
 On a **paired device** the same form as the [Quick entry](snelle-invoer.md) screen opens, but at its own
-address (`/zzp/device`). You do not sign in there: the device uses its own access key — see
+address as in the app, `/zzp/ritten/quick`. You do not sign in there: the device uses its own access key — see
 [Pairing devices](apparaten.md). That is what lets you keep recording trips after your app session has
 expired, which is exactly when you are on the road.
 
@@ -45,7 +45,7 @@ Whatever was already sent stays in your records.
 1. Open on the paired phone:
 
     ```
-    https://[your-domain]/zzp/device
+    https://[your-domain]/zzp/ritten/quick
     ```
 
 2. Add it to your home screen (iOS: **Add to Home Screen** via the share icon; Android: **Add to Home
@@ -65,8 +65,9 @@ Whatever was already sent stays in your records.
 3. Fill in the **end odometer** (read it off your dashboard) and choose the **category**.
 4. Confirm. The trip is in your trip log immediately.
 
-!!! tip "Linking a client or project?"
-    You do that in the app; this screen is for recording trips on the road.
+!!! tip "Clients and projects"
+    The **Klant** note can be filled in here too (it travels with the trip). Linking a **project** is
+    done in the app.
 
 ## No signal? The trip waits on your device
 
@@ -85,9 +86,9 @@ automatically as soon as there is a connection again.
 
 | Can | Cannot |
 | --- | --- |
-| Record trips, even without a connection | Link a client or project |
-| Prefill from/odometer, category, purpose, presets | View, edit or delete trips |
-| GPS for the to-address | Reports, export or invoices |
+| Record trips, even without a connection | Link a project |
+| Route presets, category, purpose and the Klant note | View, edit or delete trips |
+| Prefill from/odometer, GPS for the to-address | Reports, export or invoices |
 
 ## Pairing revoked or expired
 
