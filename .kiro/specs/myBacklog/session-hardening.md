@@ -201,7 +201,7 @@ exception to ADR 0004's verified-only rule → **its own ADR** (steering `44` co
 | **B2** pairing flow | pair once from the authenticated app → mint the device token (QR / short code) → phone stores it; login-free thereafter | **recommended onboarding for B1** |
 | **B3** long-lived Cognito client | separate public app client with a long refresh token | **reject** — a full user session (all routes, module/role surface), no narrow scope, needs a user identity for a possibly-shared phone, reintroduces the 30-day persistence A1 removes |
 | **B4a** SAM intake → MySQL | new SAM store + delivery/sync pipeline into `zzp_trips` | **rejected** with the SAM decision (§C.4.6) and by rule 5a |
-| **B4b** token-less **Flask** edge | new public route writing MySQL through the existing `TripService` | **recommended for v1** |
+| **B4b** token-less **Flask** edge | new public route writing MySQL through the existing `TripService` | **recommended for v1** — **spec started 2026-12-10**: `.kiro/specs/ZZP/rittenregistratie-device-edge/` |
 
 **Minimum server surface.**
 
