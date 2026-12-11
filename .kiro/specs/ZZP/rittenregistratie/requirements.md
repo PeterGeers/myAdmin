@@ -247,9 +247,20 @@ _Replaced by Requirement 11 (Mobile-Optimized Quick Entry). The `/Ritten/quick` 
    defined in AC 11–14 (start odometer **and** start address)
 5. THE quick-entry view SHALL support "Start Rit" / "Stop Rit" workflow: tap start (captures time), drive, tap stop (captures time + enter end odometer)
 6. THE quick-entry view SHALL NOT display the full application sidebar/navigation; only a minimal header with back button
-7. THE system SHALL support "Add to Home Screen" (PWA manifest) so the quick-entry URL can be saved as a phone app icon
+7. THE system SHALL support "Add to Home Screen" (PWA manifest) so the quick-entry URL can be saved as a
+   phone app icon. **Amendment (B4b, 2026-12-11).** A **paired phone** SHALL reach this same quick-entry
+   screen in **device mode** at `/zzp/device` with no session — the second home-screen entry point, beside
+   the signed-in PWA route. There is one screen and one form, not two; the PWA manifest requirement for the
+   signed-in route is unchanged.
 8. THE system SHALL use responsive Chakra UI design — the same React app, no separate codebase
-9. THE system SHALL retain full Cognito authentication on mobile (persistent session)
+9. THE system SHALL retain full Cognito authentication on mobile (persistent session). **Amendment (B4b,
+   2026-12-11).** "Persistent" IS the A1 idle policy and SHALL NOT be relaxed for mobile: the signed-in app
+   still signs out after 60 minutes idle, with a 24-hour absolute ceiling
+   (`Common/app-session-idle`). WHEN a driver must
+   keep recording past that, the paired phone SHALL instead write through the public device edge
+   (`POST /api/public/zzp/trips`) authenticated by the device credential (`zzp_device_tokens`, B2), with
+   `source='device'` on the row and idempotency by `client_uuid`. The device path carries no Cognito session
+   and no refresh token.
 10. THE quick-entry view SHALL default to the most recently used vehicle if the tenant has multiple vehicles
 11. **From-field prefill (definition).** WHEN the quick-entry view opens, or the vehicle changes, and no
     draft is being resumed, THE view SHALL prefill: **From address** = the previous trip's end address,

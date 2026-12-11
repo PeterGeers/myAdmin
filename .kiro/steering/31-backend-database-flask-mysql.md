@@ -61,6 +61,26 @@ idempotency comes from that tracking, NOT SQL syntax. **MySQL 9.4 supports no `I
 `IF EXISTS` on `CREATE INDEX` / `DROP INDEX`** — use plain `CREATE INDEX idx_name ON t (cols)` and
 `DROP INDEX idx_name ON t`. Run command + environments → `#database` skill.
 
+## Public / device writes (ADR 0011)
+
+- The paired-device edge writes through the **same service layer** as the app
+  (`TripService.create_trip(…)`), never raw SQL in a route. Mark the row: `source='device'` and
+  `created_by='device:<label>'` — a reviewer must be able to tell a device write from an app write.
+- `client_uuid` is the replay guard: `UNIQUE(administration, client_uuid)`. A phone retries after a
+  tunnel; the edge answers `200` with the same `trip_id`. Do not drop that index — it is what makes
+  retrying safe — and do not reuse a uuid for a different payload.
+- `zzp_trip_audit.action` is an **ENUM**. A new action (e.g. `device_create`) is added by *appending* a
+  value in the `MODIFY COLUMN … ENUM(...)` list, never by reordering or removing: reordering silently
+  relabels history. The append is instant (metadata only) on MySQL 9.4.
+- These feature schema changes ship as an **idempotent script** in
+  `backend/scripts/database/apply_*_migration.py` with a numbered entry in
+  `backend/scripts/database/SCHEMA_CHANGES.md`; apply to local Docker MySQL first, and to production
+  only inside the promote window (`#database` skill + the feature runbook).
+- Rate limiting is **per process** (`shared_limiter`: `Limiter(..., storage_uri="memory://")`).
+  Correct as a burst guard for one waitress process — **not** a global quota. If the app ever runs
+  more than one process, move the storage to Redis or push the limit to the edge; until then, do not
+  document it as a global limit.
+
 ## Core rules
 
 - Parameterized queries: always `%s`, never f-string interpolation. Tables `snake_case`, views

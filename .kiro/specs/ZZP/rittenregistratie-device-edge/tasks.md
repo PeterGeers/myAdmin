@@ -155,13 +155,14 @@ green (Backend Gate included — see 6.1). **Phase 3 next.** The single combined
 
 ## Phase 5 — Governance and docs (~0.5 day)
 
-- [ ] 5.1 ADR `docs/decisions/0011-device-credential-flask-public-edge.md`.
-- [ ] 5.2 `ZZP/rittenregistratie` R11 AC 7 / AC 9 amended (the **Quick Trip screen in device mode** is the
+- [x] 5.1 ADR `docs/decisions/0011-device-token-flask-public-edge.md` (filename avoids the
+      `.gitignore` secret-hygiene rule `**/*credential*`; the ADR is titled *device credential*).
+- [x] 5.2 `ZZP/rittenregistratie` R11 AC 7 / AC 9 amended (the **Quick Trip screen in device mode** is the
       mobile entry point; the app keeps the idle policy).
-- [ ] 5.3 Steering `22` (device-credential surface), `30`/`31` (public route family + per-process throttle).
-- [ ] 5.4 End-user docs nl + en: record a trip on the paired phone, offline behaviour, what a revoked
+- [x] 5.3 Steering `22` (device-credential surface), `30`/`31` (public route family + per-process throttle).
+- [x] 5.4 End-user docs nl + en: record a trip on the paired phone, offline behaviour, what a revoked
       device does to a queued entry.
-- [ ] 5.5 Runbook section: identify device trips (`source='device'`), revoke mid-shift, queued entries.
+- [x] 5.5 Runbook section: identify device trips (`source='device'`), revoke mid-shift, queued entries.
 
 ## Phase 6 — Delivery (steering `43`)
 

@@ -66,8 +66,9 @@ A token is only exposed if it left the browser (device handed over, backup, scre
 1. Revoke (§1). The old token fails verification immediately; nothing else has to change.
 2. Re-pair the device from the app on that device — the new pairing takes the vehicle's active slot, the
    revoked row stays as history.
-3. Check whether anything was written with it. In B2 the credential has **no consumer**, so nothing can be
-   written. Once the paired-device intake (B4b) ships, review that path's rows for the prefix.
+3. Check what was written with it. The credential now **has a consumer** (B4b — see §6): list the trips the
+   device created (the audit rows carry `created_by = 'device:<label>'`, so the writer is identifiable even
+   after the token row is revoked) and decide with the owner whether they are legitimate.
 
 ## 4. Force expiry (planned rotation)
 
@@ -90,9 +91,72 @@ The next call fails verification and the user must pair again. Equivalent to rev
 - Rollback: `DROP TABLE zzp_device_tokens;` — safe at any time; no other feature reads the table, and the
   routes fail closed (`500`) rather than silently allowing access.
 
-## 6. What this runbook does NOT cover
+## 6. Device trips (B4b) — identify, review, revoke mid-shift
+
+Device writes are ordinary `zzp_trips` rows, marked so they can be told apart.
+
+**Which trips came from a paired phone at <TENANT>?**
+
+```bash
+backend/scripts/railway-db.sh -q \  "SELECT id, vehicle_id, trip_date, created_by, created_at
+     FROM zzp_trips
+    WHERE administration = '<TENANT>' AND source = 'device'
+      AND trip_date >= '<YYYY-MM-DD>'
+    ORDER BY created_at DESC"
+```
+
+**Who wrote with a given device?** (works after the token row is revoked — the label is on the trip):
+
+```bash
+backend/scripts/railway-db.sh -q \  "SELECT id, vehicle_id, trip_date, created_at
+     FROM zzp_trips
+    WHERE administration = '<TENANT>' AND created_by = 'device:<LABEL>'"
+```
+
+**The audit trail.** Device creates use their own action, so a reviewer can separate them from in-app
+edits:
+
+```bash
+backend/scripts/railway-db.sh -q \  "SELECT trip_id, changed_at, changed_by, notes
+     FROM zzp_trip_audit
+    WHERE administration = '<TENANT>' AND action = 'device_create'
+    ORDER BY changed_at DESC LIMIT 50"
+```
+
+**Did a retry double-book?** It cannot: `UNIQUE(administration, client_uuid)` plus the edge's replay probe.
+Confirm with — the result must be empty:
+
+```bash
+backend/scripts/railway-db.sh -q \  "SELECT client_uuid, COUNT(*) AS n
+     FROM zzp_trips
+    WHERE administration = '<TENANT>' AND client_uuid IS NOT NULL
+    GROUP BY client_uuid HAVING n > 1"
+```
+
+**A trip the phone still claims is queued.** Queued entries live in the phone's browser storage — nothing
+server-side to clean. When the device sends again (after re-pairing) it uses the **same** `client_uuid`, so a
+row that already landed is answered `200 duplicate` and no second row appears. To settle a dispute, look the
+uuid up (`WHERE client_uuid = '<UUID>'`): a row present means the trip did arrive.
+
+**Revoking mid-shift.** Revoking during a working day is safe and expected: the device's next send gets the
+identical `401`, the driver re-pairs in the app, and the queue then flushes with its original `client_uuid`s
+— no duplicates, no lost kilometres. Tell the driver to re-pair rather than re-enter trips by hand.
+
+**Rate limits are per process.** `shared_limiter` is `memory://`: `DEVICE_CREATE_RATE_LIMIT`
+(`120 per hour;20 per minute`, env-overridable) and `DEVICE_CONTEXT_RATE_LIMIT` (`120 per hour`) count per
+token (falling back to client IP — `device_rate_key`). With more than one process the effective ceiling
+multiplies; a global limit needs Redis or an edge rule.
+
+**Schema/rollback for the device columns.** Applied by `apply_zzp_trip_device_columns_migration.py`
+(`client_uuid`, `source`, `uq_trip_client_uuid`, and `device_create` appended to the
+`zzp_trip_audit.action` ENUM). Rollback drops the index + columns and the ENUM **loses only the appended
+value** — rows already written by devices keep `source='device'` only if the column is kept, so prefer
+*not* rolling back when device rows exist.
+
+## 7. What this runbook does NOT cover
 
 - Slower/expired Cognito sessions, "log out everywhere" — see the session-hardening A1 work
   (`Common/app-session-idle`).
-- Login-free trip writing and its rate limits — that is **B4b**, a separate spec with its own runbook
+- The device edge's application behaviour (`/api/public/zzp/*`, its scopes and the device-mode screen) —
+  see `.kiro/specs/ZZP/rittenregistratie-device-edge/` (B4b) and ADR 0011.
   section once it ships.

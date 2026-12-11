@@ -139,7 +139,8 @@ favour of this narrower guarantee: the logged-in screen's behaviour is frozen an
 
 ## 8. R7 — Governance
 
-1. A new ADR `docs/decisions/0011-device-credential-flask-public-edge.md` SHALL record the second
+1. A new ADR `docs/decisions/0011-device-token-flask-public-edge.md` (the filename cannot contain
+   *credential*: `.gitignore` ignores `**/*credential*` for secret hygiene) SHALL record the second
    exception to ADR 0004's verified-JWT-only rule and the create-only scope.
 2. `ZZP/rittenregistratie` R11 AC 7 / AC 9 SHALL be amended: the mobile entry point is the **Quick Trip
    screen in device mode**, and the authenticated app keeps the idle policy.
