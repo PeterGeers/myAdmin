@@ -84,7 +84,9 @@
       session-hardening programme (owner, 2026-12-10): accumulate on `test`, run the FTS there, and let
       the one promote PR ship it together with A1/A2-client. Archive this spec only **after** that
       promote has shipped: `Complete`, `.config.kiro` `status: done`, move under `ZZP/_archive/`,
-      update the ZZP area README and session-hardening §B.2.
+      update the ZZP area README and session-hardening §B.2. **Gate met 2026-12-11:** Full Test Suite run
+      **48862588511** at `2a342d55` (the #370 merge) — Frontend, SAM, Backend Full and Backend Lint all
+      green. What is left is the **owner-run** `test → main` PR (6.2 runs inside that window).
 
 ## Gates per phase
 
