@@ -52,7 +52,7 @@
         "timestamp": 1791142809501
       }
     ],
-    "**H4. Migrate the env-isolation tests off the dead `TEST_MODE`/`TEST_DB_NAME`/`testfinance` contract to the `APP_ENV`/`finance` model (4 failing tests: G2).** [M] — CI-blocking (part of the 17 backend failures); **new** this cycle, unrelated to the DB-mock cluster.": [
+    "**H4. Migrate the env-isolation tests off the dead `TEST_MODE`/`TEST_DB_NAME` contract to the `APP_ENV`/`finance` model (4 failing tests: G2).** [M] — CI-blocking (part of the 17 backend failures); **new** this cycle, unrelated to the DB-mock cluster.": [
       {
         "executionId": "167f3301-0713-4311-b845-e238170ef7c1",
         "chatSessionId": "sess_dfcad6e0-9946-4f1d-9842-fcc1e381d404",

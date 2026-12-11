@@ -26,7 +26,7 @@ The myAdmin project suffers from chronic test instability: unit tests connect to
 
 1. WHEN the Test_Health_Scanner is executed against the backend test directory, THE Test_Health_Scanner SHALL analyze each test file and produce a report listing detected anti-patterns per file
 2. WHEN a unit test file contains a direct import of `mysql.connector` or calls `mysql.connector.connect` without a mock context, THE Mock_Violation_Detector SHALL flag that file as having a database mock violation
-3. WHEN a unit test file references environment variables that point to real databases (e.g., `testfinance`) without using `patch.dict`, THE Mock_Violation_Detector SHALL flag that file as having an environment isolation violation
+3. WHEN a unit test file references environment variables that point to real databases (e.g., `finance`) without using `patch.dict`, THE Mock_Violation_Detector SHALL flag that file as having an environment isolation violation
 4. WHEN the Test_Health_Scanner completes analysis, THE Test_Health_Scanner SHALL categorize each detected issue by severity: critical (test hits real resources), high (test broken by code change), medium (flaky/environment-dependent), low (style or marker issues)
 5. WHEN the Test_Health_Scanner is executed, THE Test_Health_Scanner SHALL output a machine-readable JSON report and a human-readable summary to the console
 

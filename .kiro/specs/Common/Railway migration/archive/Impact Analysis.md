@@ -17,7 +17,7 @@ Railway.app is a modern Platform-as-a-Service (PaaS) that would enable myAdmin t
 │  Development & Testing: LOCAL (Docker Compose)          │
 │  - Keep existing docker-compose.yml                     │
 │  - Keep TEST_MODE flag                                  │
-│  - Keep local testfinance database                      │
+│  - Keep local test database                             │
 │  - Zero changes to development workflow                 │
 └─────────────────────────────────────────────────────────┘
                           ↓
@@ -504,13 +504,13 @@ The application now has enterprise-grade authentication and authorization, makin
 
 ### 4.2 Testing Environment
 
-**Current**: TEST_MODE flag in .env with local testfinance database
+**Current**: TEST_MODE flag in .env with local test database
 **Proposed**: **KEEP LOCAL** - No changes required
 
 **Strategy**: Continue using local test environment
 
 - Keep `TEST_MODE=true` for local testing
-- Keep local `testfinance` database
+- Keep the local test database
 - Test all changes locally before deploying to Railway
 
 **Impact**: **ZERO** - Testing workflow unchanged
@@ -523,8 +523,8 @@ The application now has enterprise-grade authentication and authorization, makin
 **Hybrid Strategy**:
 
 ```
-Development → Local Docker Compose (testfinance)
-Testing     → Local Docker Compose (testfinance)
+Development → Local Docker Compose (local schema)
+Testing     → Local Docker Compose (local schema)
 Production  → Railway (managed MySQL)
 ```
 
@@ -683,7 +683,7 @@ bucket = client.bucket('myadmin-reports')
 2. ✅ Create Railway MySQL service
 3. ✅ Import production data to Railway MySQL
 4. ✅ Verify data integrity
-5. ✅ Keep local databases unchanged (finance, testfinance)
+5. ✅ Keep local databases unchanged (finance)
 
 **Note**: Cognito manages users - no users table needed in MySQL
 
@@ -2426,7 +2426,7 @@ CREATE TABLE tenant_features (
 ### What Stays Local (Unchanged)
 
 - ✅ Development environment (Docker Compose)
-- ✅ Test environment (TEST_MODE=true, testfinance database)
+- ✅ Test environment (TEST_MODE=true, a local Docker database)
 - ✅ Local docker-compose.yml file
 - ✅ Local .env configuration
 - ✅ Development workflow

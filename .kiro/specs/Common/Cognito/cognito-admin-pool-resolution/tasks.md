@@ -26,7 +26,7 @@ The plan follows the exploratory bugfix order strictly:
 **Test execution (workspace steering):**
 `cd backend && source .venv/bin/activate && pytest ...`. Unit/PBT tests use the
 isolation fixtures (`mock_env`, `mock_cognito`) — no real Cognito or MySQL. Use
-`TEST_MODE=true` / `testfinance` only where a task actually touches a DB. Judge success
+`TEST_MODE=true` / local Docker only where a task actually touches a DB. Judge success
 from pytest output only; do NOT use diagnostics tooling.
 
 **Registry configs used by tests:**
@@ -251,7 +251,7 @@ preservation re-run (5) depend on the migration being complete; the final checkp
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
 
 - [x] 6. Checkpoint - full backend suite green and no direct legacy reads in admin paths
-  - Run the full backend suite: `cd backend && source .venv/bin/activate && pytest` (use `TEST_MODE=true` / `testfinance` for any DB-touching tests per steering). Confirm green.
+  - Run the full backend suite: `cd backend && source .venv/bin/activate && pytest` (the schema is always `finance`; `TEST_MODE` now only selects the Google-Drive folder). Confirm green.
   - Run a fresh sweep: `grep -rn "COGNITO_USER_POOL_ID" backend/src` and confirm no admin-op file reads it directly — the ONLY remaining read is `backend/src/auth/cognito_utils.py` (validation fallback, intentionally preserved).
   - Do NOT use diagnostics tooling; judge success from pytest output and grep output only.
   - Ensure all tests pass; ask the user if questions arise.

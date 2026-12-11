@@ -613,7 +613,7 @@
         "timestamp": 1790966876547
       }
     ],
-    "12.2 Remove `TEST_DB_NAME`/`testfinance` switching logic": [
+    "12.2 Remove `TEST_DB_NAME` switching logic": [
       {
         "executionId": "0c40600c-5d8d-40ce-9b3f-5bf4e56602e6",
         "chatSessionId": "sess_cad4e259-23b5-464a-bbdd-36b454ff9ba8",
@@ -813,7 +813,7 @@
         "timestamp": 1790952387822
       }
     ],
-    "16.4 Remove `mutaties_test`/`testfinance` table/schema switches": [
+    "16.4 Remove `mutaties_test` table/schema switches": [
       {
         "executionId": "0c40600c-5d8d-40ce-9b3f-5bf4e56602e6",
         "chatSessionId": "sess_cad4e259-23b5-464a-bbdd-36b454ff9ba8",

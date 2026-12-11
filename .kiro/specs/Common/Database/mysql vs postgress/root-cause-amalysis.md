@@ -17,7 +17,7 @@
 | Tables             | ~40+ tables with foreign keys and indexes                                        |
 | Views              | 15+ views with complex joins and JSON operations                                 |
 | Migration scripts  | 50+ SQL/Python scripts in `backend/scripts/database/`                            |
-| Test database      | Separate `testfinance` database, same MySQL instance                             |
+| Test database      | Separate test schema, same MySQL instance (since retired)                             |
 | Infrastructure     | Docker Compose (local), Railway (production)                                     |
 | Terraform          | AWS Cognito + SNS only — **no database in Terraform**                            |
 | Backup             | MySQL dump in `scripts/CICD/backups/`                                            |

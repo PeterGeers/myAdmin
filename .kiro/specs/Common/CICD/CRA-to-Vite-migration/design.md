@@ -313,7 +313,7 @@ if (typeof global.fetch === "undefined") {
       json: () =>
         Promise.resolve({
           mode: "Test",
-          database: "testfinance",
+          database: "finance",
           folder: "testFacturen",
         }),
     } as Response),

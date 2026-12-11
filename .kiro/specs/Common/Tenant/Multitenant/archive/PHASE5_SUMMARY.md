@@ -4,7 +4,7 @@
 
 **Date**: 2026-01-25  
 **Test Results**: **20/20 tests passing** (100%)  
-**Test Database**: `testfinance` created successfully
+**Test Database**: a separate test schema was created (since retired)
 
 ---
 
@@ -130,10 +130,10 @@ tests/integration/test_multitenant_phase5.py::TestMultiTenantPhase5::test_lowerc
 ### Database Setup
 
 - `backend/scripts/setup_test_database.py` - Automated test database creation (fixed for views)
-- `backend/sql/create_testfinance_database.sql` - SQL script with stored procedure
-- `backend/scripts/create_testfinance_db.ps1` - PowerShell setup script
-- `backend/scripts/create_testfinance_db.bat` - Windows batch file
-- `backend/CREATE_TESTDB_COMMANDS.md` - Manual setup instructions
+- the (removed 2026-12-11) SQL script for the separate test database - tables + stored procedure
+- the (removed 2026-12-11) PowerShell setup script
+- the (removed 2026-12-11) Windows batch file
+- the (removed 2026-12-11) manual setup instructions
 
 ### Documentation
 
