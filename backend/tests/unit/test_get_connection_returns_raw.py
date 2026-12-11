@@ -38,7 +38,7 @@ def _bare_manager():
         "host": "localhost",
         "user": "root",
         "password": "",
-        "database": "testfinance",
+        "database": "finance",
         "port": 3306,
     }
     return mgr

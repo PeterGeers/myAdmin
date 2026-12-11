@@ -71,11 +71,11 @@ class TestDetectEnvLeaks:
         violations = MockViolationDetector().analyze_file(str(f))
         assert any(v.violation_type == "env_leak" for v in violations)
 
-    def test_hardcoded_testfinance(self, tmp_path):
+    def test_hardcoded_finance(self, tmp_path):
         f = tmp_path / "test_sample.py"
         f.write_text(textwrap.dedent("""\
             def test_x():
-                db = 'testfinance'
+                db = 'finance'
         """))
         violations = MockViolationDetector().analyze_file(str(f))
         assert any(v.violation_type == "env_leak" for v in violations)
@@ -193,7 +193,7 @@ class TestEdgeCases:
             def test_x():
                 os.environ['DB_NAME']
                 mysql.connector.connect()
-                db = 'testfinance'
+                db = 'finance'
         """))
         violations = MockViolationDetector().analyze_file(str(f))
         for v in violations:

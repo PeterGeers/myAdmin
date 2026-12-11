@@ -31,7 +31,7 @@ def _legacy_pool_config():
         "host": "localhost",
         "user": "root",
         "password": "",
-        "database": "testfinance",
+        "database": "finance",
         "port": 3306,
         "pool_name": "legacy_pool",
         "pool_size": 10,

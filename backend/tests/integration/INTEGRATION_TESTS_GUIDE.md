@@ -28,7 +28,7 @@ Integration tests verify that all components work together correctly in a real e
 DB_HOST=localhost
 DB_USER=your_user
 DB_PASSWORD=your_password
-DB_NAME=testfinance  # Use test database, not production!
+DB_NAME=finance  # Always `finance`: TEST vs PRODUCTION is the connection target
 ```
 
 ### 2. Google Drive Credentials
@@ -260,7 +260,7 @@ python -m pytest tests/integration/test_template_management_integration.py -v -s
 DB_HOST=localhost
 DB_USER=your_user
 DB_PASSWORD=your_password
-DB_NAME=testfinance
+DB_NAME=finance
 
 # Test Configuration
 TEST_ADMINISTRATION=TestTenant
@@ -311,8 +311,8 @@ Error: Can't connect to MySQL server
 
 1. Verify database is running: `docker ps` or check MySQL service
 2. Check connection details in `.env` file
-3. Ensure test database exists: `CREATE DATABASE IF NOT EXISTS testfinance;`
-4. Verify user has permissions: `GRANT ALL ON testfinance.* TO 'user'@'localhost';`
+3. The schema is always `finance` and already exists — there is no separate test schema
+4. Verify user has permissions: `GRANT ALL ON finance.* TO 'user'@'localhost';`
 
 ### Google Drive Errors
 
@@ -363,7 +363,7 @@ Error: Tenant data not found
 
 ```bash
 # Good
-DB_NAME=testfinance
+DB_NAME=finance
 
 # Bad - DO NOT USE
 DB_NAME=finance  # Production database!
@@ -469,7 +469,7 @@ jobs:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: testpass
-          MYSQL_DATABASE: testfinance
+          MYSQL_DATABASE: finance
         ports:
           - 3306:3306
 
@@ -492,7 +492,7 @@ jobs:
           DB_HOST: 127.0.0.1
           DB_USER: root
           DB_PASSWORD: testpass
-          DB_NAME: testfinance
+          DB_NAME: finance
           TEST_ADMINISTRATION: TestTenant
           TEST_USER_EMAIL: test@example.com
         run: |

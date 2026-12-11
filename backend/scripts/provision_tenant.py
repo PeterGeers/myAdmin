@@ -226,7 +226,7 @@ def send_notification(email: str, admin_name: str, first_name: str):
 def provision(email: str, dry_run=False, admin_name_override=None, modules_override=None, force=False):
     """Run the full provisioning flow"""
     # Schema is always `finance`; TEST vs PROD is the resolved connection target
-    # selected by APP_ENV, not a separate `testfinance` schema.
+    # selected by APP_ENV, never a different schema name.
     logger.info(f"Provisioning tenant for: {email} (schema: finance)")
 
     # Step 1: Look up signup

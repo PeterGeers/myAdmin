@@ -164,7 +164,7 @@ function Harness() {
         currentPage={'default' as never}
         setCurrentPage={() => { }}
         user={user}
-        status={{ mode: 'Test', database: 'testfinance', folder: 'testFacturen' }}
+        status={{ mode: 'Test', database: 'finance', folder: 'testFacturen' }}
         logout={logout}
         hasFIN={true}
         hasSTR={true}

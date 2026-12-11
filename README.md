@@ -106,10 +106,13 @@ OPENROUTER_API_KEY=your_openrouter_api_key
 
 # Test
 TEST_MODE=true
-TEST_DB_NAME=testfinance
 TEST_FACTUREN_FOLDER_ID=your_test_folder_id
 TEST_FACTUREN_FOLDER_NAME=testFacturen
 ```
+
+> **`DB_NAME` is `finance` in BOTH environments.** `APP_ENV` selects the resolved connection target
+> and credentials — never a schema name. There is no separate test schema any more: the old split was
+> retired and a `TEST_DB_NAME` in `.env` is ignored by the code.
 
 ### OpenRouter API Setup
 
