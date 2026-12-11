@@ -95,7 +95,9 @@
       there the criterion is exactly **5**. Setting `DB_POOL_SIZE=5` explicitly on production is a **no-op**
       (it is the default) and would restart production — **owner's call**, not done here.
 - [x] 6.3 Full Test Suite on `test` green. **Run 48672290173 at `0a204b2b` — backend lint, backend full
-      suite, frontend full suite and SAM suite: all success.**
+      suite, frontend full suite and SAM suite: all success.** **Re-run after #370 (the testfinance
+      retirement + this bookkeeping): run 48862588511 at `2a342d55` — all four jobs green (Frontend Full
+      Test Suite, SAM Module-Plane, Backend Full Test Suite, Backend Lint & Static Analysis).**
 - [ ] 6.4 Promote `test → main`; production probe + smoke: health `database` block matches the processlist.
       **Blocked on the owner's promote** — B3 rides the **single combined session-hardening `test → main`**
       (owner, 2026-12-10): the promote PR merges, then re-run §7 of the runbook against production and fill
