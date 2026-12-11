@@ -13,6 +13,33 @@ expired, which is exactly when you are on the road.
     You fill in exactly the same form as in the app: from address, odometer, category, trip purpose and
     route presets. The vehicle is fixed: it is the vehicle this device is paired to.
 
+## Keeping it working (in short)
+
+*Keep this with the phone you use for trips.*
+
+**What you have to do:** nothing, as long as you use the same phone and it stays **paired**.
+
+**The pairing expires after 180 days.** After that the screen asks you to pair again.
+
+- Only **pairing again** gives a new 180 days. Using the app does **not** extend it.
+- The end date is visible in the app: Trip registration → **Paired devices**.
+
+**Pairing again (± 2 minutes):**
+
+1. Sign in to myAdmin **on that device**.
+2. Open **ZZP → Trip registration**.
+3. Choose **Pair this device**, pick the same vehicle and confirm.
+4. Trips still waiting (no signal) then go out with **Send now**.
+
+**Another device?** Pair the same vehicle on your new phone. The old device is automatically
+**revoked** and can no longer record anything — no separate cleanup is needed. Trips left in the old
+phone's queue are **not** sent: send them before switching, or enter them again.
+
+**You can pair at most 5 devices per administration.**
+
+**Phone lost?** Revoke the pairing from another device: Trip registration → the device → **Revoke**.
+Whatever was already sent stays in your records.
+
 ## Opening it on your phone
 
 1. Open on the paired phone:
