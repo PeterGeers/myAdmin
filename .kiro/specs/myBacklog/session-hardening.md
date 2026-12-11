@@ -312,7 +312,15 @@ data.
 Consequences: (a) a spec can be `Complete` on `test` but **not archived** until the combined promote
 ships; (b) the DB migrations of all included specs run together, in the order their specs list, inside
 that window; (c) the Full Test Suite on `test` is the gate for the single promote, not a per-spec run.
-`test`→`main`) per steering `43`; none of these ship by hand-typed deploy.
+
+**State (2026-12-11): the gate is met.** Everything in scope is on `test` — Full Test Suite run
+**48862588511** at `2a342d55` (the #370 merge): Frontend, SAM, Backend Full and Backend Lint all green
+(the previous green, run 48672290173 at `0a204b2b`, covered the pre-#370 tree). Outstanding before the
+single promote PR can be opened: nothing blocking on the engineering side — the promote itself is
+**owner-run** (steering `43`), B2's production migration runs **inside** that window (B2 task 6.2), and
+B3's post-promote probe + the runbook's "after" numbers follow it (B3 6.4 / 5.2). **B4b (the paired-phone
+page) does not gate this promote** — it is spec-only, so the pairing UI ships without its consumer until
+that spec is built, which is exactly the state the owner was asked to decide on (options a/b/c).
 
 ## C. Background and evidence
 
