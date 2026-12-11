@@ -141,6 +141,27 @@ lower-case-table-names=2
 - Add volume mount for `my.cnf`: `./docker/mysql/my.cnf:/etc/mysql/conf.d/custom.cnf`
 - Remove the `command: --lower-case-table-names=2` line (moved into `my.cnf`)
 
+### 1.1 As built (verified live, 2026-12-11)
+
+Five of the six values are in force: `tmp_table_size` 256 MB, `max_heap_table_size` 256 MB,
+`innodb_buffer_pool_size` 512 MB, `table_open_cache` 2000, `max_connections` 100.
+
+**`lower-case-table-names=2` is NOT** — the datadir volume (`./mysql_data`) is case sensitive
+(`lower_case_file_system=OFF`), so MySQL discarded the setting, ran `0` and logged
+`[MY-010160] [Server] lower_case_table_names was set to 2, even though the file system
+'/var/lib/mysql/' is case sensitive. Now setting lower_case_table_names to 0 ...` on every boot.
+The line was therefore **removed from `docker/mysql/my.cnf` on 2026-12-11** and must not be re-added
+on this volume: a value other than 0 can only take effect by re-initialising the data directory.
+Live local `0` == production `0` — that is the fidelity we want (a wrong-case table reference fails
+on the dev box exactly as it fails in production).
+
+**These are local-dev values, not production's.** Production (Railway MySQL 9.7.4, read-only
+2026-12-11): `tmp_table_size`/`max_heap_table_size` 16 MB, `table_open_cache` 4000,
+`max_connections` 151, `innodb_buffer_pool_size` 1024 MB, `wait_timeout` 28 800 s (unchanged — see
+`Common/flask-mysql-resource-posture` R8, whose §1 numbers are production measurements). Do not
+"align" this box by copying production's numbers: the bigger local temp tables exist to keep the
+HEAP → on-disk conversion off this machine.
+
 ### 2. YEAR(TransactionDate) Query Rewrites
 
 **New Helper Function**: Create `year_to_date_range(year)` in a shared utility module (e.g., `backend/src/utils/query_helpers.py`):

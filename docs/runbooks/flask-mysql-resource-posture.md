@@ -82,6 +82,12 @@ genuine leak needs a restart. If gunicorn is ever adopted, threads and `DB_POOL_
 `innodb_buffer_pool_size = 1 GB` is **the** dominant MySQL memory item and is **configuration, not
 connections**. Decision: keep it. Revisit only with a measurement:
 
+> **Everything in §1–§5 describes PRODUCTION (Railway MySQL), not the dev box.** The local Docker
+> MySQL runs its own tuning — 512 MB buffer pool, 100 connections, 256 MB temp tables, and
+> `lower-case-table-names` 0 (its config's `2` is discarded because the datadir volume is case
+> sensitive) — per `.kiro/specs/Common/Docker local/mysql-connection-pool-fix/` §1.1 "As built".
+> Do not compare a developer machine against the table in §1.
+
 ```sql
 SHOW GLOBAL STATUS WHERE Variable_name IN ('Innodb_buffer_pool_reads','Innodb_buffer_pool_read_requests');
 -- hit ratio = 1 - reads/read_requests ; below ~0.99 under normal load justifies a second look
