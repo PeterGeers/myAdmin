@@ -43,7 +43,6 @@ import {
   ZZPDebtors,
   ZZPTripQuick,
   ZZPTripImport,
-  ZZPDeviceTrips,
   MembersPage,
   MemberAnalyticsPage,
   TenantAdminDashboard,
@@ -54,6 +53,7 @@ import {
   resolveInitialPage,
   type PageType,
 } from './appPages';
+import DeviceModeProvider from './components/zzp/DeviceModeProvider';
 
 function AppContent() {
   const { t } = useTranslation();
@@ -124,7 +124,35 @@ function AppContent() {
     }
   }, [hasSTR, hasFIN, hasZZP, modulesLoading, isAuthenticated, currentPage]);
 
+  // Paired phone (B4b — parity approved 2026-12-11): the phone opens the app's **own** quick-trip
+  // URL. With no session and a device token, this same page renders with the device credential
+  // instead of a session (the provider holds it) — one page, one URL, the credential is the only
+  // difference. With a session the app renders this page normally, a few lines below.
+  const isQuickTripPath = /^\/zzp\/ritten\/quick\/?$/.test(window.location.pathname);
+
   // Show login page if not authenticated
+  if (!isAuthenticated && !loading && isQuickTripPath) {
+    return (
+      <Suspense
+        fallback={
+          <Box
+            minH="100vh"
+            bg="gray.800"
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+          >
+            <Spinner size="xl" color="orange.400" thickness="4px" />
+          </Box>
+        }
+      >
+        <DeviceModeProvider>
+          <ZZPTripQuick />
+        </DeviceModeProvider>
+      </Suspense>
+    );
+  }
+
   if (!isAuthenticated && !loading) {
     return <Login onLoginSuccess={() => { refreshUserRoles(); }} />;
   }
@@ -592,29 +620,19 @@ function App() {
     (window.location.hostname.toLowerCase().endsWith('.jabaki.nl') &&
       /^\/apply\/?$/.test(path));
   const isPublicLandingPage = /^\/p\/[a-z0-9-]+\/?$/.test(path);
-  // Public paired-device page (spec ZZP/rittenregistratie-device-edge, B4b): the phone holds a device
-  // token instead of a session, so it renders OUTSIDE AuthProvider (the /apply pattern). Inside the
-  // app the same Quick Trip component is rendered normally — device mode is only present here.
-  const isDeviceTripsPage = /^\/zzp\/device\/?$/.test(path);
+  // `/zzp/device` was B4b's first URL (already shipped). The driver now opens the app's own
+  // quick-trip URL — `/zzp/ritten/quick` — where the paired phone is served the same page with the
+  // device credential instead of a session (see AppContent: no session + that path). So this URL is
+  // only a redirect: one entry point, one screen.
+  const isLegacyDevicePath = /^\/zzp\/device\/?$/.test(path);
 
-  if (isDeviceTripsPage) {
+  if (isLegacyDevicePath) {
+    window.location.replace('/zzp/ritten/quick');
     return (
       <ChakraProvider theme={theme}>
-        <Suspense
-          fallback={
-            <Box
-              display="flex"
-              alignItems="center"
-              justifyContent="center"
-              minH="100vh"
-              bg="gray.800"
-            >
-              <Spinner size="xl" color="orange.400" thickness="4px" />
-            </Box>
-          }
-        >
-          <ZZPDeviceTrips />
-        </Suspense>
+        <Box display="flex" alignItems="center" justifyContent="center" minH="100vh" bg="gray.800">
+          <Spinner size="xl" color="orange.400" thickness="4px" />
+        </Box>
       </ChakraProvider>
     );
   }

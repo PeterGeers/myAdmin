@@ -9,13 +9,19 @@
  * Reference: .kiro/specs/ZZP/rittenregistratie-device-edge/design.md §3, §4
  */
 
+import type { RoutePreset } from '../types/zzpTrips';
 import { authenticatedRequest } from './apiService';
 
 const BASE = '/api/public/zzp';
 
-/** What the phone needs to fill the form — and nothing else (no ledger read). */
+/** What the phone needs to fill the form — the same data the app's screen renders, no ledger read. */
 export interface DeviceContext {
+  /** The token's own vehicle: the default selection in the form. */
   vehicle: { id: number; license_plate: string; start_odometer: number };
+  /** Every active vehicle of the token's administration — the form's selector options. */
+  vehicles: { id: number; license_plate: string; start_odometer: number }[];
+  /** The tenant's route presets — the form's one-tap cards (parity with the app, approved 2026-12-11). */
+  route_presets: RoutePreset[];
   last_end_odometer: number | null;
   last_end_address: string | null;
   tenant_name: string;
@@ -23,7 +29,9 @@ export interface DeviceContext {
   trip_purposes: string[];
 }
 
-/** The create payload. `client_uuid` is the idempotency key — it must be stable across retries. */
+/** The create payload — the app's own body, plus `client_uuid` (the idempotency key, stable across
+ * retries). `client_name` (Klant) and `vehicle_id` (the selector) are validated server-side against
+ * the token's administration; `administration`/`created_by` can never be sent. */
 export interface DeviceTripInput {
   client_uuid: string;
   trip_date: string;
@@ -35,6 +43,8 @@ export interface DeviceTripInput {
   end_odometer: number;
   trip_category: string;
   trip_purpose: string;
+  client_name?: string | null;
+  vehicle_id?: number;
   notes?: string | null;
 }
 

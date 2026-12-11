@@ -29,6 +29,7 @@ from domain_errors import DomainError
 from services.module_registry import has_module
 from services.parameter_service import ParameterService
 from services.zzp_device_token_service import DeviceTokenService
+from services.zzp_route_preset_service import RoutePresetService
 from services.zzp_trip_service import TripService
 from shared_limiter import limiter
 
@@ -151,10 +152,12 @@ LAST_TRIP_SQL = (
 @device_token_required("context:read")
 @limiter.limit(DEVICE_CONTEXT_RATE_LIMIT, key_func=device_rate_key, methods=["GET"])
 def device_trip_context() -> ResponseReturnValue:
-    """Prefill for the paired phone: its vehicle, the last reading and address, and the lists.
+    """Prefill for the paired phone: what the **same** Quick Trip screen needs to render.
 
-    Only bounded reads (vehicle, last trip, tenant name, categories/purposes) — no trip rows,
-    no other vehicle, no monetary field, and `Cache-Control: no-store` (R3).
+    The device screen is the app's screen, so this read supplies what that screen shows: the token's
+    vehicle (default), the tenant's active vehicles (the selector), the tenant's route presets (the
+    one-tap cards), the last reading/address and the lists. Bounded reads only, scoped to the token's
+    administration — no trip rows, no monetary field, `Cache-Control: no-store` (R3).
     """
     device = g.device
     tenant = device["administration"]
@@ -180,12 +183,32 @@ def device_trip_context() -> ResponseReturnValue:
     )
     trip_service = TripService(db=db, parameter_service=ParameterService(db))
 
+    # Parity (approved 2026-12-11): the device renders the app's screen, so the payload carries the
+    # two things that screen shows and cannot read without a session — the tenant's active vehicles
+    # (the selector) and its route presets (the one-tap cards). Both stay bounded and token-scoped.
+    vehicle_rows_all = db.execute_query(
+        "SELECT id, license_plate, start_odometer FROM zzp_vehicles "
+        "WHERE administration = %s AND is_active = TRUE "
+        "ORDER BY is_active DESC, license_plate",
+        (tenant,),
+    )
+    route_presets = RoutePresetService(db, ParameterService(db)).get_suggestions(tenant)
+
     payload = {
         "vehicle": {
             "id": vehicle.get("id"),
             "license_plate": vehicle.get("license_plate"),
             "start_odometer": vehicle.get("start_odometer"),
         },
+        "vehicles": [
+            {
+                "id": row.get("id"),
+                "license_plate": row.get("license_plate"),
+                "start_odometer": row.get("start_odometer"),
+            }
+            for row in vehicle_rows_all
+        ],
+        "route_presets": route_presets,
         "last_end_odometer": (
             last.get("end_odometer") if last else vehicle.get("start_odometer")
         ),
@@ -201,9 +224,11 @@ def device_trip_context() -> ResponseReturnValue:
 
 
 # ── Phase 3: create a trip ───────────────────────────────────────────────────
-# App-only fields (R2.4): a device create never carries client/project name; anything not on the
-# whitelist is refused rather than silently dropped, so a caller cannot smuggle a field through.
-PROTECTED_KEYS = ("client_name", "project_name")
+# The device posts the **same body as the app** (parity approved 2026-12-11): `client_name` (the Klant
+# field) and `vehicle_id` (the selector, validated against the token's administration below) are part
+# of the whitelist. Identity keys are still refused outright, and anything else is refused rather than
+# silently dropped, so a caller cannot smuggle a field through.
+PROTECTED_KEYS = ("administration", "created_by", "project_name")
 ALLOWED_FIELDS = (
     "client_uuid",
     "trip_date",
@@ -216,6 +241,8 @@ ALLOWED_FIELDS = (
     "trip_category",
     "trip_purpose",
     "route_description",
+    "client_name",
+    "vehicle_id",
     "notes",
 )
 _UUID4 = re.compile(
@@ -338,10 +365,28 @@ def create_device_trip() -> ResponseReturnValue:
         return _duplicate_response(found[0])
 
     trip_data = {key: value for key, value in body.items() if key != "client_uuid"}
-    # Identity comes from the token, never the body (R2.2 / property P1). The whitelist above
-    # already refuses a body-supplied vehicle_id, so this cannot be spoofed — and the app's own
-    # `validate_fields` requires it, which is how the integration flow caught the omission.
-    trip_data["vehicle_id"] = device["vehicle_id"]
+    # The form carries the vehicle selector, so the body may name a vehicle — but only one of the
+    # token's own administration and only an active one; anything else is refused here rather than
+    # trusted. Absent (or older clients that never sent it), the token's vehicle applies. Identity
+    # keys (`administration`, `created_by`) are never read from the body (property P1).
+    requested_vehicle = trip_data.pop("vehicle_id", None)
+    if requested_vehicle is None:
+        trip_data["vehicle_id"] = device["vehicle_id"]
+    else:
+        try:
+            requested_vehicle = int(requested_vehicle)
+        except (TypeError, ValueError):
+            return error_body("VALIDATION_FAILED", "vehicle_id must be an integer", 400)
+        owned = db.execute_query(
+            "SELECT id FROM zzp_vehicles "
+            "WHERE administration = %s AND id = %s AND is_active = TRUE",
+            (tenant, requested_vehicle),
+        )
+        if not owned:
+            return error_body(
+                "VALIDATION_FAILED", "Unknown vehicle for this administration", 400
+            )
+        trip_data["vehicle_id"] = requested_vehicle
     try:
         result = trip_service.create_trip(
             tenant,
@@ -371,7 +416,7 @@ def create_device_trip() -> ResponseReturnValue:
         "device trip created: token_prefix=%s tenant=%s vehicle=%s trip_id=%s",
         device.get("token_prefix"),
         tenant,
-        device.get("vehicle_id"),
+        trip_data.get("vehicle_id"),
         trip.get("id"),
     )
 

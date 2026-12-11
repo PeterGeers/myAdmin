@@ -29,7 +29,6 @@ export const ZZPTimeTracking = lazy(() => import('./pages/ZZPTimeTracking'));
 export const ZZPTrips = lazy(() => import('./pages/ZZPTrips'));
 export const ZZPDebtors = lazy(() => import('./pages/ZZPDebtors'));
 export const ZZPTripQuick = lazy(() => import('./pages/ZZPTripQuick'));
-export const ZZPDeviceTrips = lazy(() => import('./pages/ZZPDeviceTrips'));
 export const ZZPTripImport = lazy(() => import('./pages/ZZPTripImport'));
 
 // Members module page
@@ -81,7 +80,6 @@ export type PageType =
   | 'zzp-time-tracking'
   | 'zzp-trips'
   | 'zzp-trip-quick'
-  | 'zzp-device'
   | 'zzp-trip-import'
   | 'zzp-debtors'
   | 'budget'
@@ -98,7 +96,6 @@ export type PageType =
 // Supports both dev (/) and production (/myAdmin/) base paths.
 export const urlPageMap: Record<string, PageType> = {
   '/zzp/ritten/quick': 'zzp-trip-quick',
-  '/zzp/device': 'zzp-device',
   '/zzp/ritten': 'zzp-trips',
   '/zzp/ritten/import': 'zzp-trip-import',
   '/zzp/facturen': 'zzp-invoices',

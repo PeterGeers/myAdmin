@@ -64,7 +64,9 @@ favour of this narrower guarantee: the logged-in screen's behaviour is frozen an
    (mirroring `@module_required("ZZP")`).
 4. THE body SHALL be whitelisted: `client_uuid`, `trip_date`, `start_time`, `end_time`, `start_address`,
    `end_address`, `start_odometer`, `end_odometer`, `trip_category`, `trip_purpose`,
-   `route_description`, `notes`. `client_name` / `project_name` SHALL be **app-only**.
+   `route_description`, `client_name`, `notes`. `vehicle_id` SHALL also be accepted, but only when it
+   belongs to the token's administration (unknown/foreign vehicle -> `400`). `project_name` stays
+   **app-only**. *(Amended 2026-12-11: parity — the device posts the same body as the app.)*
 5. `client_uuid` SHALL be a valid UUIDv4 (`400 CLIENT_UUID_INVALID` otherwise).
 6. THE write SHALL go through `TripService.create_trip(...)`, so field configuration, category/purpose
    lists, vehicle ownership and `end_odometer > start_odometer` behave exactly as in the app.
@@ -123,8 +125,9 @@ favour of this narrower guarantee: the logged-in screen's behaviour is frozen an
    paired (re-pair in the app).
 8. THE page SHALL meet the mobile rules (44 px targets, single screen, dark-theme contrast) and SHALL be
    translated in **nl + en**.
-9. Route **presets**, corrections and import/export are **out of scope** for the device page; it SHALL NOT
-   render dead controls for them.
+9. Route **presets** SHALL be part of the device page: the context returns them and the page renders the
+   same one-tap cards as the app. Corrections and import/export stay out of scope, with no dead controls.
+   *(Amended 2026-12-11: presets were wrongly scoped out — see §12 (3).)*
 
 ## 7. R6 — Edge security fence
 
@@ -192,7 +195,10 @@ server side changes.
 Consequences to hold onto: **(1)** device mode must be *off* unless there is a device token **and** no
 session — a logged-in driver never sees a different screen; **(2)** `ZZPTripQuick` gains a mode branch,
 so its regression tests (GPS **To**-only, From prefill, presets, draft) are part of the definition of
-done; **(3)** presets, corrections and import/export stay hidden in device mode, with no dead controls;
+done; **(3)** *[amended 2026-12-11]* the device renders **the same screen as the app** — presets, the Klant
+field and the vehicle selector included (the context supplies them). Corrections and import/export stay
+out, with no dead controls. Device mode hides **no** field: a mode flag that switches fields off is a
+second version of the form, which R5.1/R5.3 forbid;
 **(4)** the promote is held until this ships (R10.4) — B2's pairing button only becomes meaningful here.
 
 ## 13. Out of scope

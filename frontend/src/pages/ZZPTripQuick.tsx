@@ -24,6 +24,8 @@ import { useDeviceMode } from '../hooks/useDeviceMode';
 import { useQuickTripGeolocation } from '../hooks/useQuickTripGeolocation';
 import type { Vehicle, Trip, RoutePreset } from '../types/zzpTrips';
 import { RoutePresetCards } from '../components/zzp/RoutePresetCards';
+import DeviceTripGate from '../components/zzp/DeviceTripGate';
+import { samePresetIds, sameVehicles, toVehicle } from './ZZPTripQuick.context';
 import {
   hasDraftContent,
   isTripQuickDraft,
@@ -43,21 +45,18 @@ const ZZPTripQuick: React.FC = () => {
   const toast = useToast();
   const { t: tDevice } = useTranslation('zzp');
 
-  // B4b: this is set only on `/zzp/device`, which renders *this* component outside AuthProvider.
-  // `null` means the normal, logged-in page — device mode is an additional branch, never a second
-  // form, and the logged-in path below is untouched.
+  // B4b: set only while this page renders outside AuthProvider (the paired phone). `null` means the
+  // normal, logged-in page — device mode adds the credential, never a second form: the fields, their
+  // order and the controls below are the same in both modes (parity approved 2026-12-11).
   const device = useDeviceMode();
   const isDeviceMode = device !== null;
-  /** The device edge names one vehicle and its own category/purpose lists (falling back to the app's). */
-  const deviceVehicle = device?.context.vehicle;
-  const categoryOptions =
-    isDeviceMode && device && device.context.trip_categories.length > 0
-      ? device.context.trip_categories
-      : ['Zakelijk', 'Woon-werk', 'Privé'];
-  const purposeOptions =
-    isDeviceMode && device && device.context.trip_purposes.length > 0
-      ? device.context.trip_purposes
-      : ['Klantbezoek', 'Vergadering', 'Materiaal ophalen', 'Overig'];
+  /** The app's own lists; on a paired phone the edge supplies the tenant's (same control either way). */
+  const categoryOptions = device?.context?.trip_categories.length
+    ? device.context.trip_categories
+    : ['Zakelijk', 'Woon-werk', 'Privé'];
+  const purposeOptions = device?.context?.trip_purposes.length
+    ? device.context.trip_purposes
+    : ['Klantbezoek', 'Vergadering', 'Materiaal ophalen', 'Overig'];
 
   // i18n keys under trips.* namespace (NL default)
   const trips = {
@@ -166,37 +165,26 @@ const ZZPTripQuick: React.FC = () => {
   // Load initial data
   useEffect(() => {
     const loadData = async () => {
-      if (device) {
-        // Device mode: the token names the vehicle, and the edge exposes no presets (R5.9 — so we
-        // render none rather than dead controls). The lists come from the scoped context read.
-        const { vehicle } = device.context;
-        const fromToken: Vehicle = {
-          id: vehicle.id,
-          license_plate: vehicle.license_plate,
-          make: null,
-          model: null,
-          year_built: null,
-          vin: null,
-          vehicle_type: 'business',
-          odometer_unit: 'km',
-          owner_lease_company: null,
-          start_odometer: vehicle.start_odometer,
-          start_date: '',
-          is_active: true,
-        };
-        // Idempotent on purpose: these are fresh identities, and the effect can run again on a
-        // re-render (a `toast`/context identity change). Setting the same value makes React bail
-        // instead of looping — the app path escapes this only because its arrays are stable.
-        setVehicles((current) =>
-          current.length === 1 &&
-          current[0].id === fromToken.id &&
-          current[0].license_plate === fromToken.license_plate &&
-          current[0].start_odometer === fromToken.start_odometer
-            ? current
-            : [fromToken],
+      if (device?.context) {
+        // Device mode reads the *same* data this screen renders in the app: the token's vehicle as
+        // the default, every active vehicle of the administration for the selector, and the tenant's
+        // route presets for the one-tap cards. Identical values are kept (a fresh identity would only
+        // re-render), so the effect stays idempotent.
+        const { vehicle, vehicles: contextVehicles, route_presets: contextPresets } = device.context;
+        setVehicles((current) => {
+          const next = contextVehicles.map(toVehicle);
+          return sameVehicles(current, next) ? current : next;
+        });
+        setPresets((current) =>
+          samePresetIds(current, contextPresets) ? current : contextPresets,
         );
-        setPresets((current) => (current.length === 0 ? current : []));
         setSelectedVehicleId((current) => (current === vehicle.id ? current : vehicle.id));
+        setLoading((current) => (current ? false : current));
+        return;
+      }
+      if (device) {
+        // Handshake not ready yet (checking/unpaired/error): the gate is on screen, not the form —
+        // so this page's own loading spinner must not swallow it.
         setLoading((current) => (current ? false : current));
         return;
       }
@@ -232,10 +220,12 @@ const ZZPTripQuick: React.FC = () => {
   // Fetch last trip when vehicle changes to pre-fill start odometer
   useEffect(() => {
     if (device) {
-      // Device mode: the prefill comes from the scoped context on every open (R5.4).
-      const { last_end_odometer, last_end_address, vehicle } = device.context;
-      setStartOdometer(String(last_end_odometer ?? vehicle.start_odometer));
-      setStartAddress(last_end_address ?? '');
+      // Device mode: the prefill comes from the scoped context on every open (R5.4). The gate holds
+      // the screen until `ready`, so a missing context here is simply "not yet".
+      const context = device.context;
+      if (!context) return;
+      setStartOdometer(String(context.last_end_odometer ?? context.vehicle.start_odometer));
+      setStartAddress(context.last_end_address ?? '');
       setLastTrip(null);
       return;
     }
@@ -336,6 +326,10 @@ const ZZPTripQuick: React.FC = () => {
           end_odometer: endKm,
           trip_category: tripCategory,
           trip_purpose: tripPurpose,
+          // The app's own body, field for field (parity): the Klant note and the selected vehicle.
+          // The edge validates the vehicle against the token's administration.
+          client_name: trimmedClientName === '' ? null : trimmedClientName,
+          vehicle_id: selectedVehicleId ?? undefined,
         });
 
         if (result === null) {
@@ -476,6 +470,12 @@ const ZZPTripQuick: React.FC = () => {
     );
   }
 
+  // The paired phone's own states (checking / unpaired / error) belong to this page — there is no
+  // second entry page. The form below renders only once the handshake is `ready`.
+  if (device && device.state !== 'ready') {
+    return <DeviceTripGate state={device.state} onRetry={device.retry} />;
+  }
+
   // Any child input/select change is real user input; the programmatic pre-fill below does not fire
   // a change event, so a merely prefilled form is never persisted as a draft (R4.3).
   return (
@@ -506,33 +506,24 @@ const ZZPTripQuick: React.FC = () => {
         </Text>
       </Flex>
 
-      {/* Vehicle: this phone is paired to exactly one, so device mode shows it instead of a selector
-          (a one-option select is a dead control). */}
-      {isDeviceMode ? (
-        <Box mb={4} bg="gray.700" borderRadius="md" px={3} py={2} data-testid="device-vehicle">
-          <Text fontSize="xs" color="gray.400">
-            {tDevice('deviceTrips.vehicleLabel')}
-          </Text>
-          <Text fontWeight="bold">{deviceVehicle?.license_plate}</Text>
-        </Box>
-      ) : (
-        <Select
-          mb={4}
-          bg="gray.700"
-          borderColor="gray.600"
-          color="white"
-          value={selectedVehicleId ?? ''}
-          onChange={(e) => setSelectedVehicleId(Number(e.target.value))}
-          minH="44px"
-          aria-label="Selecteer voertuig"
-        >
-          {vehicles.map((v) => (
-            <option key={v.id} value={v.id} style={{ background: '#2D3748' }}>
-              {v.license_plate} {v.make ? `— ${v.make} ${v.model || ''}` : ''}
-            </option>
-          ))}
-        </Select>
-      )}
+      {/* Vehicle — the same control in both modes; a paired phone gets its token's vehicle from the
+          context as the default option, the rest of the administration's vehicles beside it. */}
+      <Select
+        mb={4}
+        bg="gray.700"
+        borderColor="gray.600"
+        color="white"
+        value={selectedVehicleId ?? ''}
+        onChange={(e) => setSelectedVehicleId(Number(e.target.value))}
+        minH="44px"
+        aria-label="Selecteer voertuig"
+      >
+        {vehicles.map((v) => (
+          <option key={v.id} value={v.id} style={{ background: '#2D3748' }}>
+            {v.license_plate} {v.make ? `— ${v.make} ${v.model || ''}` : ''}
+          </option>
+        ))}
+      </Select>
 
       {/* Draft restored after a re-authentication (R4.3) — non-blocking, dismissable */}
       {draftRestored && (
@@ -560,19 +551,16 @@ const ZZPTripQuick: React.FC = () => {
         </HStack>
       )}
 
-      {/* Route presets are an app feature; device mode renders none rather than dead controls (R5.9). */}
-      {!isDeviceMode && (
-        <>
-          <Text fontSize="sm" color="gray.400" mb={2}>
-            Snelkeuze route
-          </Text>
-          <RoutePresetCards
-            presets={presets}
-            onSelect={handlePresetSelect}
-            selectedId={selectedPresetId}
-          />
-        </>
-      )}
+      {/* Route presets — the same one-tap cards as in the app; on a paired phone the presets come
+          from the context (the edge returns the tenant's). */}
+      <Text fontSize="sm" color="gray.400" mb={2}>
+        Snelkeuze route
+      </Text>
+      <RoutePresetCards
+        presets={presets}
+        onSelect={handlePresetSelect}
+        selectedId={selectedPresetId}
+      />
 
       {/* Offline queue: how many entries are waiting plus a manual "send now" (R5.6). */}
       {isDeviceMode && device.queue.count > 0 && (
@@ -737,30 +725,28 @@ const ZZPTripQuick: React.FC = () => {
           </HStack>
         </FormControl>
 
-        {/* Klant is an app-only field — the edge refuses it — so device mode never renders it. */}
-        {!isDeviceMode && (
-          <FormControl isInvalid={!!klantError}>
-            <FormLabel fontSize="sm" color="gray.400">
-              Klant
-            </FormLabel>
-            <Input
-              value={clientName}
-              onChange={(e) => {
-                setClientName(e.target.value);
-                if (klantError) setKlantError(null);
-              }}
-              placeholder="Klant (optioneel)"
-              bg="gray.700"
-              borderColor="gray.600"
-              color="white"
-              size="md"
-              minH="44px"
-              maxLength={1000}
-              aria-label="Klant"
-            />
-            {klantError && <FormErrorMessage>{klantError}</FormErrorMessage>}
-          </FormControl>
-        )}
+        {/* Klant — the same field in both modes (the device sends it; the edge accepts it). */}
+        <FormControl isInvalid={!!klantError}>
+          <FormLabel fontSize="sm" color="gray.400">
+            Klant
+          </FormLabel>
+          <Input
+            value={clientName}
+            onChange={(e) => {
+              setClientName(e.target.value);
+              if (klantError) setKlantError(null);
+            }}
+            placeholder="Klant (optioneel)"
+            bg="gray.700"
+            borderColor="gray.600"
+            color="white"
+            size="md"
+            minH="44px"
+            maxLength={1000}
+            aria-label="Klant"
+          />
+          {klantError && <FormErrorMessage>{klantError}</FormErrorMessage>}
+        </FormControl>
       </VStack>
 
       {/* Primary action */}

@@ -2,8 +2,9 @@
 
 Uses Hypothesis to verify the correctness properties from design.md §7:
 
-- **P1** For any accepted create, the stored `administration` equals the token's — a foreign tenant (or
-  vehicle) in the body is refused, never honoured.
+- **P1** For any accepted create, the stored `administration` equals the token's — `administration` and
+  `created_by` in the body are refused outright, and a `vehicle_id` is honoured only when the token's
+  administration owns it (the screen carries the selector; parity approved 2026-12-11).
 - **P2** Replaying an accepted payload N times yields exactly one row and the same `trip_id`.
 - **P3** A revoked or expired token never writes; a pending/unknown token never authenticates.
 - **P4** A body over the cap never reaches the JSON parser.
@@ -34,11 +35,11 @@ from routes.zzp_device_public_routes import (
     DEVICE_HEADER,
     zzp_device_public_bp,
 )
-from shared_limiter import limiter
 from services.zzp_device_token_service import TOKEN_MARKER
 from services.zzp_device_token_service import (
     DeviceTokenService as RealDeviceTokenService,
 )
+from shared_limiter import limiter
 
 TENANT = "TestTenant"
 TOKEN_FIXTURE = f"{TOKEN_MARKER}property"
@@ -86,7 +87,7 @@ def _edge_throttle_off():
     limiter.enabled = previous
 
 
-def _db(device=DEVICE_ROW, trips=None):
+def _db(device=DEVICE_ROW, trips=None, vehicles=None):
     """A DatabaseManager stand-in that dispatches on the SQL it is handed."""
 
     def execute_query(sql, params=None, **kwargs):
@@ -94,6 +95,8 @@ def _db(device=DEVICE_ROW, trips=None):
             return [device] if device else []
         if "FROM zzp_trips" in sql:
             return trips(sql, params) if callable(trips) else (trips or [])
+        if "FROM zzp_vehicles" in sql:
+            return vehicles if vehicles is not None else []
         return []
 
     return Mock(execute_query=Mock(side_effect=execute_query))
@@ -146,13 +149,31 @@ class TestProperties:
         deadline=None,
         suppress_health_check=[HealthCheck.function_scoped_fixture],
     )
-    def test_p1_a_foreign_tenant_or_vehicle_in_the_body_never_wins(self, foreign):
-        """P1: identity comes from the token, so these keys are refused outright."""
-        for key in ("administration", "vehicle_id"):
+    def test_p1_identity_comes_from_the_token_never_the_body(self, foreign):
+        """P1: `administration`/`created_by` are refused outright, and a vehicle the token's
+        administration does not own is refused — while a vehicle it **does** own is honoured (the
+        screen has the selector; parity approved 2026-12-11). The tenant is always the token's."""
+        for key in ("administration", "created_by"):
             response, service = _post({**VALID_TRIP, key: foreign})
             assert response.status_code == 400, key
             assert response.get_json()["code"] == "VALIDATION_FAILED"
             service.create_trip.assert_not_called()
+
+        # Not in this administration → never a write.
+        response, service = _post(
+            {**VALID_TRIP, "vehicle_id": 999}, db=_db(vehicles=[])
+        )
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "VALIDATION_FAILED"
+        service.create_trip.assert_not_called()
+
+        # Owned by the token's administration → honoured, and still attributed to its tenant.
+        response, service = _post(
+            {**VALID_TRIP, "vehicle_id": 7}, db=_db(vehicles=[{"id": 7}])
+        )
+        assert response.status_code == 201
+        assert service.create_trip.call_args.args[0] == TENANT
+        assert service.create_trip.call_args.args[1]["vehicle_id"] == 7
 
     @given(replays=st.integers(min_value=2, max_value=6))
     @settings(max_examples=10, deadline=None)

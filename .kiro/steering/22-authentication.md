@@ -70,8 +70,10 @@ Rules that any such surface must follow (both exceptions do):
   written justification in `backend/tests/api/test_route_auth_coverage.py` — a monitor,
   not a gate: it fails the moment an unlisted public route appears.
 - The credential is a **header**, never a query parameter, cookie or body field; identity
-  (tenant, vehicle, label) comes **from the credential**, and those keys in the body are
-  **refused**, not ignored.
+  (tenant, vehicle, label) comes **from the credential**, and identity keys in the body
+  (`administration`, `created_by`) are **refused**, not ignored. Fields the app's own screen renders
+  (e.g. `client_name`, or a `vehicle_id` **validated** to the token's administration) are accepted —
+  parity means *the same body as the app*, never "accept anything".
 - Failures are indistinguishable: missing / malformed / unknown / revoked / expired all
   answer **one identical `401`** — same body, same wording. No oracle.
 - A bearer credential is never logged: hash only, and at most a short `prefix` for
