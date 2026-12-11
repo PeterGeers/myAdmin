@@ -27,7 +27,9 @@ TOKEN_BYTES = 32
 TOKEN_PREFIX_LEN = len(TOKEN_MARKER) + 8  # e.g. "zzpd_v1_xxxxxxxxx"
 DEFAULT_TTL_DAYS = 180
 DEFAULT_MAX_ACTIVE = 5
-SCOPES = ["trips:create"]
+# `trips:create` is the write; `context:read` is the prefill read the paired phone needs before it can
+# fill the form (B2 requirements R1.4: "fixed at ["trips:create"] for now; B4b may extend it").
+SCOPES = ["trips:create", "context:read"]
 MAX_LABEL_LEN = 100
 
 

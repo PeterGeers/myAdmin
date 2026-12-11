@@ -45,7 +45,10 @@ lost phone can be shut off without touching my account.
 2. THE token SHALL carry ≥ 256 bits of CSPRNG entropy with the prefix `zzpd_v1_`.
 3. THE row SHALL be bound to one `administration`, one `vehicle_id`, one `created_by` (the user who
    paired) and one `label`.
-4. THE row SHALL carry `scopes` (JSON) fixed at `["trips:create"]` for now; B4b may extend it.
+4. THE row SHALL carry `scopes` (JSON). B2 mints `["trips:create"]`; **B4b extended it to
+   `["trips:create", "context:read"]` (2026-12-11)** so a paired phone can prefill the form — the
+   public edge enforces one scope per route (`context:read` for the prefill read, `trips:create` for
+   the create). A token minted before that date keeps working for create only.
 5. A token SHALL be usable only while `revoked_at IS NULL` AND `expires_at > NOW()`.
 6. `last_used_at` SHALL be maintained once B4b consumes the token; in B2 it stays `NULL`.
 7. THE plaintext token SHALL never appear in logs, audit rows, error envelopes or any GET response —
@@ -136,6 +139,8 @@ being a credential immediately.
 
 **Decided (owner, 2026-12-10):** token lifetime **180 days** · max **5** active devices per tenant ·
 scopes `["trips:create"]` · revoke records `revoked_at`/`revoked_by` only (no audit row).
+**Amended 2026-12-11 by B4b:** the minted scopes are now `["trips:create", "context:read"]` — the
+paired phone needs the read to prefill, and the public edge checks one scope per route (R1.4 above).
 
 These were parameters with obvious defaults, not design questions — recorded so nobody re-opens them.
 

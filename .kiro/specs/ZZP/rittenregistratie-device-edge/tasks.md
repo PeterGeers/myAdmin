@@ -78,17 +78,36 @@ green (Backend Gate included — see 6.1). **Phase 3 next.** The single combined
       (`tests/api/test_route_auth_coverage.py`) — the device token *is* its authentication (ADR 0011).
       Phase 3's create route needs the same entry.
 
-## Phase 3 — Create edge (~1 day)
+## Phase 3 — Create edge (done 2026-12-11)
 
-- [ ] 3.1 `POST /api/public/zzp/trips`: body cap before parse, whitelist + protected keys, `client_uuid`
+- [x] 3.1 `POST /api/public/zzp/trips`: body cap before parse, whitelist + protected keys, `client_uuid`
       validation, module gate, replay probe, `TripService.create_trip`, `source='device'`,
-      `device_create` audit, `touch()`. **Remember the S2 T6 allowlist** —
-      `zzp_device_public.create_device_trip` must be justified in `PUBLIC_ENDPOINTS`
-      (`tests/api/test_route_auth_coverage.py`), the Backend Gate guard that caught the context route.
-- [ ] 3.2 API tests: every row of the error matrix, `413` before parsing (parser spy), 200-duplicate vs
-      201-first, warnings passthrough.
-- [ ] 3.3 Property tests P1–P4.
-- [ ] 3.4 Integration test (self-skipping): pair via B2 → context → create → replay → revoke → `401`.
+      `device_create` audit, `touch()`. **Written.** Order is the contract: cap (Content-Length *and*
+      actual bytes, both before any parse) → whitelist (unknown/protected keys **refused**, never
+      dropped) → UUIDv4 → replay probe → the app's own service → `touch()` (best effort) + one
+      structured line. `administration`/`vehicle_id` are **injected from the token**, never read from the
+      body. Also added the create route to the S2 T6 `PUBLIC_ENDPOINTS` allowlist.
+- [x] 3.2 API tests: every row of the error matrix, `413` before parsing (parser spy), 200-duplicate vs
+      201-first, warnings passthrough. **12 create tests** in `tests/api/test_zzp_device_public_routes.py`
+      (23 in the file): narrow 201 payload + the service call's kwargs/args, warnings passthrough, replay
+      `200 duplicate` with the same `trip_id` and no second write, the **lost-race** path (unique index →
+      answer as a replay), protected/unknown keys, the **parser spy** proving the oversized body never
+      reaches `json.loads`, every bad `client_uuid`, invalid JSON, `VALIDATION_FAILED` for plain and
+      domain errors, scope denial writing nothing, and `touch()` being called.
+- [x] 3.3 Property tests P1–P4. **`tests/unit/test_zzp_device_edge_properties.py`, 5 tests, green:**
+      P1 a foreign tenant/vehicle in the body is refused; P2 replaying N times writes exactly one row and
+      returns one `trip_id`; P3 unresolvable tokens and under-scoped tokens never write; P4 over-cap bodies
+      never reach the parser. (P3's generator excludes CR/LF — HTTP itself refuses those as header values.)
+- [x] 3.4 Integration test (self-skipping): pair via B2 → context → create → replay → revoke → `401`.
+      **`tests/integration/test_zzp_device_trip_flow.py`, green against the local Docker MySQL:** real
+      route + real services + real DB, scratch tenant, cleans up after itself; skips cleanly without a DB.
+      **It found two real defects the mock suite could not see** — both fixed here:
+      1. B2's mint issued only `["trips:create"]`, so the context read was `403` for a genuinely paired
+         phone. Scopes are now `["trips:create", "context:read"]` (B2 requirements R1.4 explicitly
+         allowed this; B2's spec + tests were updated with the change).
+      2. The route did not pass the token's `vehicle_id`, and the app's own `validate_fields` requires it —
+         every create was a `400`. The route now injects it from the token (R2.2), with a mock-level
+         assertion so CI catches it without a database.
 
 ## Phase 4 — Frontend: Quick Trip in device mode (~1.25 days · shape decided 2026-12-11, requirements §12)
 

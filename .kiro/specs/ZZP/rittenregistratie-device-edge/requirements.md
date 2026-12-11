@@ -93,10 +93,15 @@ favour of this narrower guarantee: the logged-in screen's behaviour is frozen an
 
 1. `zzp_trips` SHALL gain `client_uuid CHAR(36) NULL` and `source ENUM('app','device') NOT NULL DEFAULT
    'app'`, plus `UNIQUE(administration, client_uuid)`.
-2. THE change SHALL be additive and idempotent, with a documented rollback and a `SCHEMA_CHANGES.md`
-   entry; existing rows read as `source='app'`, `client_uuid=NULL`.
-3. `TripCrudService.create_trip` SHALL accept the two optional values; the authenticated route SHALL keep
-   passing `NULL`/`'app'`, so the app's behaviour is byte-identical.
+2. `zzp_trip_audit.action` SHALL be **extended** (the value appended, never reordered) with
+   `device_create`, so R2.8's audit action is representable. Appending an ENUM value is an in-place,
+   instant ALTER in MySQL 8+.
+3. THE change SHALL be additive and idempotent, with a documented rollback and a `SCHEMA_CHANGES.md`
+   entry; existing rows read as `source='app'`, `client_uuid=NULL`, and no audit row carries the new
+   action.
+4. `TripCrudService.create_trip` SHALL accept the two optional values **and an optional audit action**;
+   the authenticated route SHALL keep passing `NULL`/`'app'`/`'created'`, so the app's behaviour is
+   byte-identical.
 
 ## 6. R5 — Frontend: the Quick Trip screen in device mode
 

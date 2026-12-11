@@ -23,6 +23,9 @@ from routes.zzp_device_public_routes import (
     zzp_device_public_bp,
 )
 from services.zzp_device_token_service import TOKEN_MARKER
+from services.zzp_device_token_service import (
+    DeviceTokenService as RealDeviceTokenService,
+)
 
 TENANT = "TestTenant"
 VEHICLE_ID = 3
@@ -198,3 +201,224 @@ class TestDeviceContext:
         response = _get(client, db=db)
         assert response.status_code == 401
         assert response.get_json()["code"] == "DEVICE_TOKEN_INVALID"
+
+
+# ── Phase 3: the create edge ─────────────────────────────────────────────────
+
+VALID_TRIP = {
+    "client_uuid": "6f1c3a9e-6f5b-4a4f-9c2e-3d1b7a8e5f01",
+    "trip_date": "2026-12-11",
+    "start_time": "08:15",
+    "end_time": "09:02",
+    "start_address": "A",
+    "end_address": "B",
+    "start_odometer": 128450,
+    "end_odometer": 128487,
+    "trip_category": "Zakelijk",
+    "trip_purpose": "Klantbezoek",
+}
+
+
+def _created_service(trip_id=4711, distance=37, warnings=None):
+    """A TripService stand-in whose create_trip answers like the real one."""
+    result = {
+        "success": True,
+        "data": {"id": trip_id, "distance_km": distance, "end_odometer": 128487},
+    }
+    if warnings:
+        result["warnings"] = warnings
+    return Mock(create_trip=Mock(return_value=result))
+
+
+def _post(
+    client,
+    payload=None,
+    token=TOKEN_FIXTURE,
+    service=None,
+    db=None,
+    module=True,
+    raw=None,
+):
+    """POST /api/public/zzp/trips with the guard's collaborators mocked.
+
+    ``DeviceTokenService`` is stubbed only to spy on ``touch`` — ``verify`` delegates to the real
+    service against the mocked DB, so the 401/403 paths stay real.
+    """
+    service = service or _created_service()
+    db = db or _db()
+    real_token_service = RealDeviceTokenService(db=db)
+    token_stub = Mock(verify=Mock(side_effect=real_token_service.verify), touch=Mock())
+    ctx = {
+        "DatabaseManager": Mock(return_value=db),
+        "has_module": Mock(return_value=module),
+        "TripService": Mock(return_value=service),
+        "DeviceTokenService": Mock(return_value=token_stub),
+    }
+    headers = {} if token is None else {DEVICE_HEADER: token}
+    with patch.multiple("routes.zzp_device_public_routes", **ctx):
+        if raw is not None:
+            response = client.post(
+                "/api/public/zzp/trips",
+                headers=headers,
+                data=raw,
+                content_type="application/json",
+            )
+        else:
+            response = client.post(
+                "/api/public/zzp/trips",
+                headers=headers,
+                json=payload if payload is not None else VALID_TRIP,
+            )
+    return response, service, token_stub
+
+
+class TestDeviceCreate:
+    def test_happy_path_is_201_with_a_narrow_payload(self, client):
+        response, service, _ = _post(client)
+        assert response.status_code == 201
+        body = response.get_json()
+        assert body["success"] is True
+        assert set(body) == {"success", "data", "next_start_km", "warnings"}
+        assert set(body["data"]) == {"trip_id", "distance_km"}
+        assert body["data"] == {"trip_id": 4711, "distance_km": 37.0}
+        assert body["next_start_km"] == 128487
+        assert body["warnings"] == []
+
+        # The write goes through the app's service, marked as a device write (R2.8).
+        kwargs = service.create_trip.call_args.kwargs
+        assert kwargs["client_uuid"] == VALID_TRIP["client_uuid"]
+        assert kwargs["source"] == "device"
+        assert kwargs["audit_action"] == "device_create"
+        assert kwargs["created_by"] == "device:Van 1"
+        # Identity is injected from the token, not taken from the body (R2.2).
+        sent = service.create_trip.call_args.args[1]
+        assert sent["vehicle_id"] == DEVICE_ROW["vehicle_id"]
+        assert "administration" not in sent
+
+    def test_warnings_pass_through_and_never_block(self, client):
+        warnings = [{"type": "odometer_gap", "message": "Gap of 12 km detected"}]
+        response, _, _ = _post(client, service=_created_service(warnings=warnings))
+        assert response.status_code == 201
+        assert response.get_json()["warnings"] == warnings
+
+    def test_replay_returns_200_with_the_same_trip(self, client):
+        """Property P2: a replayed payload yields exactly one row and the same trip_id."""
+        row = {
+            "id": 4711,
+            "start_odometer": 128450,
+            "end_odometer": 128487,
+            "distance_km": 37,
+        }
+        response, service, _ = _post(client, db=_db(trips=[row]))
+        assert response.status_code == 200
+        body = response.get_json()
+        assert body["duplicate"] is True
+        assert body["data"]["trip_id"] == 4711
+        service.create_trip.assert_not_called()
+
+    def test_lost_race_on_the_unique_index_answers_as_a_replay(self, client):
+        from db_exceptions import IntegrityError
+
+        service = Mock(create_trip=Mock(side_effect=IntegrityError("duplicate")))
+        row = {
+            "id": 4711,
+            "start_odometer": 128450,
+            "end_odometer": 128487,
+            "distance_km": 37,
+        }
+        # First probe: nothing yet (the row is created concurrently); second probe: found.
+        calls = {"n": 0}
+
+        def execute_query(sql, params=None, **kwargs):
+            if "FROM zzp_device_tokens" in sql:
+                return [DEVICE_ROW]
+            if "FROM zzp_trips" in sql:
+                calls["n"] += 1
+                return [] if calls["n"] == 1 else [row]
+            return []
+
+        response, _, _ = _post(
+            client,
+            service=service,
+            db=Mock(execute_query=Mock(side_effect=execute_query)),
+        )
+        assert response.status_code == 200
+        assert response.get_json()["duplicate"] is True
+
+    def test_protected_and_unknown_keys_are_refused(self, client):
+        for extra in (
+            {"client_name": "Acme"},
+            {"project_name": "X"},
+            {"administration": "Other"},
+        ):
+            response, service, _ = _post(client, payload={**VALID_TRIP, **extra})
+            assert response.status_code == 400
+            body = response.get_json()
+            assert body["code"] == "VALIDATION_FAILED"
+            assert body["errors"] == sorted(extra)
+            service.create_trip.assert_not_called()
+
+    def test_body_over_the_cap_never_reaches_the_parser(self, client):
+        """Property P4: a >8 KiB body is refused before json.loads ever runs."""
+        real_loads = json.loads
+        seen = []
+
+        def spy(raw, *args, **kwargs):
+            seen.append(raw)
+            return real_loads(raw, *args, **kwargs)
+
+        big = "x" * 9000
+        with patch("routes.zzp_device_public_routes.json.loads", side_effect=spy):
+            response, service, _ = _post(client, raw='{"notes": "' + big + '"}')
+        assert response.status_code == 413
+        assert response.get_json()["code"] == "PAYLOAD_TOO_LARGE"
+        # (the guard legitimately parses the token row's `scopes`; the oversized BODY must not appear)
+        assert not [item for item in seen if len(str(item)) > 8192], (
+            "the oversized body reached the JSON parser"
+        )
+        service.create_trip.assert_not_called()
+
+    def test_client_uuid_must_be_a_uuid4(self, client):
+        for bad in (None, "", "not-a-uuid", "6f1c3a9e-6f5b-1a4f-9c2e-3d1b7a8e5f01"):
+            payload = {k: v for k, v in VALID_TRIP.items() if k != "client_uuid"}
+            if bad is not None:
+                payload["client_uuid"] = bad
+            response, service, _ = _post(client, payload=payload)
+            assert response.status_code == 400, bad
+            assert response.get_json()["code"] == "CLIENT_UUID_INVALID"
+            service.create_trip.assert_not_called()
+
+    def test_invalid_json_is_400(self, client):
+        response, _, _ = _post(client, raw="{not json")
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "VALIDATION_FAILED"
+
+    def test_field_validation_failure_is_400(self, client):
+        service = Mock(
+            create_trip=Mock(side_effect=ValueError("end_odometer must be greater"))
+        )
+        response, _, _ = _post(client, service=service)
+        assert response.status_code == 400
+        assert response.get_json()["code"] == "VALIDATION_FAILED"
+
+    def test_domain_error_message_is_passed_through_safely(self, client):
+        from domain_errors import ValidationError
+
+        service = Mock(
+            create_trip=Mock(side_effect=ValidationError("trip_category is required"))
+        )
+        response, _, _ = _post(client, service=service)
+        assert response.status_code == 400
+        assert response.get_json()["error"] == "trip_category is required"
+
+    def test_missing_scope_is_403_and_nothing_is_written(self, client):
+        db = _db(device=dict(DEVICE_ROW, scopes=json.dumps(["context:read"])))
+        response, service, _ = _post(client, db=db)
+        assert response.status_code == 403
+        assert response.get_json()["code"] == "DEVICE_SCOPE_DENIED"
+        service.create_trip.assert_not_called()
+
+    def test_success_records_use_on_the_token(self, client):
+        response, _, token_service = _post(client)
+        assert response.status_code == 201
+        token_service.touch.assert_called_once_with(DEVICE_ROW["id"])

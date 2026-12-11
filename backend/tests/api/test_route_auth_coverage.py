@@ -75,6 +75,7 @@ PUBLIC_ENDPOINTS = {
     # deliberate exception to ADR 0004's verified-JWT-only rule; recorded in ADR 0011 and
     # .kiro/specs/ZZP/rittenregistratie-device-edge (R1, §2). Same reason for B4b's create route.
     "zzp_device_public.device_trip_context": "device-token edge — X-Device-Token + scope check (ADR 0011)",
+    "zzp_device_public.create_device_trip": "device-token edge — X-Device-Token + scope check (ADR 0011)",
     # OAuth redirect target for Google; only relays code to opener. The token
     # exchange/storage happens on the authenticated /oauth/complete endpoint.
     "tenant_admin_credentials.oauth_callback_public": "Google OAuth redirect relay",

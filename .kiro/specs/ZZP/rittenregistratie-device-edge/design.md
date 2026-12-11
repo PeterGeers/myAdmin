@@ -27,10 +27,16 @@ ALTER TABLE zzp_trips
   ADD COLUMN client_uuid CHAR(36) NULL AFTER created_by,
   ADD COLUMN source ENUM('app','device') NOT NULL DEFAULT 'app' AFTER client_uuid,
   ADD UNIQUE KEY uq_trip_client_uuid (administration, client_uuid);
+
+-- R2.8 needs an audit action the app never writes. Appended at the END, so MySQL 8+ does it in place.
+ALTER TABLE zzp_trip_audit
+  MODIFY COLUMN action ENUM('created','updated','cancelled','device_create')
+    CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL;
 ```
 
-Existing rows: `client_uuid NULL`, `source 'app'` — no read-path change. The migration probes
-`information_schema` first and is idempotent; rollback drops the index and the two columns.
+Existing rows: `client_uuid NULL`, `source 'app'`, no audit row with the new action — no read-path
+change. The migration probes `information_schema` first and is idempotent; rollback drops the index and
+the two columns, and shrinks the ENUM (only once no row carries the value).
 
 ## 3. Contracts
 

@@ -60,19 +60,25 @@ class TripCrudService:
         created_by: str,
         client_uuid: str | None = None,
         source: str = "app",
+        audit_action: str = "created",
     ) -> dict:
         """Create a new trip record with odometer gap detection.
 
-        ``client_uuid``/``source`` exist for the paired-device edge (B4b): a phone retries
-        after a tunnel, so a create must be idempotent (``UNIQUE(administration,
-        client_uuid)``) and device rows must stay distinguishable (``source='device'``).
-        The app path passes the defaults, so its stored row is byte-identical.
+        ``client_uuid``/``source``/``audit_action`` exist for the paired-device edge (B4b): a phone
+        retries after a tunnel, so a create must be idempotent (``UNIQUE(administration,
+        client_uuid)``), device rows must stay distinguishable (``source='device'``) and the audit
+        trail must show a device write as such (``audit_action='device_create'``). The app path passes
+        the defaults, so its stored row and audit row are byte-identical.
 
         Returns dict with "success", "data", optional "warnings" and "gap_fill_offer".
         Raises ValueError on validation failure, IntegrityError on FK violations.
         """
         if source not in ("app", "device"):
             raise ValueError(f"source must be 'app' or 'device' (got {source!r})")
+        if audit_action not in ("created", "device_create"):
+            raise ValueError(
+                f"audit_action must be 'created' or 'device_create' (got {audit_action!r})"
+            )
         # Validate required fields via FieldConfigMixin
         self.service.validate_fields(tenant, data)
 
@@ -145,7 +151,7 @@ class TripCrudService:
 
         # Write audit entry for creation
         self._write_audit_entry(
-            tenant, trip_id, version=1, action="created", changed_by=created_by
+            tenant, trip_id, version=1, action=audit_action, changed_by=created_by
         )
 
         trip = self.service.get_trip(tenant, trip_id)
