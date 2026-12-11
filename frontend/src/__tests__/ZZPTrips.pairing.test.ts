@@ -4,7 +4,8 @@
  * RENDER-FREE BY DESIGN, matching its siblings `ZZPTrips.test.tsx` and
  * `ZZPTripsBillingAbsence.test.ts`: mounting this page in jsdom has driven the vitest
  * worker out of memory, so these assertions read the real source. They pin the three
- * facts this spec added — and, just as importantly, that `ZZPTripQuick` was NOT touched.
+ * facts this spec added — and the quick-entry properties B4b had to preserve while adding
+ * device mode (the GPS handler now lives in `useQuickTripGeolocation`, split out of the page).
  */
 
 import fs from 'fs';
@@ -14,6 +15,7 @@ import { describe, it, expect } from 'vitest';
 const read = (rel: string): string => fs.readFileSync(path.resolve(__dirname, rel), 'utf-8');
 const trips = read('../pages/ZZPTrips.tsx');
 const quick = read('../pages/ZZPTripQuick.tsx');
+const gps = read('../hooks/useQuickTripGeolocation.ts');
 const panel = read('../components/zzp/DevicePairingPanel.tsx');
 
 describe('B2 - pairing entry point on the Rittenregistratie tab', () => {
@@ -38,9 +40,13 @@ describe('B2 - pairing entry point on the Rittenregistratie tab', () => {
 describe('B2 - the existing quick entry is untouched', () => {
   it('keeps the GPS button bound to the destination field only', () => {
     // The single GPS action fills the END address; there is no GPS handler for From.
+    // B4b split the handler into `useQuickTripGeolocation` (the page was over the 800-line
+    // ceiling), so the guarded property — exactly ONE GPS call, and it never fills From — is
+    // asserted over page + hook together, against its new home rather than the old line.
     expect(quick).toContain("getLocation: 'GPS'");
-    expect(quick).toContain('navigator.geolocation.getCurrentPosition');
-    expect(quick.match(/getCurrentPosition/g) ?? []).toHaveLength(1);
+    expect(quick).toContain('useQuickTripGeolocation');
+    expect(`${quick}\n${gps}`.match(/getCurrentPosition/g) ?? []).toHaveLength(1);
+    expect(gps).not.toMatch(/setStartAddress\([^)]*latitude/);
     expect(quick).not.toMatch(/setStartAddress\([^)]*latitude/);
   });
 
