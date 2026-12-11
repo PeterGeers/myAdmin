@@ -3,11 +3,21 @@
 **Estimate:** 3–4 days · **Plane:** Flask + MySQL + frontend · **No new AWS resource, no new workflow**
 **Prerequisite:** B2 on `test` (merged) — this spec consumes its token service.
 
+**Status (2026-12-11):** **Phases 1–2 built** on `feat/b4b-device-edge` → **PR #372**, all six checks
+green (Backend Gate included — see 6.1). **Phase 3 next.** The single combined `test → main` promote is
+**held** until this spec is complete (R10.4). Shape decided (requirements §12): the paired phone uses the
+**Quick Trip screen in device mode** — no second form, no rebuilt app.
+
 ## Phase 0 — Decide (~0.25 day)
 
-- [ ] 0.1 Owner confirms: ADR `0011` wording, the R11 AC 7/AC 9 amendment text, and whether the
-      least-privilege MySQL user (`DB_DEVICE_USER`) is in v1 or a documented follow-up (DD5).
-- [ ] 0.2 Record the release: B4b joins the **single combined session-hardening `test → main`** (R10.2).
+- [x] 0.1 **Shape decided 2026-12-11** (owner): the paired phone uses the **Quick Trip screen in device
+      mode** — `/zzp/device` renders the existing quick-entry component with a device token instead of a
+      session (requirements §12, design §4, Phase 4). No second form, no rebuilt app.
+- [ ] 0.1b Still open, folds into Phase 5: the ADR `0011` wording, the R11 AC 7/AC 9 amendment text, and
+      whether the least-privilege MySQL user (`DB_DEVICE_USER`) is in v1 or a documented follow-up (DD5).
+- [x] 0.2 Release recorded: B4b joins the **single combined session-hardening `test → main`** (R10.2) —
+      and **the promote waits for this spec** (R10.4, owner 2026-12-11): shipping the programme without B4b
+      gives every driver A1's 60-minute logout with no login-free path.
 
 ## Phase 1 — Schema (done 2026-12-11)
 
@@ -52,19 +62,29 @@
       `DEVICE_CONTEXT_RATE_LIMIT` (default `120 per hour`) keyed **per token** with an IP fallback
       (`key_func=device_rate_key`), documented as per-process (memory://, D4).
 - [x] 2.4 API tests: 401 variants indistinguishable, scope denial, module gate, context shape + no other
-      vehicle/trip data. **`tests/api/test_zzp_device_public_routes.py`, 9 tests, all green:** missing
+      vehicle/trip data. **`tests/api/test_zzp_device_public_routes.py`, 11 tests, all green:** missing
       header / malformed / unknown-or-revoked-or-expired all return the **identical** body; scope denial;
       module gate; context shape with an exact key set (no extra vehicle/trip/money) and every tenant read
       scoped to the token's tenant; `no-store`; the app-rule drift guard; the first-trip fallback; the
-      vehicle-gone `401`. Verified live too: the app boots, `/api/public/zzp/trips/context` is in the URL
-      map, and a token-less request answers `401 {'code': 'DEVICE_TOKEN_INVALID'}`.
-      Scoped run across the touched suites: **197 passed**; `ruff` clean.
+      vehicle-gone `401`; **plus two that prove no log line ever contains the token** (`token_prefix` when
+      a row exists, a SHA-256 fingerprint otherwise). Verified live too: the app boots,
+      `/api/public/zzp/trips/context` is in the URL map, and a token-less request answers
+      `401 {'code': 'DEVICE_TOKEN_INVALID'}`. Scoped run across the touched suites: **200 passed**; the
+      auth-coverage guard passes **on its own** (3 tests). *Local trap, pre-existing:* combining the
+      mocked-auth API files (`test_zzp_routes.py`, `test_zzp_device_tokens_routes.py`) with the guard in one
+      process makes the guard report unrelated `zzp.*` invoice routes — it patches the auth decorators at
+      import, so run the guard separately (CI does; Backend Gate green on #372). **Guard note:** the S2 T6
+      route-auth-coverage guard rejected this route until it was justified in `PUBLIC_ENDPOINTS`
+      (`tests/api/test_route_auth_coverage.py`) — the device token *is* its authentication (ADR 0011).
+      Phase 3's create route needs the same entry.
 
 ## Phase 3 — Create edge (~1 day)
 
 - [ ] 3.1 `POST /api/public/zzp/trips`: body cap before parse, whitelist + protected keys, `client_uuid`
       validation, module gate, replay probe, `TripService.create_trip`, `source='device'`,
-      `device_create` audit, `touch()`.
+      `device_create` audit, `touch()`. **Remember the S2 T6 allowlist** —
+      `zzp_device_public.create_device_trip` must be justified in `PUBLIC_ENDPOINTS`
+      (`tests/api/test_route_auth_coverage.py`), the Backend Gate guard that caught the context route.
 - [ ] 3.2 API tests: every row of the error matrix, `413` before parsing (parser spy), 200-duplicate vs
       201-first, warnings passthrough.
 - [ ] 3.3 Property tests P1–P4.
@@ -90,8 +110,8 @@
 ## Phase 5 — Governance and docs (~0.5 day)
 
 - [ ] 5.1 ADR `docs/decisions/0011-device-credential-flask-public-edge.md`.
-- [ ] 5.2 `ZZP/rittenregistratie` R11 AC 7 / AC 9 amended (device page is the mobile entry point; the app
-      keeps the idle policy).
+- [ ] 5.2 `ZZP/rittenregistratie` R11 AC 7 / AC 9 amended (the **Quick Trip screen in device mode** is the
+      mobile entry point; the app keeps the idle policy).
 - [ ] 5.3 Steering `22` (device-credential surface), `30`/`31` (public route family + per-process throttle).
 - [ ] 5.4 End-user docs nl + en: record a trip on the paired phone, offline behaviour, what a revoked
       device does to a queued entry.
@@ -99,7 +119,9 @@
 
 ## Phase 6 — Delivery (steering `43`)
 
-- [ ] 6.1 PR into `test`; Backend Gate + CodeQL + GitGuardian green.
+- [ ] 6.1 PR into `test`; Backend Gate + CodeQL + GitGuardian green. **Incremental PR #372 (Phases 1–2) is
+      open with all six checks green** — GitGuardian, CodeQL ×3, Backend Gate (after the S2 T6 allowlist
+      entry). The final PR carries Phases 3–5 and must repeat this gate.
 - [ ] 6.2 Full Test Suite on `test` green.
 - [ ] 6.3 **No own promote**: joins the single combined session-hardening `test → main` with A1/A2-client
       and B2; production migration + smoke (pair → context → create → replay → revoke → 401).

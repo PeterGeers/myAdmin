@@ -84,7 +84,7 @@ Beyond the root ZZP module spec documented above, this area contains sub-specs:
 | debtors-overdue-reconciliation-fix | active | Overdue-debtor reconciliation fix. | [debtors-overdue-reconciliation-fix](debtors-overdue-reconciliation-fix) |
 | rittenregistratie | active | Trip/mileage registration. | [rittenregistratie](rittenregistratie) |
 | rittenregistratie-device-intake | active (Draft, Phase 0 needs sign-off) | Login-free trip entry from a paired phone: hashed device token, pairing flow, token-authenticated Flask edge (session-hardening §B.2). | [rittenregistratie-device-intake](rittenregistratie-device-intake) |
-| rittenregistratie-device-edge | active (Draft) | **B4b**: the public token-authenticated Flask edge (`/api/public/zzp/*`) + `/zzp/device` page — the consumer of the B2 credential. | [rittenregistratie-device-edge](rittenregistratie-device-edge) |
+| rittenregistratie-device-edge | active (Phases 1–2 built; PR #372) | **B4b**: the public token-authenticated Flask edge (`/api/public/zzp/*`) + `/zzp/device` rendering the **Quick Trip screen in device mode** — the consumer of the B2 credential. | [rittenregistratie-device-edge](rittenregistratie-device-edge) |
 
 ## Conventions
 
