@@ -137,7 +137,7 @@ In scope:
   later enable SAM-backed modules (e.g. an h-dcn tenant entitled to
   `members`/`events`/`webshop` once those modules land in S5), not only finance tenants.
   **Retire `tenant_role_allocation`** — confirmed absent in dev (`finance`,
-  `testfinance`) and prod, with no code readers; retirement = delete the unused DDL file
+  `finance`) and prod, with no code readers; retirement = delete the unused DDL file
   (`backend/sql/create_tenant_role_allocation_table.sql`, already removed).
 - **One-directional MySQL→DynamoDB projection (D3):** project the relevant subset of
   tenant-level governance data (`tenants` / `tenant_modules` / `user_tenant_roles`) into
@@ -249,7 +249,7 @@ depends on them.
   token (S4) or the **read-only** projection (R5) — never a request-time MySQL query
   from a Lambda.
 - **R3.4** The legacy `tenant_role_allocation` table is **retired**. It was **confirmed
-  absent** in dev (`finance`, `testfinance`) and prod, with **no code readers**; available
+  absent** in dev (`finance`) and prod, with **no code readers**; available
   roles are derived from `tenant_modules` + Cognito groups (already the settled position
   in the SysAdmin-Module spec). Retirement therefore = **delete the unused DDL file**
   `backend/sql/create_tenant_role_allocation_table.sql` (already removed). No physical

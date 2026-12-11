@@ -30,7 +30,7 @@ and no larger: `waitress --threads=4` ⇒ pool **5**. Raising threads without ra
 | **D4** | Alarm on instances | alarm expression documented and set to `pool_size × instances × 1.2`, with the deploy-overlap exemption | 70 reads as two instances, not "more users" |
 | **D5** | Buffer pool | **keep** 1 GB; document `Innodb_buffer_pool_reads / read_requests` as the revisit trigger | no blind config change |
 | **D6** | Lifecycle | waitress documented as the production server (no recycling); any `gunicorn.conf.py`/gunicorn numbers deleted or corrected | no fictional 8×25 concurrency |
-| **D7** | Cache sweep | `_evict_inactive()` also called by the existing maintenance timer | idle-tenant caches are collected |
+| **D7** | Cache sweep | `_evict_inactive()` is also driven by a process-owned 300 s daemon sweeper thread — not the scalability manager's timer, which may be disabled | idle-tenant caches are collected |
 | **D8** | `wait_timeout` | **no change** | avoids a pointless edit |
 
 ### 2.1 Why collapse the three pools

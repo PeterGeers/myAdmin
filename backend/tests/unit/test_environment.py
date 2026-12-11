@@ -57,21 +57,21 @@ class TestEnvironmentModeSwitching:
             assert db.config['database'] == 'finance'
 
     def test_database_manager_schema_always_finance(self):
-        # Req 9.2, 9.3: the TEST_DB_NAME/testfinance switch is GONE. The schema is
+        # Req 9.2, 9.3: the TEST_DB_NAME/legacy_schema switch is GONE. The schema is
         # ALWAYS `finance` regardless of the legacy TEST_MODE / TEST_DB_NAME env
         # vars — TEST vs PROD is distinguished by the resolved connection target,
         # not by the schema name.
         with patch('database.mysql.connector.connect'):
             with patch.dict(os.environ,
-                            {'TEST_MODE': 'true', 'TEST_DB_NAME': 'testfinance'},
+                            {'TEST_MODE': 'true', 'TEST_DB_NAME': 'legacy_schema'},
                             clear=False):
                 db_env = DatabaseManager()
             db_default = DatabaseManager()
 
         assert db_env.config['database'] == 'finance'
         assert db_default.config['database'] == 'finance'
-        # `testfinance` must never be selected anymore.
-        assert db_env.config['database'] != 'testfinance'
+        # `legacy_schema` must never be selected anymore.
+        assert db_env.config['database'] != 'legacy_schema'
     
     @patch('database.DatabaseManager')
     @patch('services.credential_service.CredentialService')
@@ -175,16 +175,16 @@ class TestEnvironmentVariables:
         assert test_mode is False
     
     def test_database_schema_is_always_finance(self):
-        # Req 9.2: the old DB_NAME/TEST_DB_NAME -> finance/testfinance switch is
+        # Req 9.2: the old DB_NAME/TEST_DB_NAME -> finance/legacy_schema switch is
         # removed. The DatabaseManager schema is now ALWAYS `finance`; TEST and
         # PROD are told apart by the resolved connection target, not by the schema
         # name. Even with the legacy TEST_DB_NAME var set, the manager must not
-        # select `testfinance`.
+        # select `legacy_schema`.
         with patch('database.mysql.connector.connect'):
-            with patch.dict(os.environ, {'TEST_DB_NAME': 'testfinance'}, clear=False):
+            with patch.dict(os.environ, {'TEST_DB_NAME': 'legacy_schema'}, clear=False):
                 db = DatabaseManager()
         assert db.config['database'] == 'finance'
-        assert db.config['database'] != 'testfinance'
+        assert db.config['database'] != 'legacy_schema'
     
     @patch.dict(os.environ, {'FACTUREN_FOLDER_ID': 'prod_folder', 'TEST_FACTUREN_FOLDER_ID': 'test_folder'})
     def test_folder_id_environment_variables(self):

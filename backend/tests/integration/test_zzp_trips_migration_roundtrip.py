@@ -4,7 +4,7 @@ Migration up/down round-trip test for the zzp_trips tax-log redesign.
 Task 3.1 of spec `rittenregistratie-tax-log-redesign`.
 
 This test runs against an ISOLATED SCRATCH SCHEMA — the dedicated non-production
-`testfinance` schema the DB user fully owns — NOT the real `finance` schema and
+`zzp_migration_scratch` schema the DB user fully owns — NOT the real `finance` schema and
 never Railway. The four relevant tables (`contacts`, `invoices`, `zzp_vehicles`,
 `zzp_trips`) are cloned there from the live `finance` definitions via
 `SHOW CREATE TABLE`, so the fixture stays faithful to whatever the real schema
@@ -35,7 +35,7 @@ from database import DatabaseManager
 
 
 def _scratch_schema_available() -> bool:
-    """True iff the dedicated `testfinance` scratch schema exists.
+    """True iff the dedicated `zzp_migration_scratch` scratch schema exists.
 
     The round-trip clones table definitions into that schema, so without it the test can only
     fail on a DDL error that says nothing about the migration. CI has no MySQL at all; a dev
@@ -44,7 +44,7 @@ def _scratch_schema_available() -> bool:
 
     try:
         with DatabaseManager().get_cursor_only() as cursor:
-            cursor.execute("SHOW DATABASES LIKE 'testfinance'")
+            cursor.execute("SHOW DATABASES LIKE 'zzp_migration_scratch'")
             return bool(cursor.fetchall())
     except Exception:
         return False
@@ -53,8 +53,8 @@ def _scratch_schema_available() -> bool:
 pytestmark = pytest.mark.skipif(
     not _scratch_schema_available(),
     reason=(
-        "needs a real MySQL AND the `testfinance` scratch schema (create it once: "
-        "CREATE DATABASE testfinance); CI has no MySQL (steering 42)"
+        "needs a real MySQL AND the `zzp_migration_scratch` scratch schema (create it once: "
+        "CREATE DATABASE zzp_migration_scratch); CI has no MySQL (steering 42)"
     ),
 )
 
@@ -109,11 +109,11 @@ class TestZzpTripsMigrationRoundTrip:
 
     @pytest.fixture
     def scratch_schema(self, db):
-        """Clone the four tables into the owned `testfinance` scratch schema.
+        """Clone the four tables into the owned `zzp_migration_scratch` scratch schema.
 
-        The DB user has ALL PRIVILEGES on `testfinance` (a dedicated,
+        The DB user has ALL PRIVILEGES on `zzp_migration_scratch` (a dedicated,
         non-production schema the app no longer uses) but cannot CREATE a brand
-        new database, so we use `testfinance` as the scratch area rather than a
+        new database, so we use `zzp_migration_scratch` as the scratch area rather than a
         freshly created schema. The four tables are cloned there from the live
         `finance` definitions and dropped (children first) on teardown even if a
         test fails, so no scratch state leaks and the real `finance` schema is
@@ -122,7 +122,7 @@ class TestZzpTripsMigrationRoundTrip:
         Yields the scratch schema name.
         """
         source_schema = db.config["database"]
-        scratch = "testfinance"
+        scratch = "zzp_migration_scratch"
 
         # Capture live DDL for the four tables from the source schema up front.
         create_statements = {}
@@ -400,7 +400,7 @@ class TestZzpTripsMigrationRoundTrip:
         already-applied gate (checked against the tracking table) is exercised,
         but with its I/O redirected to the scratch schema: the migration's own
         `DatabaseManager` is replaced by a thin recorder that routes every
-        statement to the `testfinance` scratch schema over a dedicated raw
+        statement to the `zzp_migration_scratch` scratch schema over a dedicated raw
         connection AND records them, so we can assert the up statements run once
         and are NOT re-executed on the second call. The tracking table is an
         isolated scratch table, so the real `database_migrations` table and the

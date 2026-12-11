@@ -84,7 +84,7 @@ class TestTransactionLogic:
         logic = TransactionLogic()
         assert logic.table_name == 'mutaties'
     
-    @patch.dict(os.environ, {'TEST_MODE': 'true', 'TEST_DB_NAME': 'testfinance'})
+    @patch.dict(os.environ, {'TEST_MODE': 'true', 'TEST_DB_NAME': 'legacy_schema'})
     def test_environment_detection(self):
         """Test automatic test mode detection from environment"""
         logic = TransactionLogic()

@@ -45,7 +45,7 @@ describe('MainMenu — "Members Mail" block removed', () => {
         currentPage="menu"
         setCurrentPage={setCurrentPage}
         user={userWithRoles(['Tenant_Admin', 'Members_CRUD'])}
-        status={{ mode: 'Test', database: 'testfinance', folder: 'testFacturen' }}
+        status={{ mode: 'Test', database: 'finance', folder: 'testFacturen' }}
         logout={() => {}}
         hasFIN={false}
         hasSTR={false}

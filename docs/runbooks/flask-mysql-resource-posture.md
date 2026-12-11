@@ -25,10 +25,20 @@ Before/after (production, 2026-12-10 → after B3):
 
 | Probe | Before | After |
 | --- | --- | --- |
-| `processlist` rows from the backend | **35** (`Sleep`, opened at boot) | **5** |
-| `Max_used_connections` peak | 71 (~2 × 35 during deploy overlap) | ≤ 10 |
+| `processlist` rows from the backend | **35** configured (`Sleep`, opened at boot); **18-19 observed** live 2026-12-11 | **5 per process** |
+| `Max_used_connections` peak | 71 (~2 × 35 during deploy overlap; still 71 on 2026-12-11) | **11** after a 30-request burst locally |
 | `/api/health` → `scalability.manager_active` | `false` (**wrong**) | `true` |
 | `/api/health` → `database` block | absent | `{pool_kind, pool_size, threads_connected, idle_connections}` |
+| startup log | `📊 Database Pool: 20 connections` + `⚠️ Scalability Manager disabled to avoid database pool issues` | `database pool: manager size=5` + `📊 Database Pool: 5 connections` + `mutaties cache eviction sweeper started (interval 300s)` |
+
+**Status of the "After" column:** verified on the local TEST plane on 2026-12-11 (container restarted,
+`DB_POOL_SIZE` unset ⇒ default 5, 30 parallel `/api/health` ⇒ 30 × 200, no `PoolError`). Production's
+column is filled in **after the promote** (§7).
+
+**Why the local box counts 10 idle, not 5:** `FLASK_DEBUG=true` runs the werkzeug reloader, so there are two
+`python src/app.py` processes (PID 7 parent, PID 19 child — only the child carries `WERKZEUG_RUN_MAIN=1`),
+each holding its own pool of 5. Per process the pool is 5. Production runs **one** `waitress-serve` process,
+so there the pass criterion is exactly 5. Do not read the local 10 as a leak.
 
 ## 2. Reading `/api/health`
 
@@ -72,6 +82,12 @@ genuine leak needs a restart. If gunicorn is ever adopted, threads and `DB_POOL_
 `innodb_buffer_pool_size = 1 GB` is **the** dominant MySQL memory item and is **configuration, not
 connections**. Decision: keep it. Revisit only with a measurement:
 
+> **Everything in §1–§5 describes PRODUCTION (Railway MySQL), not the dev box.** The local Docker
+> MySQL runs its own tuning — 512 MB buffer pool, 100 connections, 256 MB temp tables, and
+> `lower-case-table-names` 0 (its config's `2` is discarded because the datadir volume is case
+> sensitive) — per `.kiro/specs/Common/Docker local/mysql-connection-pool-fix/` §1.1 "As built".
+> Do not compare a developer machine against the table in §1.
+
 ```sql
 SHOW GLOBAL STATUS WHERE Variable_name IN ('Innodb_buffer_pool_reads','Innodb_buffer_pool_read_requests');
 -- hit ratio = 1 - reads/read_requests ; below ~0.99 under normal load justifies a second look
@@ -92,8 +108,25 @@ PATH=backend/.venv/bin:$PATH backend/scripts/railway-db.sh -q \
 curl -s https://<backend-host>/api/health | python -m json.tool
 ```
 
-**Pass:** idle connections == `DB_POOL_SIZE`; a deploy leaves nothing behind from the old instance;
-`Max_used_connections` ≤ `pool_size × instances`; the health `database` block matches the processlist.
+**Pass:** idle connections == `DB_POOL_SIZE` **per process**; a deploy leaves nothing behind from the old
+instance; `Max_used_connections` ≤ `pool_size × instances`; the health `database` block matches the
+processlist.
+
+**A dev box shows 2 × `DB_POOL_SIZE`** (`FLASK_DEBUG=true` ⇒ werkzeug reloader ⇒ parent + child, each with
+its own pool). That is expected, not a leak. Production is a single `waitress-serve` process ⇒ exactly 5.
+
+Local TEST-plane run (2026-12-11, container restarted, `DB_POOL_SIZE` unset):
+
+```bash
+docker restart myadmin-backend-1
+docker logs myadmin-backend-1 --tail 400 | grep -iE 'database pool:|eviction sweeper'
+curl -s http://localhost:5000/api/health | python3 -m json.tool   # -> database block
+for i in $(seq 1 30); do curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5000/api/health & done | sort | uniq -c
+docker exec myadmin-backend-1 ps -ef                              # why 2 pools: reloader parent + child
+```
+
+Result: `manager size=5` · sweeper started · 30 × `200` · `Max_used_connections` 11 · `idle_connections` 8
+of `threads_connected` 10 (two processes × 5).
 
 ## 8. Rollback
 

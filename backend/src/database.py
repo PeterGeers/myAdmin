@@ -64,7 +64,7 @@ class DatabaseManager(DatabaseConnectionMixin, DatabaseBankingQueriesMixin):
     # Schema is ALWAYS "finance" for both TEST and PRODUCTION (Req 9.2). The two
     # environments are told apart by their RESOLVED connection target
     # (host/port/user/password), never by the schema name. The legacy
-    # `TEST_DB_NAME`/`testfinance` switch has been removed (task 12).
+    # per-environment schema switch has been removed (task 12).
     _SCHEMA = "finance"
 
     def execute_query(

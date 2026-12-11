@@ -64,7 +64,7 @@ class TestMultiTenantIsolation:
     def db(self):
         """Create database manager for testing"""
         # Use test database for integration tests
-        # Run backend/scripts/create_testfinance_db.ps1 to create the test database
+        # The schema is always `finance` on the local Docker MySQL (no test schema)
         return DatabaseManager()
     
     @pytest.fixture

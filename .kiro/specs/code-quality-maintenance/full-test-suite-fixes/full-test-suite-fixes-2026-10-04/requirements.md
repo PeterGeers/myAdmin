@@ -45,13 +45,13 @@ The cursor/connection mock yields a `MagicMock` where the code expects concrete 
 
 ### Cluster G2 — env-isolation fixture contract drift (4 failures)
 
-Tests assert the **old** `TEST_MODE` / `TEST_DB_NAME` / `testfinance` environment model; the app has migrated to the **`APP_ENV` + resolved-DB-target** model (DB name is `finance` on both targets — local Docker vs Railway — per the `#database` convention).
+Tests assert the **old** `TEST_MODE` / `TEST_DB_NAME` / `finance` environment model; the app has migrated to the **`APP_ENV` + resolved-DB-target** model (DB name is `finance` on both targets — local Docker vs Railway — per the `#database` convention).
 
 | Test | Error |
 | ---- | ----- |
 | `test_infrastructure.py::TestInfrastructure::test_test_environment_fixture` | `KeyError: 'TEST_DB_NAME'` |
 | `test_infrastructure.py::TestInfrastructure::test_production_environment_fixture` | `AssertionError: assert None == 'false'` (`os.getenv('TEST_MODE')` is `None`) |
-| `test_maintenance/test_isolation_layer.py::TestMockEnv::test_sets_db_name` | `AssertionError: assert 'finance' == 'testfinance'` |
+| `test_maintenance/test_isolation_layer.py::TestMockEnv::test_sets_db_name` | `AssertionError: assert 'finance' == '<test-schema>'` |
 | `test_maintenance/test_isolation_layer.py::TestMockEnv::test_all_expected_keys_present` | `AssertionError` — fixture now has `APP_ENV`, expected-set still has `TEST_MODE` |
 
 **Root cause**: stale tests encoding the pre-`APP_ENV` isolation contract. Fix the test expectations (and the `mock_env` helper's expected-keys set) to the `APP_ENV`/`finance` model, not production.

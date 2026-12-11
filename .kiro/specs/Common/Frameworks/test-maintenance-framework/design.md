@@ -195,7 +195,7 @@ class MockViolation:
 | `mysql.connector.connect(` without `@patch` | Critical | Real DB connection attempt |
 | `DatabaseManager(test_mode=True)` without mock | Critical | Creates real DB connection |
 | `os.environ['DB_NAME']` without `patch.dict` | High | Reads real env variable |
-| `'testfinance'` literal in unit test | High | Hardcoded real DB name |
+| `'the retired test schema'` literal in unit test | High | Hardcoded real DB name |
 | `setup_test_table` fixture creating real tables | Critical | Real DDL in unit test |
 
 ### 3. Drift Detector (`drift_detector.py`)
@@ -505,7 +505,7 @@ def mock_env():
         'DB_PORT': '3306',
         'DB_USER': 'test',
         'DB_PASSWORD': 'test',
-        'DB_NAME': 'testfinance',
+        'DB_NAME': 'finance',
         'COGNITO_USER_POOL_ID': 'us-east-1_test',
         'COGNITO_CLIENT_ID': 'test-client-id',
         'GOOGLE_DRIVE_FOLDER_ID': 'test-folder-id',

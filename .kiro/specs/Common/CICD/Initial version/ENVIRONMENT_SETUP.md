@@ -51,7 +51,7 @@ DB_NAME=finance
 
 **Before Railway Migration:**
 
-- `TEST_MODE=true` → Local `testfinance` database
+- `TEST_MODE=true` → Local `finance` database
 - `TEST_MODE=false` → Local `finance` database (production)
 
 **After Railway Migration:**

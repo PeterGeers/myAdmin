@@ -73,7 +73,7 @@ class DatabaseConnectionMixin:
         """Build the MySQL connection config from the resolved environment target.
 
         Task 12 (test-environment spec, Req 9.1-9.6): the database is no longer
-        chosen by a `TEST_DB_NAME`/`testfinance` switch. The schema is ALWAYS
+        chosen by an environment-specific schema switch. The schema is ALWAYS
         ``finance`` for both TEST and PRODUCTION; the two are distinguished by the
         resolved connection TARGET (host/port/user/password), not the schema name.
 
@@ -91,8 +91,8 @@ class DatabaseConnectionMixin:
           ``APP_ENV`` is NOT fail-fast here (the fail-fast selector lives in the
           app bootstrap / Consistency_Guard, not in every DatabaseManager).
 
-        In all paths the schema is forced to ``finance`` and ``testfinance`` is
-        never selected.
+        In all paths the schema is forced to ``finance``; the legacy schema name
+        is never selected.
         """
         resolved_mysql = self._resolve_mysql_target()
 
@@ -122,8 +122,8 @@ class DatabaseConnectionMixin:
             "host": host,
             "user": user,
             "password": password,
-            # Schema is ALWAYS the resolved schema `finance` (Req 9.2) — never
-            # `testfinance`; the TEST/PROD distinction is the target, not the name.
+            # Schema is ALWAYS `finance` (Req 9.2); the TEST/PROD distinction is
+            # the resolved target, not the schema name.
             "database": self._SCHEMA,
             "port": int(port),
         }

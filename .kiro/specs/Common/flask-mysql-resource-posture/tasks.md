@@ -7,8 +7,11 @@
 - [x] 0.1 Owner confirms the two open choices: **release window** (own promote for A4 vs join the
       session-hardening combine) and **waitress stays** (DD5). Defaults: own promote allowed, waitress stays.
       **Decided 2026-12-10: go with defaults** (own promote allowed; waitress stays, no gunicorn migration).
-- [ ] 0.2 Record the **before** numbers from §6 of the design (processlist, `SHOW GLOBAL STATUS`,
-      `/api/health`) in the runbook stub.
+- [x] 0.2 Record the **before** numbers from §6 of the design (processlist, `SHOW GLOBAL STATUS`,
+      `/api/health`) in the runbook stub. **Recorded** in runbook §1, and re-measured read-only on
+      2026-12-11 against production (Railway, still on `478204db` = `origin/main`): `Threads_connected`
+      **20**, **18-19 `Sleep` from a single client host** on `finance`, `Max_used_connections` **71**,
+      `manager_active` **false**, no `database` block.
 
 ## Phase 1 — Pool sizing (D1, done)
 
@@ -52,8 +55,15 @@
 
 ## Phase 4 — Cache sweep (D7, ~0.25 day)
 
-- [ ] 4.1 `_evict_inactive()` runs from the existing maintenance timer as well as from `get_data()`.
-- [ ] 4.2 Unit test `test_mutaties_cache_sweep.py` (scheduled, does not change TTLs).
+- [x] 4.1 `_evict_inactive()` runs from the existing maintenance timer as well as from `get_data()`.
+      **Done, with one deviation from the wording above:** it runs on a **process-owned 300 s daemon
+      thread** (`start_eviction_sweeper()` → `run_eviction_sweep()` in `src/mutaties_cache.py`) rather than
+      on the scalability manager's timer, because that manager can be disabled — the sweep must not stop
+      with it. The code comment states this. Verified live: startup logs
+      `mutaties cache eviction sweeper started (interval 300s)`.
+- [x] 4.2 Unit test `test_mutaties_cache_sweep.py` (scheduled, does not change TTLs). **3 tests pass**
+      (part of a 34-pass scoped run on 2026-12-11: `test_mutaties_cache_sweep.py`,
+      `test_scalability_pool_sizing.py`, `test_health_database_block.py`).
 
 ## Phase 5 — Docs (5.1 done, 5.2 blocked on production)
 
@@ -64,13 +74,38 @@
 
 ## Phase 6 — Delivery (steering `43`)
 
-- [ ] 6.1 PR into `test`; Backend Gate + CodeQL + GitGuardian green.
-- [ ] 6.2 Set `DB_POOL_SIZE=5` on TEST; deploy; watch 10 minutes of processlist (`5 idle`, no `PoolError`).
-- [ ] 6.3 Full Test Suite on `test` green.
-- [ ] 6.4 Promote `test → main` (own window per R11.2, unless the owner combines it); production probe +
-      smoke: health `database` block matches the processlist.
+- [x] 6.1 PR into `test`; Backend Gate + CodeQL + GitGuardian green. **PR #368, merged 2026-12-10T23:19Z —
+      all six checks SUCCESS** (`Backend Gate`, `Analyze (python)`, `Analyze (javascript-typescript)`,
+      `Analyze (actions)`, `CodeQL`, `GitGuardian Security Checks`).
+- [x] 6.2 Set `DB_POOL_SIZE=5` on TEST; deploy; watch 10 minutes of processlist (`5 idle`, no `PoolError`).
+      **Premise corrected — there is no TEST backend deployment.** The Railway project `my-admin` has
+      exactly **one** environment (`production`, on `478204db`); the backend's TEST plane *is* the local
+      Docker stack (Railway = production only). Verified there on 2026-12-11 against the current `test`
+      code, container restarted, `DB_POOL_SIZE` unset (=> built-in default 5):
+      `database pool: manager size=5` · `📊 Database Pool: 5 connections` ·
+      `mutaties cache eviction sweeper started (interval 300s)` ·
+      `/api/health.database = {pool_kind: manager, pool_size: 5, threads_connected: 10,
+      idle_connections: 8, connections_alarm_per_instance: 6.0}` ·
+      **30 parallel `/api/health` => 30 × 200, no 5xx, no `PoolError`** ·
+      `Max_used_connections` **11** after the burst · the old lines `Database Pool: 20 connections` and
+      `⚠️ Scalability Manager disabled to avoid database pool issues` are gone.
+      **Nuance (do not read as a leak):** the box shows **2 × 5 = 10** idle because `FLASK_DEBUG=true` runs
+      the werkzeug reloader — two `python src/app.py` processes (PID 7 parent, PID 19 child, only the child
+      holds `WERKZEUG_RUN_MAIN=1`), each with its own pool. Production is one `waitress-serve` process, so
+      there the criterion is exactly **5**. Setting `DB_POOL_SIZE=5` explicitly on production is a **no-op**
+      (it is the default) and would restart production — **owner's call**, not done here.
+- [x] 6.3 Full Test Suite on `test` green. **Run 48672290173 at `0a204b2b` — backend lint, backend full
+      suite, frontend full suite and SAM suite: all success.**
+- [ ] 6.4 Promote `test → main`; production probe + smoke: health `database` block matches the processlist.
+      **Blocked on the owner's promote** — B3 rides the **single combined session-hardening `test → main`**
+      (owner, 2026-12-10): the promote PR merges, then re-run §7 of the runbook against production and fill
+      the runbook's "after" column (§5.2).
 - [ ] 6.5 Mark this spec `Complete`, archive under `Common/_archive/`, set `.config.kiro` `status: done`,
-      update the Common README and session-hardening §B.0/§B.3.
+      update the Common README and session-hardening §B.0/§B.3. **After 6.4 ships.**
+
+**State of this spec (2026-12-11):** all build work (phases 1-4) and pre-promote verification are done and
+ticked with evidence. What is left is exactly the promote-gated tail — **5.2, 6.4, 6.5** — plus the owner's
+optional no-op `DB_POOL_SIZE` on production. Nothing else is open.
 
 ## Gates per phase
 

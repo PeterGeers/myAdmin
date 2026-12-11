@@ -262,7 +262,7 @@ The move toward this target state was prompted by recurring, silent environment 
 
 #### Acceptance Criteria
 
-1. WHERE a steering file references the obsolete `finance`/`testfinance` schema split or the legacy `test_mode` schema switch, THE steering update SHALL replace that description with the `APP_ENV` plus resolved-database-target model (whose current operational mapping is local Docker for the TEST target and Railway for the PRODUCTION target).
+1. WHERE a steering file references the obsolete per-environment schema split or the legacy `test_mode` schema switch, THE steering update SHALL replace that description with the `APP_ENV` plus resolved-database-target model (whose current operational mapping is local Docker for the TEST target and Railway for the PRODUCTION target).
 2. THE steering update SHALL align `31-backend-database-flask-mysql.md`, `41-shell-environment.md`, and the `#database` skill (`.kiro/skills/database.md`) with the MySQL_Plane model that distinguishes environments by resolved target and credentials using schema name `finance`.
 3. WHERE the SAM steering (`35-sam-module-architecture-sam.md`, `42-local-dynamodb-testing.md`) describes the DynamoDB or compute environment model, THE steering update SHALL align it with the `test_`-prefix plus IAM-scoping data model and the stack-per-environment compute model.
 4. THE steering update SHALL NOT introduce real production credentials or secrets, using placeholders in all committed artifacts.

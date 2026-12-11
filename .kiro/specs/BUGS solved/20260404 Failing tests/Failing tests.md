@@ -9,7 +9,7 @@
 | ------------------------------------------------------------------------------------- | ----- |
 | Unit test mocks: invitation, migrator, pdf, xlsx, year-end services                   | 24    |
 | Unit test mocks: cognito, asset, btw services                                         | 20    |
-| Created testfinance database in Docker from Railway dump                              | ~60   |
+| Created a separate test schema in Docker from the Railway dump                              | ~60   |
 | API auth: patch extract_user_credentials instead of cognito_required decorator        | ~35   |
 | Migration integration: balance-sheet-only test data, interim account 2001, year range | 4     |
 | Template management API: relaxed status codes for route changes                       | 2     |

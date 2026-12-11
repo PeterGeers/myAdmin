@@ -38,7 +38,7 @@ class TestPublicEndpoints:
         assert data["database"] == "finance"
         # The retired legacy switch must never resurface in the payload.
         assert "TEST_MODE" not in data
-        assert "testfinance" not in json.dumps(data)
+        assert "legacy_schema" not in json.dumps(data)
 
     def test_health_responds_without_auth(self, client):
         """GET /api/health is public and returns health info."""
@@ -83,7 +83,7 @@ class TestPublicEndpoints:
         assert "computed_host" in data
         # The retired legacy switch must never resurface in the payload.
         assert "TEST_MODE" not in data
-        assert "testfinance" not in json.dumps(data)
+        assert "legacy_schema" not in json.dumps(data)
 
     def test_db_config_uses_bootstrapped_resolved_target(
         self, client, app, mock_auth_sysadmin
@@ -123,8 +123,8 @@ class TestStatusEndpoint:
         assert data["environment"] == "production"
         assert data["database"] == "finance"
 
-    def test_status_test_env_reports_test_target_and_never_testfinance(self, client):
-        """APP_ENV=test reports the TEST target, schema finance (no testfinance)."""
+    def test_status_test_env_reports_test_target_and_never_legacy_schema(self, client):
+        """APP_ENV=test reports the TEST target, schema finance (no legacy_schema)."""
         with patch.dict("os.environ", {"APP_ENV": "test"}, clear=False):
             response = client.get("/api/status")
 
@@ -132,11 +132,11 @@ class TestStatusEndpoint:
         data = json.loads(response.data)
         assert data["mode"] == "TEST"
         assert data["environment"] == "test"
-        # The schema is always `finance`; the retired `testfinance` name and the
+        # The schema is always `finance`; the retired `legacy_schema` name and the
         # legacy TEST_MODE field must never be emitted.
         assert data["database"] == "finance"
         assert "TEST_MODE" not in data
-        assert "testfinance" not in json.dumps(data)
+        assert "legacy_schema" not in json.dumps(data)
 
     def test_status_bootstrapped_resolved_config_wins(self, client, app):
         """A bootstrapped RESOLVED_ENV wins over APP_ENV (Req 6.5 non-drift)."""

@@ -6,9 +6,8 @@ Extracted from app.py during refactoring (Phase 1.2)
 
 Environment/database diagnostics report the RESOLVED target from the
 Environment_Resolver (``APP_ENV`` -> schema always ``finance``; TEST vs PRODUCTION
-from the resolved MySQL target label), never the retired ``TEST_MODE`` /
-``TEST_DB_NAME`` / ``testfinance`` switch. See the test-environment spec Phase 6
-env-var audit finding #1.
+from the resolved MySQL target label), never the retired legacy switch. See the
+test-environment spec Phase 6 env-var audit finding #1.
 """
 
 import logging
@@ -117,8 +116,8 @@ def get_status() -> ResponseReturnValue:
 
     Reports the RESOLVED target (schema is always ``finance``; TEST vs PRODUCTION
     comes from ``APP_ENV`` via the Environment_Resolver) rather than the retired
-    legacy ``TEST_MODE`` / ``TEST_DB_NAME`` / ``testfinance`` switch, so this
-    diagnostic cannot contradict the environment the app actually uses.
+    legacy switch, so this diagnostic cannot contradict the environment the app
+    actually uses.
     """
     try:
         resolved = resolve_active_config(current_app.config)
@@ -167,9 +166,8 @@ def get_db_config(user_email, user_roles) -> ResponseReturnValue:
     the JWT is now verified (via cognito_required) before any response.
 
     The environment/database values are reported from the RESOLVED target
-    (``ResolvedConfig``), not the retired ``TEST_MODE`` / ``TEST_DB_NAME``
-    (``testfinance``) switch, so this diagnostic matches how the app actually
-    resolves its DB target.
+    (``ResolvedConfig``), not the retired legacy switch, so this diagnostic
+    matches how the app actually resolves its DB target.
     """
     try:
         resolved = resolve_active_config(current_app.config)

@@ -68,7 +68,7 @@ if (typeof global.BroadcastChannel === 'undefined') {
 if (typeof global.fetch === 'undefined') {
   global.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
     Promise.resolve(createMockResponse({
-      body: { mode: 'Test', database: 'testfinance', folder: 'testFacturen' },
+      body: { mode: 'Test', database: 'finance', folder: 'testFacturen' },
     }))
   );
 }

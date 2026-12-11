@@ -127,7 +127,7 @@ modules (h-dcn → `members`/`events`/`webshop`), not only finance tenants.
 - **Retire `tenant_role_allocation`.** Verified: **no readers** anywhere under
   `backend/` (incl. `role_cache.py`); the SysAdmin-Module spec already derives available
   roles from `tenant_modules` + Cognito groups; and the table is **absent in dev**
-  (`finance`, `testfinance`) **and prod** — the DDL was never applied. The only artifact,
+  (`finance`) **and prod** — the DDL was never applied. The only artifact,
   the DDL file `backend/sql/create_tenant_role_allocation_table.sql`, has been **removed**.
   There was no physical table or data to drop.
 

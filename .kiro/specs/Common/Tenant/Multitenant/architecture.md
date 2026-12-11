@@ -523,10 +523,8 @@ fetch("/api/invoices", {
 
 - `backend/tests/integration/test_multitenant_phase5.py` - Comprehensive integration tests (20 tests)
 - `backend/scripts/setup_test_database.py` - Test database setup script (fixed to handle views)
-- `backend/sql/create_testfinance_database.sql` - SQL script for test database
-- `backend/scripts/create_testfinance_db.ps1` - PowerShell setup script
-- `backend/scripts/create_testfinance_db.bat` - Batch file for Windows
-- `backend/CREATE_TESTDB_COMMANDS.md` - Manual setup instructions
+- The separate test-database setup helpers (SQL script, PowerShell script, batch file and the
+  manual-commands doc) were **removed on 2026-12-11** — there is no separate test schema any more.
 - `.kiro/specs/Common/Multitennant/PHASE5_TESTING_COMPLETE.md` - Complete documentation
 
 **Test Coverage**:

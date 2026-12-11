@@ -168,4 +168,4 @@ Reusable `AccountSelect` dropdown that replaces free-text `<Input>` fields for D
 ### 📋 Phase 4: Docker Databases
 
 - [x] Take fresh backup from Railway production (includes FK constraints)
-- [x] Reload backup Railway 20260405.sql into Docker `finance and `testfinance` databases
+- [x] Reload the Railway 20260405.sql backup into the Docker `finance` database

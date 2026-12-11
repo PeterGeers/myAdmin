@@ -71,7 +71,7 @@ StatusResponse:
       example: "Test"
     database:
       type: string
-      example: "testfinance"
+      example: "finance"
     folder:
       type: string
       example: "testFacturen"

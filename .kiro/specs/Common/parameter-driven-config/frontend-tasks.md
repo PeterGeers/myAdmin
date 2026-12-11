@@ -59,7 +59,7 @@ Three parameters were seeded that should not be tenant-configurable:
 
 ### Tasks
 
-- [x] F10.1 Remove these 3 from all databases (finance, testfinance, Railway SQL)
+- [x] F10.1 Remove these 3 from all databases (finance, Railway SQL)
 - [x] F10.2 Remove from seed scripts
 - [x] F10.3 Revert config.py vendor_folders to not use ParameterService
 - [x] F10.4 Revert str_processor.py download_folder to env var / os.getcwd()
