@@ -81,9 +81,21 @@ class TripService(FieldConfigMixin):
 
     # ── CRUD operations (delegated to TripCrudService) ─────
 
-    def create_trip(self, tenant: str, data: dict, created_by: str) -> dict:
-        """Create a new trip record with odometer gap detection."""
-        return self._crud.create_trip(tenant, data, created_by)
+    def create_trip(
+        self,
+        tenant: str,
+        data: dict,
+        created_by: str,
+        client_uuid: str | None = None,
+        source: str = "app",
+    ) -> dict:
+        """Create a new trip record with odometer gap detection.
+
+        ``client_uuid`` / ``source`` are for the paired-device edge (B4b): the phone sends a
+        stable uuid so a retry cannot double-book kilometres, and device rows are marked.
+        The app passes the defaults, so its behaviour is unchanged.
+        """
+        return self._crud.create_trip(tenant, data, created_by, client_uuid, source)
 
     def update_trip(
         self,

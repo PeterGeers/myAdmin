@@ -209,7 +209,7 @@ class DeviceTokenService:
 
         rows = self.db.execute_query(
             """
-            SELECT id, administration, vehicle_id, label, scopes, last_used_at
+            SELECT id, administration, vehicle_id, label, token_prefix, scopes, last_used_at
               FROM zzp_device_tokens
              WHERE token_hash = %s
                AND revoked_at IS NULL

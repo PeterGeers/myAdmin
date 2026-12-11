@@ -6,6 +6,35 @@ This document tracks database schema changes for the year-end closure feature.
 
 ## Changes
 
+### 1. Add the device columns to `zzp_trips` (B4b — paired-device edge)
+
+**Date**: 2026-12-11
+**Migration Script**: `apply_zzp_trip_device_columns_migration.py`
+**Purpose**: make a create from a paired phone **idempotent** (`client_uuid`, unique per administration)
+and **distinguishable** from an app-created trip (`source`). Additive only — no row is rewritten;
+existing rows read `source='app'`, `client_uuid=NULL`.
+
+```sql
+ALTER TABLE zzp_trips
+  ADD COLUMN client_uuid CHAR(36) NULL AFTER created_by,
+  ADD COLUMN source ENUM('app','device') NOT NULL DEFAULT 'app' AFTER client_uuid,
+  ADD UNIQUE KEY uq_trip_client_uuid (administration, client_uuid);
+```
+
+**Why the unique index is safe**: MySQL allows many `NULL`s in a UNIQUE index, so app-created trips
+(`client_uuid IS NULL`) never collide; only a replayed device create meets `uq_trip_client_uuid`, and
+the edge then answers `200` with the existing trip instead of writing a second row (R2.7).
+
+**Idempotency**: the script probes `information_schema.COLUMNS` per column and
+`information_schema.STATISTICS` per index; a re-run prints `already exists - skipped`.
+
+**Rollback**:
+
+```sql
+ALTER TABLE zzp_trips DROP INDEX uq_trip_client_uuid;
+ALTER TABLE zzp_trips DROP COLUMN source, DROP COLUMN client_uuid;
+```
+
 ### 0. Create zzp_device_tokens (B2 — device pairing)
 
 **Date**: 2026-12-10

@@ -53,12 +53,26 @@ class TripCrudService:
         self.service = service
         self.db = service.db
 
-    def create_trip(self, tenant: str, data: dict, created_by: str) -> dict:
+    def create_trip(
+        self,
+        tenant: str,
+        data: dict,
+        created_by: str,
+        client_uuid: str | None = None,
+        source: str = "app",
+    ) -> dict:
         """Create a new trip record with odometer gap detection.
+
+        ``client_uuid``/``source`` exist for the paired-device edge (B4b): a phone retries
+        after a tunnel, so a create must be idempotent (``UNIQUE(administration,
+        client_uuid)``) and device rows must stay distinguishable (``source='device'``).
+        The app path passes the defaults, so its stored row is byte-identical.
 
         Returns dict with "success", "data", optional "warnings" and "gap_fill_offer".
         Raises ValueError on validation failure, IntegrityError on FK violations.
         """
+        if source not in ("app", "device"):
+            raise ValueError(f"source must be 'app' or 'device' (got {source!r})")
         # Validate required fields via FieldConfigMixin
         self.service.validate_fields(tenant, data)
 
@@ -94,9 +108,9 @@ class TripCrudService:
                     start_address, end_address, start_odometer, end_odometer,
                     trip_category, trip_purpose, route_description,
                     client_name, project_name, notes,
-                    is_gap_fill, created_by)
+                    is_gap_fill, created_by, client_uuid, source)
                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                           %s, %s, %s, %s, %s)""",
+                           %s, %s, %s, %s, %s, %s, %s)""",
                 (
                     tenant,
                     int(data["vehicle_id"]),
@@ -115,6 +129,8 @@ class TripCrudService:
                     data.get("notes"),
                     data.get("is_gap_fill", False),
                     created_by,
+                    client_uuid,
+                    source,
                 ),
                 fetch=False,
                 commit=True,
