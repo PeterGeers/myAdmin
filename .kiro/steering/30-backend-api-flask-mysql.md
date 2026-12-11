@@ -41,23 +41,15 @@ def action_name(user_email, user_roles, tenant, user_tenants):
 - Sysadmin routes: `@tenant_required(allow_sysadmin=True)`
 - Some routes skip `@tenant_required()` if tenant-agnostic
 
-### Public routes (ADR'd exceptions only)
+### Public routes (`/api/public/...`)
 
-A route under `/api/public/...` is **not** JWT-authenticated. Each one is an exception that needs an
-ADR (ADR 0008 = SAM edge; ADR 0011 = the Flask device edge `/api/public/zzp/*`) and MUST:
-
-- be listed in `PUBLIC_ENDPOINTS` (`backend/src/routes/…`) **and** carry a written justification in
-  `backend/tests/api/test_route_auth_coverage.py` (the S2 T6 monitor — it fails the moment an
-  unlisted public route appears, so never "fix" it by loosening the guard);
-- authenticate with a **header credential** — never a query parameter, cookie or body field — take
-  tenant/subject **from that credential**, and **refuse** those keys in the body rather than ignore
-  them (`administration`, `vehicle_id`, `created_by` …);
-- answer **one identical `401`** for missing / malformed / unknown / revoked / expired. No oracle:
-  same status, same body. Never log the credential (a short prefix only);
-- be bounded: create-only where it writes, idempotent by `client_uuid`, and marked on the row
-  (`source='device'`, `created_by='device:<label>'`) plus in the audit trail (`device_create`);
-- be throttled with `@limiter.limit(..., key_func=device_rate_key)`. The honest caveat lives in `31`:
-  `shared_limiter` is `memory://`, so this is a **per-process** burst guard, not a global quota.
+Not JWT-authenticated — an ADR'd exception (ADR 0008 = SAM edge; ADR 0011 = the Flask device edge
+`/api/public/zzp/*`). The full contract is owned by `22`: explicit `PUBLIC_ENDPOINTS` membership plus
+a justification in `backend/tests/api/test_route_auth_coverage.py` (never loosen that guard), the
+credential in a **header**, identity **from** the credential (body keys refused, not ignored), one
+identical `401` for every failure, and never logging the credential. For the route itself: throttle
+with `@limiter.limit(..., key_func=device_rate_key)` and remember the limiter is `memory://` — a
+**per-process** burst guard, not a global quota (`31`).
 
 ## Permissions
 

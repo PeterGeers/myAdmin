@@ -63,23 +63,21 @@ idempotency comes from that tracking, NOT SQL syntax. **MySQL 9.4 supports no `I
 
 ## Public / device writes (ADR 0011)
 
-- The paired-device edge writes through the **same service layer** as the app
-  (`TripService.create_trip(…)`), never raw SQL in a route. Mark the row: `source='device'` and
-  `created_by='device:<label>'` — a reviewer must be able to tell a device write from an app write.
+- Paired-device writes go through the **same service layer** as the app
+  (`TripService.create_trip(…)`), never raw SQL in a route — and are marked
+  `source='device'` / `created_by='device:<label>'` (+ audit action `device_create`), so a reviewer
+  can always tell them from an app write. Auth rules for that surface: `22`.
 - `client_uuid` is the replay guard: `UNIQUE(administration, client_uuid)`. A phone retries after a
-  tunnel; the edge answers `200` with the same `trip_id`. Do not drop that index — it is what makes
-  retrying safe — and do not reuse a uuid for a different payload.
-- `zzp_trip_audit.action` is an **ENUM**. A new action (e.g. `device_create`) is added by *appending* a
-  value in the `MODIFY COLUMN … ENUM(...)` list, never by reordering or removing: reordering silently
-  relabels history. The append is instant (metadata only) on MySQL 9.4.
-- These feature schema changes ship as an **idempotent script** in
-  `backend/scripts/database/apply_*_migration.py` with a numbered entry in
-  `backend/scripts/database/SCHEMA_CHANGES.md`; apply to local Docker MySQL first, and to production
-  only inside the promote window (`#database` skill + the feature runbook).
-- Rate limiting is **per process** (`shared_limiter`: `Limiter(..., storage_uri="memory://")`).
-  Correct as a burst guard for one waitress process — **not** a global quota. If the app ever runs
-  more than one process, move the storage to Redis or push the limit to the edge; until then, do not
-  document it as a global limit.
+  tunnel; the edge answers `200` with the same `trip_id`. Never drop that index, and never reuse a
+  uuid for a different payload.
+- `zzp_trip_audit.action` is an **ENUM**: add an action by *appending* a value to the
+  `MODIFY COLUMN … ENUM(...)` list — never reorder or remove, which silently relabels history (the
+  append itself is metadata-only and instant).
+- Ship such schema changes as an idempotent `backend/scripts/database/apply_*_migration.py` with a
+  numbered entry in `SCHEMA_CHANGES.md`; local Docker MySQL first, production only in the promote
+  window (`#database`).
+- Rate limiting is **per process** (`shared_limiter`: `storage_uri="memory://"`): a burst guard, not a
+  global quota. Multi-process ⇒ Redis or an edge rule — until then, never document it as global.
 
 ## Core rules
 
