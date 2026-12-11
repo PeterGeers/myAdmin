@@ -43,6 +43,7 @@ import {
   ZZPDebtors,
   ZZPTripQuick,
   ZZPTripImport,
+  ZZPDeviceTrips,
   MembersPage,
   MemberAnalyticsPage,
   TenantAdminDashboard,
@@ -591,6 +592,32 @@ function App() {
     (window.location.hostname.toLowerCase().endsWith('.jabaki.nl') &&
       /^\/apply\/?$/.test(path));
   const isPublicLandingPage = /^\/p\/[a-z0-9-]+\/?$/.test(path);
+  // Public paired-device page (spec ZZP/rittenregistratie-device-edge, B4b): the phone holds a device
+  // token instead of a session, so it renders OUTSIDE AuthProvider (the /apply pattern). Inside the
+  // app the same Quick Trip component is rendered normally — device mode is only present here.
+  const isDeviceTripsPage = /^\/zzp\/device\/?$/.test(path);
+
+  if (isDeviceTripsPage) {
+    return (
+      <ChakraProvider theme={theme}>
+        <Suspense
+          fallback={
+            <Box
+              display="flex"
+              alignItems="center"
+              justifyContent="center"
+              minH="100vh"
+              bg="gray.800"
+            >
+              <Spinner size="xl" color="orange.400" thickness="4px" />
+            </Box>
+          }
+        >
+          <ZZPDeviceTrips />
+        </Suspense>
+      </ChakraProvider>
+    );
+  }
 
   if (isPublicApplicationForm) {
     return (

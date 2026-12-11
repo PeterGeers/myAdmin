@@ -27,10 +27,16 @@ ALTER TABLE zzp_trips
   ADD COLUMN client_uuid CHAR(36) NULL AFTER created_by,
   ADD COLUMN source ENUM('app','device') NOT NULL DEFAULT 'app' AFTER client_uuid,
   ADD UNIQUE KEY uq_trip_client_uuid (administration, client_uuid);
+
+-- R2.8 needs an audit action the app never writes. Appended at the END, so MySQL 8+ does it in place.
+ALTER TABLE zzp_trip_audit
+  MODIFY COLUMN action ENUM('created','updated','cancelled','device_create')
+    CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL;
 ```
 
-Existing rows: `client_uuid NULL`, `source 'app'` — no read-path change. The migration probes
-`information_schema` first and is idempotent; rollback drops the index and the two columns.
+Existing rows: `client_uuid NULL`, `source 'app'`, no audit row with the new action — no read-path
+change. The migration probes `information_schema` first and is idempotent; rollback drops the index and
+the two columns, and shrinks the ENUM (only once no row carries the value).
 
 ## 3. Contracts
 
@@ -69,11 +75,16 @@ Server steps, each a test:
 9. `TripService.create_trip(administration, data, created_by='device:<label>')` → `201`.
 10. `touch(device_token_id)` best effort; one structured log line.
 
-## 4. Frontend (`/zzp/device`)
+## 4. Frontend (`/zzp/device` = the Quick Trip screen in device mode)
+
+**Shape decided 2026-12-11 (requirements §12): the route renders the existing quick-entry component.**
+No second form is written; the server edge is identical either way.
 
 | File | Role |
 | --- | --- |
-| `pages/ZZPDeviceTrips.tsx` | pairing state + its **own** mobile form (no extraction from `ZZPTripQuick`) |
+| `pages/ZZPDeviceTrips.tsx` | the **route shell**: outside `AuthProvider`, decides the state (no token → point at pairing; token → render the form; `401` → drop the token) |
+| `hooks/useDeviceMode.ts` | `isDeviceMode` = *token present **and** no session*; exposes the device context/categories, the create call and the queue to the shared component |
+| `pages/ZZPTripQuick.tsx` | **gains a mode branch only.** Logged-in path byte-identical; in device mode the data/actions come from the device hooks, presets/import-export are hidden, and a "send now"/queue chip is shown |
 | `services/deviceTripService.ts` | `getDeviceContext`, `createDeviceTrip` (sends `X-Device-Token`) |
 | `hooks/useDeviceTripQueue.ts` | localStorage queue, stable `client_uuid`, retry, `401` handling |
 | `appPages.tsx` / `App.tsx` | `'zzp-device'` + an early branch **before** `AuthProvider` |
@@ -128,7 +139,7 @@ stated as a limitation, with Redis/edge-proxy as the follow-up.
 | API | `tests/api/test_zzp_device_public_routes.py` (every status, cap-before-parse, indistinguishable 401s) |
 | Integration | `tests/integration/test_zzp_device_trip_flow.py` (pair → context → create → replay → revoke; self-skips) |
 | Property | `tests/unit/test_zzp_device_edge_properties.py` (P1–P4) |
-| Frontend | `pages/__tests__/ZZPDeviceTrips.test.tsx`, `hooks/__tests__/useDeviceTripQueue.test.ts`, plus the `ZZPTripQuick` regression |
+| Frontend | `pages/__tests__/ZZPDeviceTrips.test.tsx` (unpaired → pairing pointer; `401` → token dropped), `hooks/__tests__/useDeviceTripQueue.test.ts`, `hooks/__tests__/useDeviceMode.test.ts` (device mode only when token **and** no session), plus the **`ZZPTripQuick` regression** (GPS To-only, From prefill, presets, draft) which must stay green |
 
 ## 9. Decisions
 

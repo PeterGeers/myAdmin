@@ -5,8 +5,9 @@
 login-bound; a 60-minute idle logout logs a driver out mid-shift)
 **Depends on:** `ZZP/rittenregistratie-device-intake` (**B2**, merged to `test`): the credential this edge
 consumes
-**Delivers:** a paired phone can **write a trip without logging in**, through a narrow, token-authenticated
-public edge that uses the existing trip validation. Nothing in the app's trip logic changes.
+**Delivers:** a paired phone can **write a trip without logging in** — through the **Quick Trip screen
+itself in device mode** (owner, 2026-12-11; see §12) — via a narrow, token-authenticated public edge that
+uses the existing trip validation. Nothing in the app's trip logic changes.
 
 ## 0. What this is, and what it is not
 
@@ -18,11 +19,15 @@ that credential opens** — until this ships, a paired phone holds a key nothing
 | A **new** `/api/public/zzp/*` route family on the Flask plane, authenticated by `X-Device-Token` | Not a session: no roles, no app access, no refresh |
 | Create-only, idempotent, scoped to the token's tenant + vehicle | Not a ledger read: no listing, no export, no edits |
 | A consumer of `TripService.create_trip` — same validation, same audit trail | Not a second write path with its own rules |
-| A phone page (`/zzp/device`) that pairs, prefills and queues offline entries | Not a PWA rewrite; not the authenticated quick entry |
+| **The Quick Trip screen in device mode**: `/zzp/device` renders the *same* form (same fields, order and validation surface), with no session; it pairs, prefills and queues offline entries | Not a PWA rewrite; not a second, diverging form |
 
-**Explicitly unchanged:** `ZZPTripQuick.tsx` (GPS on To only, From prefill, presets, draft), every
-`/api/zzp/*` route and decorator, `TripService`/`TripCrudService` validation, the gap rule, the audit
-actions used by the app, and the idle-session policy.
+**Unchanged for a logged-in user:** the app's quick entry behaves exactly as today — GPS on **To** only,
+From prefill, presets, draft restore, every `/api/zzp/*` route and decorator, `TripService` /
+`TripCrudService` validation, the gap rule, the audit actions used by the app, and the idle-session
+policy. **Device mode is an additional branch, off unless a device token is present and there is no
+session.** B2's "`ZZPTripQuick` is not modified" wording is therefore **lifted** (owner, 2026-12-11) in
+favour of this narrower guarantee: the logged-in screen's behaviour is frozen and its regression tests
+(GPS To-only, From prefill, presets) must stay green.
 
 ## 1. Locked decisions (from the B2 spec and the backlog)
 
@@ -88,18 +93,25 @@ actions used by the app, and the idle-session policy.
 
 1. `zzp_trips` SHALL gain `client_uuid CHAR(36) NULL` and `source ENUM('app','device') NOT NULL DEFAULT
    'app'`, plus `UNIQUE(administration, client_uuid)`.
-2. THE change SHALL be additive and idempotent, with a documented rollback and a `SCHEMA_CHANGES.md`
-   entry; existing rows read as `source='app'`, `client_uuid=NULL`.
-3. `TripCrudService.create_trip` SHALL accept the two optional values; the authenticated route SHALL keep
-   passing `NULL`/`'app'`, so the app's behaviour is byte-identical.
+2. `zzp_trip_audit.action` SHALL be **extended** (the value appended, never reordered) with
+   `device_create`, so R2.8's audit action is representable. Appending an ENUM value is an in-place,
+   instant ALTER in MySQL 8+.
+3. THE change SHALL be additive and idempotent, with a documented rollback and a `SCHEMA_CHANGES.md`
+   entry; existing rows read as `source='app'`, `client_uuid=NULL`, and no audit row carries the new
+   action.
+4. `TripCrudService.create_trip` SHALL accept the two optional values **and an optional audit action**;
+   the authenticated route SHALL keep passing `NULL`/`'app'`/`'created'`, so the app's behaviour is
+   byte-identical.
 
-## 6. R5 — Frontend device page
+## 6. R5 — Frontend: the Quick Trip screen in device mode
 
-1. THE frontend SHALL serve `/zzp/device` **outside** `AuthProvider` (the `/apply` pattern).
+1. THE frontend SHALL serve `/zzp/device` **outside** `AuthProvider` (the `/apply` pattern) and SHALL
+   render the **existing quick-entry component** there in device mode — not a second form.
 2. WHEN no token is stored, THE page SHALL point the user at pairing **on that device** in the app; it
    SHALL NOT offer a code input or QR scanner.
-3. WITH a token, THE page SHALL show its own small trip form (start/end address, category, purpose,
-   odometer, optional notes) — **not** an extracted `ZZPTripQuick` component.
+3. WITH a token, THE page SHALL render the **Quick Trip form itself** — the same fields (start/end
+   address, category, purpose, odometer, notes), the same order and the same client-side validation
+   surface as the logged-in screen. It SHALL NOT ship a diverging copy of the form.
 4. **On open, every time**, THE page SHALL read the context and prefill the **From** fields (From address =
    `last_end_address`, From odometer = `last_end_odometer`); after a successful save it SHALL refresh the
    context so the next entry starts at the new reading.
@@ -127,10 +139,11 @@ actions used by the app, and the idle-session policy.
 
 ## 8. R7 — Governance
 
-1. A new ADR `docs/decisions/0011-device-credential-flask-public-edge.md` SHALL record the second
+1. A new ADR `docs/decisions/0011-device-token-flask-public-edge.md` (the filename cannot contain
+   *credential*: `.gitignore` ignores `**/*credential*` for secret hygiene) SHALL record the second
    exception to ADR 0004's verified-JWT-only rule and the create-only scope.
-2. `ZZP/rittenregistratie` R11 AC 7 / AC 9 SHALL be amended: the mobile entry point is the **device page**,
-   and the authenticated app keeps the idle policy.
+2. `ZZP/rittenregistratie` R11 AC 7 / AC 9 SHALL be amended: the mobile entry point is the **Quick Trip
+   screen in device mode**, and the authenticated app keeps the idle policy.
 3. Steering `22` SHALL gain the device-credential surface; steering `30`/`31` SHALL reference the public
    route family and its per-process throttle.
 
@@ -159,22 +172,28 @@ actions used by the app, and the idle-session policy.
 2. **Release:** this is part of the **session-hardening programme**, so it ships in the **single combined
    `test → main`** with A1/A2-client and B2 — not on its own.
 3. B2's pairing button becomes meaningful on the same day, because both land together.
+4. **The promote waits for this spec** (owner, 2026-12-11): shipping the programme without B4b would give
+   every driver **A1's 60-minute logout with no login-free path** — strictly worse than today. The
+   combined `test → main` opens only once B4b is on `test` and the Full Test Suite is green.
 
-## 12. Open decision — the delivery shape of the paired-phone entry (owner, pending)
+## 12. Decision (owner, 2026-12-11) — the paired-phone entry is the Quick Trip screen itself
 
-The owner asked, fairly: *"why specify an app that already works?"* Nothing that works is being
-re-specified — `/zzp/ritten/quick` is untouched — but the entry point for a phone **without a session** is a
-real choice, not a given. Three options, none chosen yet:
+**Chosen: option b, device mode on the existing Quick Trip screen.** The driver keeps the screen they
+know; `/zzp/device` is a *route* outside `AuthProvider` that renders the same component with a device
+token instead of a session. The public edge of §2–§4 is identical in every option, so nothing on the
+server side changes.
 
-| # | Shape | Cost | Risk |
-| --- | --- | --- | --- |
-| **a** | A separate small page `/zzp/device` (what §6 specifies) | one page + its own form (~1 day) | the working app is untouched |
-| **b** | Make `/zzp/ritten/quick` session-optional (device token accepted there) | no new page | requires editing `ZZPTripQuick`, `tripService` and the auth layer — the `ZZP/rittenregistratie-device-intake` guarantee ("that page is not modified") would have to be lifted, and the daily screen comes under regression risk |
-| **c** | Drop B4b: drivers log in only | cheapest | the 60-minute idle logout keeps kicking drivers out mid-shift (issue A3), and B2's credential has no consumer — it should then not be promoted |
+| # | Shape | Verdict |
+| --- | --- | --- |
+| **a** | A separate `/zzp/device` page with its own form | rejected — a second form to keep in step, and it is *not* the Quick Trip app the drivers were promised |
+| **b** | **Quick Trip in device mode** (chosen) | one form, one URL, one regression surface; the logged-in behaviour is frozen and proven by the existing tests |
+| **c** | Drop B4b: drivers log in only | rejected — the 60-minute idle logout keeps kicking drivers out mid-shift (issue A3), and B2's credential would have no consumer |
 
-**Why a page is needed at all:** `ZZPTripQuick` reads and writes through `tripService` / `vehicleService`,
-which send a Cognito `Authorization` + `X-Tenant`; without a session it cannot list the van, read the last
-odometer or POST a trip. Recommendation: **a**. Nothing below is implemented until this is decided.
+Consequences to hold onto: **(1)** device mode must be *off* unless there is a device token **and** no
+session — a logged-in driver never sees a different screen; **(2)** `ZZPTripQuick` gains a mode branch,
+so its regression tests (GPS **To**-only, From prefill, presets, draft) are part of the definition of
+done; **(3)** presets, corrections and import/export stay hidden in device mode, with no dead controls;
+**(4)** the promote is held until this ships (R10.4) — B2's pairing button only becomes meaningful here.
 
 ## 13. Out of scope
 

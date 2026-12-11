@@ -61,6 +61,24 @@ idempotency comes from that tracking, NOT SQL syntax. **MySQL 9.4 supports no `I
 `IF EXISTS` on `CREATE INDEX` / `DROP INDEX`** — use plain `CREATE INDEX idx_name ON t (cols)` and
 `DROP INDEX idx_name ON t`. Run command + environments → `#database` skill.
 
+## Public / device writes (ADR 0011)
+
+- Paired-device writes go through the **same service layer** as the app
+  (`TripService.create_trip(…)`), never raw SQL in a route — and are marked
+  `source='device'` / `created_by='device:<label>'` (+ audit action `device_create`), so a reviewer
+  can always tell them from an app write. Auth rules for that surface: `22`.
+- `client_uuid` is the replay guard: `UNIQUE(administration, client_uuid)`. A phone retries after a
+  tunnel; the edge answers `200` with the same `trip_id`. Never drop that index, and never reuse a
+  uuid for a different payload.
+- `zzp_trip_audit.action` is an **ENUM**: add an action by *appending* a value to the
+  `MODIFY COLUMN … ENUM(...)` list — never reorder or remove, which silently relabels history (the
+  append itself is metadata-only and instant).
+- Ship such schema changes as an idempotent `backend/scripts/database/apply_*_migration.py` with a
+  numbered entry in `SCHEMA_CHANGES.md`; local Docker MySQL first, production only in the promote
+  window (`#database`).
+- Rate limiting is **per process** (`shared_limiter`: `storage_uri="memory://"`): a burst guard, not a
+  global quota. Multi-process ⇒ Redis or an edge rule — until then, never document it as global.
+
 ## Core rules
 
 - Parameterized queries: always `%s`, never f-string interpolation. Tables `snake_case`, views

@@ -6,6 +6,8 @@
 
 - [x] 0.1 Owner decisions recorded (`requirements.md` §9): 180 days, 5 devices, `["trips:create"]`,
       revoke = columns only, **one ACTIVE device per vehicle** (pairing = change the vehicle's device).
+      **Amended 2026-12-11 by B4b:** the minted scope set is now `["trips:create", "context:read"]` —
+      the paired phone must be able to prefill before it can create (R1.4).
 - [x] 0.2 Decisions carried into `design.md` §8 (DD1–DD7) and session-hardening §B.2 marked *spec started*.
 - [x] 0.3 Release: B2 and B4b ship in the same combined promote → **no feature flag**, button visible.
 

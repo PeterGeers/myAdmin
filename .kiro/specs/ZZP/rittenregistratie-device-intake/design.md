@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS zzp_device_tokens (
   label          VARCHAR(100) NOT NULL,   -- "Mijn telefoon"
   token_hash     CHAR(64)     NOT NULL,   -- sha256 hex, never the token
   token_prefix   VARCHAR(16)  NOT NULL,   -- zzpd_v1_xxxxxxxxx (display/log only)
-  scopes         JSON         NOT NULL,   -- ["trips:create"]
+  scopes         JSON         NOT NULL,   -- ["trips:create","context:read"] ("context:read" added by B4b)
   last_used_at   DATETIME     NULL,       -- set by B4b
   revoked_at     DATETIME     NULL,
   revoked_by     VARCHAR(255) NULL,

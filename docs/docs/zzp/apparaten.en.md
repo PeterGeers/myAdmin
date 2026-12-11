@@ -29,9 +29,10 @@ itself, while you are logged in there.
 | Revoking is immediate: the device stops working | The key cannot read or change anything in your trip records |
 | You see each device's name, vehicle, pairing date and last use | The key does not expire within a working day |
 
-!!! note "This release"
-    This release records the pairing. Login-free trip entry on the paired device ships separately; until
-    then nothing changes in how you enter trips (see [Quick entry](snelle-invoer.md)).
+!!! note "Now also login-free entry"
+    Pairing records which device belongs to which vehicle. On a paired device you can now also **record
+    trips without signing in** — see [Recording trips on a paired device](telefoon-ritten.md). The
+    ordinary [Quick entry](snelle-invoer.md) in the app remains as it is.
 
 ## Unpairing
 

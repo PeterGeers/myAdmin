@@ -1,0 +1,85 @@
+# Recording trips on a paired device
+
+> Your phone is paired to one vehicle: record trips on the road without signing in.
+
+## Overview
+
+On a **paired device** the same form as the [Quick entry](snelle-invoer.md) screen opens, but at its own
+address (`/zzp/device`). You do not sign in there: the device uses its own access key — see
+[Pairing devices](apparaten.md). That is what lets you keep recording trips after your app session has
+expired, which is exactly when you are on the road.
+
+!!! info "Same screen, one form"
+    You fill in exactly the same form as in the app: from address, odometer, category, trip purpose and
+    route presets. The vehicle is fixed: it is the vehicle this device is paired to.
+
+## Opening it on your phone
+
+1. Open on the paired phone:
+
+    ```
+    https://[your-domain]/zzp/device
+    ```
+
+2. Add it to your home screen (iOS: **Add to Home Screen** via the share icon; Android: **Add to Home
+   screen** via the ⋮ menu), so you open it as an app icon.
+3. The screen checks the pairing. If it is valid, you go straight to the form.
+
+!!! warning "Not paired (any more)?"
+    If you see *This device is not (or no longer) paired*, the key has been revoked or has expired.
+    Re-pair it: sign in to the app **on this device** and choose **Pair this device** in the trip log.
+    After that you can continue here.
+
+## Recording a trip
+
+1. The **from address** and **odometer** are already filled in whenever possible, from your previous trip.
+2. Fill in the **trip purpose** and the **to address**. Don't know the address? The **GPS button** fills
+   the to-field only.
+3. Fill in the **end odometer** (read it off your dashboard) and choose the **category**.
+4. Confirm. The trip is in your trip log immediately.
+
+!!! tip "Linking a client or project?"
+    You do that in the app; this screen is for recording trips on the road.
+
+## No signal? The trip waits on your device
+
+If the trip cannot be sent (no signal in a tunnel or car park), it stays **on this device** and is sent
+automatically as soon as there is a connection again.
+
+- Below the form you see how many trips are still waiting.
+- **Send now** retries immediately.
+- You may close the screen or the browser: the queue is kept and resumes where it left off.
+
+!!! warning "Never booked twice"
+    Every trip gets its own number when you record it. If the same trip is sent twice (for instance because
+    your network dropped), it lands in your records **once**.
+
+## What this screen cannot do
+
+| Can | Cannot |
+| --- | --- |
+| Record trips, even without a connection | Link a client or project |
+| Prefill from/odometer, category, purpose, presets | View, edit or delete trips |
+| GPS for the to-address | Reports, export or invoices |
+
+## Pairing revoked or expired
+
+- Waiting trips are **not** sent — they stay on the device until you pair again.
+- Pair again (see above), then send the queue with **Send now**.
+- Device lost or no longer yours? Revoke the pairing from another device
+  (see [Pairing devices](apparaten.md)) and leave the queue as it is.
+
+## Troubleshooting
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| The screen asks you to pair again | Pairing revoked, or the key expired | Pair again in the app, on this device |
+| A trip stays in the queue | No (or temporarily no) connection | Check your connection and tap **Send now** |
+| GPS fills the wrong field | GPS works for the to-address only | Fill the from address from the odometer, or type it |
+| The vehicle is not the one you expect | The device belongs to another vehicle | Pair the right vehicle in the app — that replaces the current pairing |
+
+## See also
+
+- [Pairing devices](apparaten.md) — pairing, revoking, and what a key may and may not do
+- [Quick entry](snelle-invoer.md) — the same screen, but signed in to the app
+- [Trip registration](rittenregistratie.md) — correcting and looking up trips in the app

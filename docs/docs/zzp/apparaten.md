@@ -29,10 +29,11 @@ browser. Je doet dit één keer, op het apparaat zelf, terwijl je daar bent inge
 | Intrekken is direct: daarna werkt het apparaat niet meer | De sleutel kan niets lezen of wijzigen in je rittenadministratie |
 | Je ziet per apparaat de naam, het voertuig, de koppeldatum en het laatste gebruik | De sleutel verloopt niet vanzelf binnen een werkdag |
 
-!!! note "Deze release"
-    In deze release wordt de koppeling vastgelegd. De loginvrije ritinvoer op het gekoppelde apparaat
-    wordt apart uitgebracht; tot die tijd verandert er niets aan de manier waarop je ritten invoert
-    (zie [Snelle invoer](snelle-invoer.md)).
+!!! note "Nu ook loginvrij invoeren"
+    Koppelen bepaalt welk apparaat bij welk voertuig hoort. Op een gekoppeld apparaat kun je nu ook
+    **ritten vastleggen zonder in te loggen** — zie
+    [Ritten vastleggen op een gekoppeld apparaat](telefoon-ritten.md). In de app zelf blijft de gewone
+    [Snelle invoer](snelle-invoer.md) bestaan.
 
 ## Koppeling opheffen
 

@@ -378,6 +378,23 @@
     "previous": "Vorige",
     "next": "Volgende"
   },
+  "deviceTrips": {
+    "checking": "Apparaat controleren…",
+    "unpairedTitle": "Dit apparaat is niet (meer) gekoppeld",
+    "unpairedBody": "Koppel deze telefoon in de app: open Rittenregistratie en kies 'Apparaten' → 'Dit apparaat koppelen'.",
+    "unpairedHint": "Daarna kunt u hier ritten vastleggen zonder in te loggen, ook als de sessie in de app verloopt.",
+    "openApp": "Naar de app",
+    "errorTitle": "Geen verbinding",
+    "errorBody": "De ritgegevens konden niet worden opgehaald. Controleer uw verbinding en probeer het opnieuw.",
+    "retry": "Opnieuw proberen",
+    "vehicleLabel": "Voertuig",
+    "queued": "Geen verbinding: de rit is op dit apparaat bewaard en wordt automatisch verzonden.",
+    "queuedCount": "{{count}} rit(ten) wachten op verzending",
+    "sendNow": "Nu verzenden",
+    "sentQueued": "Rit verzonden",
+    "saved": "Rit geregistreerd!",
+    "gpsOnlyTo": "De GPS-knop vult alleen 'Naar' in"
+  },
   "devicePairing": {
     "title": "Apparaten",
     "intro": "Koppel dit apparaat aan een voertuig. Daarna kan dit apparaat ritten vastleggen zonder opnieuw in te loggen. Per voertuig is er één actief apparaat.",

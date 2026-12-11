@@ -6,6 +6,50 @@ This document tracks database schema changes for the year-end closure feature.
 
 ## Changes
 
+### 1. Add the device columns to `zzp_trips` and the `device_create` audit action (B4b — paired-device edge)
+
+**Date**: 2026-12-11
+**Migration Script**: `apply_zzp_trip_device_columns_migration.py`
+**Purpose**: make a create from a paired phone **idempotent** (`client_uuid`, unique per administration),
+**distinguishable** from an app-created trip (`source`), and **auditable as such**
+(`zzp_trip_audit.action = 'device_create'`). Additive only — no row is rewritten; existing rows read
+`source='app'`, `client_uuid=NULL`, and no audit row carries the new action.
+
+```sql
+ALTER TABLE zzp_trips
+  ADD COLUMN client_uuid CHAR(36) NULL AFTER created_by,
+  ADD COLUMN source ENUM('app','device') NOT NULL DEFAULT 'app' AFTER client_uuid,
+  ADD UNIQUE KEY uq_trip_client_uuid (administration, client_uuid);
+
+-- R2.8: the action ENUM is extended, never replaced. Appending a value at the END is an in-place,
+-- instant ALTER in MySQL 8+ (no table rebuild, no row rewrite); the charset/collation/`NOT NULL`
+-- are restated to match the existing definition exactly.
+ALTER TABLE zzp_trip_audit
+  MODIFY COLUMN action ENUM('created','updated','cancelled','device_create')
+    CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL;
+```
+
+**Why the unique index is safe**: MySQL allows many `NULL`s in a UNIQUE index, so app-created trips
+(`client_uuid IS NULL`) never collide; only a replayed device create meets `uq_trip_client_uuid`, and
+the edge then answers `200` with the existing trip instead of writing a second row (R2.7).
+
+**Idempotency**: the script probes `information_schema.COLUMNS` per column, `information_schema.STATISTICS`
+per index, and the current ENUM values for the audit action; a re-run prints `already exists - skipped`
+(or `already allowed … - skipped`).
+
+**Rollback**:
+
+```sql
+ALTER TABLE zzp_trips DROP INDEX uq_trip_client_uuid;
+ALTER TABLE zzp_trips DROP COLUMN source, DROP COLUMN client_uuid;
+
+-- Only once no row carries the action — MySQL refuses to shrink an ENUM that is in use:
+UPDATE zzp_trip_audit SET action = 'created' WHERE action = 'device_create';
+ALTER TABLE zzp_trip_audit
+  MODIFY COLUMN action ENUM('created','updated','cancelled')
+    CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL;
+```
+
 ### 0. Create zzp_device_tokens (B2 — device pairing)
 
 **Date**: 2026-12-10

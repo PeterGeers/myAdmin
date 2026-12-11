@@ -1,0 +1,85 @@
+# Ritten vastleggen op een gekoppeld apparaat
+
+> Je telefoon is aan één voertuig gekoppeld: registreer ritten onderweg, zonder in te loggen.
+
+## Overzicht
+
+Op een **gekoppeld apparaat** opent hetzelfde invulscherm als de [Snelle Invoer](snelle-invoer.md), maar
+op een eigen adres (`/zzp/device`). Je hoeft daar niet in te loggen: het apparaat gebruikt zijn eigen
+toegangssleutel — zie [Apparaten koppelen](apparaten.md). Daardoor kun je ritten blijven vastleggen als je
+sessie in de app is verlopen, precies wanneer je onderweg bent.
+
+!!! info "Zelfde scherm, één invulformulier"
+    Je vult precies hetzelfde formulier in als in de app: van-adres, tellerstand, categorie, reisdoel en
+    route presets. Het voertuig staat vast: dat is het voertuig waaraan dit apparaat is gekoppeld.
+
+## Openen op je telefoon
+
+1. Open op de gekoppelde telefoon:
+
+    ```
+    https://[jouw-domein]/zzp/device
+    ```
+
+2. Zet het adres op je beginscherm (iOS: **Zet op beginscherm** via het deel-icoon; Android:
+   **Toevoegen aan startscherm** via het drie-puntjes menu), dan open je het als een app-icoon.
+3. Het scherm controleert de koppeling. Is die in orde, dan zie je direct het invulformulier.
+
+!!! warning "Niet (meer) gekoppeld?"
+    Zie je *Dit apparaat is niet (meer) gekoppeld*, dan is de sleutel ingetrokken of verlopen. Koppel het
+    apparaat opnieuw: log op **dit** apparaat in bij de app en kies in de rittenregistratie
+    **Dit apparaat koppelen**. Daarna kun je hier weer verder.
+
+## Een rit vastleggen
+
+1. Het **van-adres** en de **tellerstand** zijn waar mogelijk al ingevuld met de vorige rit.
+2. Vul het **reisdoel** en het **naar-adres** in. Weet je het adres niet? De **GPS-knop** vult alleen het
+   naar-veld in.
+3. Vul de **eindtellerstand** in (lees die af van je dashboard) en kies de **categorie**.
+4. Bevestig. De rit staat direct in je rittenregistratie.
+
+!!! tip "Klant of project koppelen?"
+    Dat doe je in de app; dit scherm is bedoeld voor het vastleggen van ritten onderweg.
+
+## Geen bereik? De rit wacht op je toestel
+
+Verstuurt de rit niet (geen bereik in een tunnel of parkeergarage), dan blijft hij **op dit apparaat**
+bewaard en wordt hij automatisch verzonden zodra er weer verbinding is.
+
+- Onder het formulier zie je hoeveel ritten nog wachten.
+- Met **Nu verzenden** probeer je het meteen opnieuw.
+- Je mag het scherm of de browser sluiten: de wachtrij blijft bewaard en gaat verder waar je gebleven was.
+
+!!! warning "Nooit dubbel geboekt"
+    Elke rit krijgt bij het vastleggen een eigen nummer. Wordt dezelfde rit twee keer verstuurd (bijvoorbeeld
+    omdat je netwerk haperde), dan komt hij **één keer** in je administratie.
+
+## Wat op dit scherm niet kan
+
+| Kan wel | Kan niet |
+| --- | --- |
+| Ritten vastleggen, ook zonder bereik | Klant of project koppelen |
+| Van/tellerstand voorvullen, categorie, reisdoel, presets | Ritten bekijken, wijzigen of verwijderen |
+| GPS voor het naar-adres | Rapporten, export of facturen |
+
+## Koppeling ingetrokken of verlopen
+
+- Wachtende ritten worden **niet** verstuurd — ze blijven op het apparaat staan tot je opnieuw koppelt.
+- Koppel opnieuw (zie hierboven) en verstuur daarna de wachtrij met **Nu verzenden**.
+- Is het apparaat kwijt of niet meer van jou? Trek de koppeling in vanaf een ander apparaat
+  (zie [Apparaten koppelen](apparaten.md)) en laat de wachtrij staan.
+
+## Problemen oplossen
+
+| Probleem | Oorzaak | Oplossing |
+| --- | --- | --- |
+| Scherm vraagt om opnieuw te koppelen | Koppeling ingetrokken of sleutel verlopen | Koppel opnieuw in de app, op dit apparaat |
+| Rit blijft in de wachtrij | Geen (of tijdelijk geen) verbinding | Controleer je verbinding en tik **Nu verzenden** |
+| GPS vult het verkeerde veld | GPS werkt alleen voor het naar-adres | Vul het van-adres met de tellerstand of typ het |
+| Voertuig is niet wat je verwacht | Het apparaat hoort bij een ander voertuig | Koppel het juiste voertuig in de app — dat vervangt de huidige koppeling |
+
+## Zie ook
+
+- [Apparaten koppelen](apparaten.md) — koppelen, intrekken en wat een sleutel wel en niet mag
+- [Snelle Invoer](snelle-invoer.md) — hetzelfde scherm, maar ingelogd in de app
+- [Rittenregistratie](rittenregistratie.md) — ritten corrigeren en terugzoeken in de app

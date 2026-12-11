@@ -27,7 +27,9 @@ TOKEN_BYTES = 32
 TOKEN_PREFIX_LEN = len(TOKEN_MARKER) + 8  # e.g. "zzpd_v1_xxxxxxxxx"
 DEFAULT_TTL_DAYS = 180
 DEFAULT_MAX_ACTIVE = 5
-SCOPES = ["trips:create"]
+# `trips:create` is the write; `context:read` is the prefill read the paired phone needs before it can
+# fill the form (B2 requirements R1.4: "fixed at ["trips:create"] for now; B4b may extend it").
+SCOPES = ["trips:create", "context:read"]
 MAX_LABEL_LEN = 100
 
 
@@ -209,7 +211,7 @@ class DeviceTokenService:
 
         rows = self.db.execute_query(
             """
-            SELECT id, administration, vehicle_id, label, scopes, last_used_at
+            SELECT id, administration, vehicle_id, label, token_prefix, scopes, last_used_at
               FROM zzp_device_tokens
              WHERE token_hash = %s
                AND revoked_at IS NULL
