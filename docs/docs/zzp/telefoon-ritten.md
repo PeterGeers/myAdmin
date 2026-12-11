@@ -4,14 +4,15 @@
 
 ## Overzicht
 
-Op een **gekoppeld apparaat** opent hetzelfde invulscherm als de [Snelle Invoer](snelle-invoer.md), maar
-op hetzelfde adres als in de app, `/zzp/ritten/quick`. Je hoeft daar niet in te loggen: het apparaat gebruikt zijn eigen
-toegangssleutel — zie [Apparaten koppelen](apparaten.md). Daardoor kun je ritten blijven vastleggen als je
+Op een **gekoppeld apparaat** opent hetzelfde invulscherm als de [Snelle Invoer](snelle-invoer.md), op het
+adres van de app zelf: `/zzp/ritten/quick`. Je hoeft daar niet in te loggen: het apparaat gebruikt zijn
+eigen toegangssleutel — zie [Apparaten koppelen](apparaten.md). Daardoor kun je ritten blijven vastleggen als je
 sessie in de app is verlopen, precies wanneer je onderweg bent.
 
 !!! info "Zelfde scherm, één invulformulier"
-    Je vult precies hetzelfde formulier in als in de app: van-adres, tellerstand, categorie, reisdoel en
-    route presets. Het voertuig staat vast: dat is het voertuig waaraan dit apparaat is gekoppeld.
+    Je vult precies hetzelfde formulier in als in de app: voertuig, van-adres, tellerstand, categorie,
+    reisdoel, Klant en route presets. Het voertuig waaraan dit apparaat is gekoppeld staat alvast
+    geselecteerd; rijd je een andere auto uit je administratie, dan kies je die in de lijst.
 
 ## Zo blijft het werken (kort samengevat)
 
@@ -60,11 +61,13 @@ ze opnieuw in.
 
 ## Een rit vastleggen
 
-1. Het **van-adres** en de **tellerstand** zijn waar mogelijk al ingevuld met de vorige rit.
-2. Vul het **reisdoel** en het **naar-adres** in. Weet je het adres niet? De **GPS-knop** vult alleen het
-   naar-veld in.
-3. Vul de **eindtellerstand** in (lees die af van je dashboard) en kies de **categorie**.
-4. Bevestig. De rit staat direct in je rittenregistratie.
+1. Het **voertuig** staat alvast goed: dat is de auto waaraan dit apparaat is gekoppeld. Rijd je die dag
+   een andere auto, kies hem dan in de lijst.
+2. Het **van-adres** en de **tellerstand** zijn waar mogelijk al ingevuld met de vorige rit.
+3. Vul het **reisdoel** en het **naar-adres** in. Weet je het adres niet? De **GPS-knop** vult alleen het
+   naar-veld in. Vul eventueel de **Klant** in.
+4. Vul de **eindtellerstand** in (lees die af van je dashboard) en kies de **categorie**.
+5. Bevestig. De rit staat direct in je rittenregistratie.
 
 !!! tip "Klant en projecten"
     De **Klant**-notitie vul je ook hier in (die gaat mee met de rit). Een **project** koppelen doe je in
@@ -105,7 +108,7 @@ bewaard en wordt hij automatisch verzonden zodra er weer verbinding is.
 | Scherm vraagt om opnieuw te koppelen | Koppeling ingetrokken of sleutel verlopen | Koppel opnieuw in de app, op dit apparaat |
 | Rit blijft in de wachtrij | Geen (of tijdelijk geen) verbinding | Controleer je verbinding en tik **Nu verzenden** |
 | GPS vult het verkeerde veld | GPS werkt alleen voor het naar-adres | Vul het van-adres met de tellerstand of typ het |
-| Voertuig is niet wat je verwacht | Het apparaat hoort bij een ander voertuig | Koppel het juiste voertuig in de app — dat vervangt de huidige koppeling |
+| Voertuig is niet wat je verwacht | Dit apparaat is aan een ander voertuig gekoppeld | Kies het juiste voertuig in de lijst boven in het scherm — opnieuw koppelen is niet nodig |
 
 ## Zie ook
 

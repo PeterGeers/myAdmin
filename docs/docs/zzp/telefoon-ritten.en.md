@@ -4,14 +4,15 @@
 
 ## Overview
 
-On a **paired device** the same form as the [Quick entry](snelle-invoer.md) screen opens, but at its own
-address as in the app, `/zzp/ritten/quick`. You do not sign in there: the device uses its own access key — see
+On a **paired device** the same form as the [Quick entry](snelle-invoer.md) screen opens, at the app's own
+address: `/zzp/ritten/quick`. You do not sign in there: the device uses its own access key — see
 [Pairing devices](apparaten.md). That is what lets you keep recording trips after your app session has
 expired, which is exactly when you are on the road.
 
 !!! info "Same screen, one form"
-    You fill in exactly the same form as in the app: from address, odometer, category, trip purpose and
-    route presets. The vehicle is fixed: it is the vehicle this device is paired to.
+    You fill in exactly the same form as in the app: vehicle, from address, odometer, category, trip
+    purpose, Klant and route presets. The vehicle this device is paired to is already selected; if you
+    drive another car from your administration that day, pick it in the list.
 
 ## Keeping it working (in short)
 
@@ -59,11 +60,13 @@ Whatever was already sent stays in your records.
 
 ## Recording a trip
 
-1. The **from address** and **odometer** are already filled in whenever possible, from your previous trip.
-2. Fill in the **trip purpose** and the **to address**. Don't know the address? The **GPS button** fills
-   the to-field only.
-3. Fill in the **end odometer** (read it off your dashboard) and choose the **category**.
-4. Confirm. The trip is in your trip log immediately.
+1. The **vehicle** is already right: it is the car this device is paired to. Driving a different car that
+   day? Pick it in the list.
+2. The **from address** and **odometer** are already filled in whenever possible, from your previous trip.
+3. Fill in the **trip purpose** and the **to address**. Don't know the address? The **GPS button** fills
+   the to-field only. The **Klant** note is optional.
+4. Fill in the **end odometer** (read it off your dashboard) and choose the **category**.
+5. Confirm. The trip is in your trip log immediately.
 
 !!! tip "Clients and projects"
     The **Klant** note can be filled in here too (it travels with the trip). Linking a **project** is
@@ -104,7 +107,7 @@ automatically as soon as there is a connection again.
 | The screen asks you to pair again | Pairing revoked, or the key expired | Pair again in the app, on this device |
 | A trip stays in the queue | No (or temporarily no) connection | Check your connection and tap **Send now** |
 | GPS fills the wrong field | GPS works for the to-address only | Fill the from address from the odometer, or type it |
-| The vehicle is not the one you expect | The device belongs to another vehicle | Pair the right vehicle in the app — that replaces the current pairing |
+| The vehicle is not the one you expect | This device is paired to a different vehicle | Pick the right vehicle in the list at the top of the screen — no re-pairing needed |
 
 ## See also
 
