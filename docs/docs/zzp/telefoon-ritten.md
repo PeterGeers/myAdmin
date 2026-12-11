@@ -13,6 +13,34 @@ sessie in de app is verlopen, precies wanneer je onderweg bent.
     Je vult precies hetzelfde formulier in als in de app: van-adres, tellerstand, categorie, reisdoel en
     route presets. Het voertuig staat vast: dat is het voertuig waaraan dit apparaat is gekoppeld.
 
+## Zo blijft het werken (kort samengevat)
+
+*Bewaar dit bij de telefoon die je voor ritten gebruikt.*
+
+**Wat je moet doen:** niets, zolang je hetzelfde toestel gebruikt en het **gekoppeld** blijft.
+
+**De koppeling verloopt na 180 dagen.** Daarna vraagt het scherm om opnieuw te koppelen.
+
+- Alleen **opnieuw koppelen** geeft een nieuwe 180 dagen. De app gebruiken verlengt de termijn **niet**.
+- De einddatum staat in de app: Rittenregistratie → **Gekoppelde apparaten**.
+
+**Opnieuw koppelen (± 2 minuten):**
+
+1. Log op **dat toestel** in bij myAdmin.
+2. Open **ZZP → Rittenregistratie**.
+3. Kies **Dit apparaat koppelen**, kies hetzelfde voertuig en bevestig.
+4. Ritten die nog wachtten (geen bereik) gaan daarna weg met **Nu verzenden**.
+
+**Ander toestel?** Koppel hetzelfde voertuig op je nieuwe telefoon. Het oude toestel wordt automatisch
+**ingetrokken** en kan daarna niets meer vastleggen — je hoeft het niet apart te verwijderen. Ritten die op
+het oude toestel nog in de wachtrij stonden, worden **niet** verstuurd: verstuur ze vóór het wisselen, of vul
+ze opnieuw in.
+
+**Per administratie kun je maximaal 5 toestellen koppelen.**
+
+**Toestel kwijt?** Trek de koppeling in vanaf een ander apparaat: Rittenregistratie → het toestel →
+**Intrekken**. Wat al verstuurd is, blijft in je administratie staan.
+
 ## Openen op je telefoon
 
 1. Open op de gekoppelde telefoon:
