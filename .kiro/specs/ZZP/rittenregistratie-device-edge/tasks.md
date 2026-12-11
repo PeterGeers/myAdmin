@@ -109,22 +109,49 @@ green (Backend Gate included — see 6.1). **Phase 3 next.** The single combined
          every create was a `400`. The route now injects it from the token (R2.2), with a mock-level
          assertion so CI catches it without a database.
 
-## Phase 4 — Frontend: Quick Trip in device mode (~1.25 days · shape decided 2026-12-11, requirements §12)
+## Phase 4 — Frontend: Quick Trip in device mode (done 2026-12-11 · shape per requirements §12)
 
-- [ ] 4.1 `services/deviceTripService.ts` + `hooks/useDeviceTripQueue.ts` (token header, stable
-      `client_uuid`, queue/retry, `401` recovery).
-- [ ] 4.2 `hooks/useDeviceMode.ts` + `pages/ZZPDeviceTrips.tsx` (the route shell): device mode is on only
+- [x] 4.1 `services/deviceTripService.ts` + `hooks/useDeviceTripQueue.ts` (token header, stable
+      `client_uuid`, queue/retry, `401` recovery). **Done.** The service talks to `/api/public/zzp/*`
+      with `X-Device-Token` and `skipAuth` (no session, and no Cognito refresh attempt on a 401), and
+      maps failures to `DeviceUnpairedError` (drop the token) or `DeviceRequestError` (carrying the
+      edge's `code` — retrying an invalid body is pointless). The queue keeps entries in
+      `localStorage` (versioned key) **with their `client_uuid`**, survives a reload, exposes
+      count + "send now", bumps `attempts` on a network failure, drops what the edge accepted
+      (including a `200 duplicate`), and stops the flush on a 401. **19 tests** (8 + 11).
+- [x] 4.2 `hooks/useDeviceMode.ts` + `pages/ZZPDeviceTrips.tsx` (the route shell): device mode is on only
       when a token is stored **and** there is no session; unpaired state points at the B2 pairing panel.
-      The shell renders `ZZPTripQuick`, it does **not** ship a second form.
-- [ ] 4.3 `pages/ZZPTripQuick.tsx`: the **mode branch only** — in device mode the context/categories/create
+      The shell renders `ZZPTripQuick`, it does **not** ship a second form. **Done.** `useDeviceMode()`
+      is a context read — `null` means the normal app, so device mode cannot leak into a session, and
+      the route lives outside `AuthProvider` (no session by construction). The shell has four states
+      (checking · unpaired → pairing pointer · error → retry · ready → the form) and owns
+      `save`/`refreshContext`, so the page stays a form.
+- [x] 4.3 `pages/ZZPTripQuick.tsx`: the **mode branch only** — in device mode the context/categories/create
       come from the device hooks, presets/corrections/import-export are hidden (no dead controls), and the
       queue chip ("send now") is shown; **logged-in behaviour is untouched**. Prefill **From** from the
-      context on every open and after each save; GPS on **To** only; i18n nl + en.
-- [ ] 4.4 Route wiring: `'zzp-device'` in `appPages.tsx` + an early branch in `App.tsx` **before** the auth
-      gate.
-- [ ] 4.5 Tests: device mode on/off (token + no session), prefill, GPS placement, queue/retry with a
-      stable uuid, `401` drops the token, and the **`ZZPTripQuick` regression kept green** (GPS To-only,
-      previous-end prefill, presets, draft).
+      context on every open and after each save; GPS on **To** only; i18n nl + en. **Done.** Branches at
+      the three data touchpoints (load · prefill · submit) plus render: the vehicle becomes a read-only
+      line, presets and the app-only Klant field are not rendered in device mode, the queue chip appears
+      when something is pending, the category/purpose lists come from the context (falling back to the
+      app's), and the draft is skipped (the offline queue replaces it). New copy in `nl` **and** `en`.
+- [x] 4.4 Route wiring: `'zzp-device'` in `appPages.tsx` + an early branch in `App.tsx` **before** the auth
+      gate. **Done** — page id + `/zzp/device` in `urlPageMap`, and an early return in `App.tsx`
+      alongside the `/apply` and landing-page branches.
+- [x] 4.5 Tests: device mode on/off (token + no session), prefill, GPS placement, queue/retry with a
+      stable uuid, `401` drops the token, and the **`ZZPTripQuick` regression kept green**. **Done — 74
+      tests green across the affected files:** 11 for the device page (four shell states, context prefill,
+      no presets/Klant, no GPS on open, the save payload without `client_name`, queue-on-network-failure,
+      retry with the **same** uuid, drop-the-credential on a save 401), 19 for the device layer, and the
+      **25-test `ZZPTripQuick` regression** (quick entry · GPS · draft) untouched and green, plus the B2
+      pairing panel and the routing suite.
+      **This suite caught a real bug:** the device branch set fresh array identities in an effect that can
+      re-run per render, so **typing in device mode looped the renderer until the tab froze** — the app
+      path only escaped it because its array identity happened to be stable. Fixed with idempotent
+      functional updates (`setVehicles(current => …)`) and proven by the tests above.
+      GPS *placement* stays covered by the shared component's own suite (device mode uses it unchanged);
+      the device test asserts the prefill is context-derived and that no geocoding runs on open.
+      `eslint`: 0 errors (warnings identical in kind to the sibling test files); `tsc` clean for the new
+      files.
 
 ## Phase 5 — Governance and docs (~0.5 day)
 

@@ -15,60 +15,24 @@ import {
   useToast,
   Spinner,
 } from '@chakra-ui/react';
+import { useTranslation } from 'react-i18next';
 import { createTrip, getTrips } from '../services/tripService';
 import { getVehicles } from '../services/vehicleService';
 import { getRoutePresets } from '../services/routePresetService';
-import { formatAddressLine, reverseGeocode } from '../services/geocodingService';
 import { useIdleSessionDraft } from '../hooks/useIdleSessionDraft';
+import { useDeviceMode } from '../hooks/useDeviceMode';
+import { useQuickTripGeolocation } from '../hooks/useQuickTripGeolocation';
 import type { Vehicle, Trip, RoutePreset } from '../types/zzpTrips';
 import { RoutePresetCards } from '../components/zzp/RoutePresetCards';
+import {
+  hasDraftContent,
+  isTripQuickDraft,
+  type TripQuickDraft,
+} from './ZZPTripQuick.draft';
 
-/**
- * Form fields persisted by the road-route draft (R4.3). Only the user's input is stored — vehicles,
- * presets and GPS state are re-fetched, so a draft never carries stale fleet data.
- */
-export interface TripQuickDraft {
-  selectedVehicleId: number | null;
-  selectedPresetId: number | null;
-  startOdometer: string;
-  endOdometer: string;
-  startAddress: string;
-  endAddress: string;
-  tripCategory: string;
-  tripPurpose: string;
-  clientName: string;
-}
+// Re-exported so existing imports (`__tests__/ZZPTripQuick.draft.test.tsx`) keep resolving.
+export { hasDraftContent, isTripQuickDraft, type TripQuickDraft } from './ZZPTripQuick.draft';
 
-const DRAFT_STRING_FIELDS = [
-  'startOdometer',
-  'endOdometer',
-  'startAddress',
-  'endAddress',
-  'tripCategory',
-  'tripPurpose',
-  'clientName',
-] as const;
-
-/** Shape guard: an unknown/older draft is ignored instead of half-applied. */
-export function isTripQuickDraft(value: unknown): value is TripQuickDraft {
-  if (typeof value !== 'object' || value === null) return false;
-  const draft = value as Record<string, unknown>;
-  if (!DRAFT_STRING_FIELDS.every((field) => typeof draft[field] === 'string')) return false;
-  return ['selectedVehicleId', 'selectedPresetId'].every(
-    (field) => draft[field] === null || typeof draft[field] === 'number',
-  );
-}
-
-/** A pristine form is not worth persisting (saves would otherwise start on open). */
-function hasDraftContent(draft: TripQuickDraft): boolean {
-  return Boolean(
-    draft.startOdometer ||
-      draft.endOdometer ||
-      draft.startAddress ||
-      draft.endAddress ||
-      draft.clientName,
-  );
-}
 
 /**
  * Mobile-optimized quick trip entry page.
@@ -77,6 +41,23 @@ function hasDraftContent(draft: TripQuickDraft): boolean {
  */
 const ZZPTripQuick: React.FC = () => {
   const toast = useToast();
+  const { t: tDevice } = useTranslation('zzp');
+
+  // B4b: this is set only on `/zzp/device`, which renders *this* component outside AuthProvider.
+  // `null` means the normal, logged-in page — device mode is an additional branch, never a second
+  // form, and the logged-in path below is untouched.
+  const device = useDeviceMode();
+  const isDeviceMode = device !== null;
+  /** The device edge names one vehicle and its own category/purpose lists (falling back to the app's). */
+  const deviceVehicle = device?.context.vehicle;
+  const categoryOptions =
+    isDeviceMode && device && device.context.trip_categories.length > 0
+      ? device.context.trip_categories
+      : ['Zakelijk', 'Woon-werk', 'Privé'];
+  const purposeOptions =
+    isDeviceMode && device && device.context.trip_purposes.length > 0
+      ? device.context.trip_purposes
+      : ['Klantbezoek', 'Vergadering', 'Materiaal ophalen', 'Overig'];
 
   // i18n keys under trips.* namespace (NL default)
   const trips = {
@@ -112,8 +93,6 @@ const ZZPTripQuick: React.FC = () => {
   // UI state
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [fetchingLoc, setFetchingLoc] = useState(false);
-  const lastLocCallRef = useRef<number | null>(null);
 
   // Idle-session draft (R4): the guard supplies it, the policy enables it on this page only.
   const draftApi = useIdleSessionDraft();
@@ -132,6 +111,8 @@ const ZZPTripQuick: React.FC = () => {
   useEffect(() => {
     if (draftHydratedRef.current) return;
     draftHydratedRef.current = true;
+    // Device mode has no session and no draft: the offline queue replaces it (requirements §4).
+    if (device) return;
 
     const saved = draftApiRef.current?.loadDraft();
     if (!isTripQuickDraft(saved)) return;
@@ -147,12 +128,14 @@ const ZZPTripQuick: React.FC = () => {
     setTripPurpose(saved.tripPurpose);
     setClientName(saved.clientName);
     setDraftRestored(true);
-  }, []);
+  }, [device]);
 
   // Persist on change (debounced inside the hook). Skipped while submitting so the post-submit
   // reset cannot immediately re-create a draft, and skipped for a pristine form.
   useEffect(() => {
     if (!draftHydratedRef.current || !userEditedRef.current || submitting) return;
+    // Device mode persists to the offline queue, never to the session draft.
+    if (device) return;
     const draft: TripQuickDraft = {
       selectedVehicleId,
       selectedPresetId,
@@ -177,11 +160,46 @@ const ZZPTripQuick: React.FC = () => {
     tripPurpose,
     clientName,
     submitting,
+    device,
   ]);
 
   // Load initial data
   useEffect(() => {
     const loadData = async () => {
+      if (device) {
+        // Device mode: the token names the vehicle, and the edge exposes no presets (R5.9 — so we
+        // render none rather than dead controls). The lists come from the scoped context read.
+        const { vehicle } = device.context;
+        const fromToken: Vehicle = {
+          id: vehicle.id,
+          license_plate: vehicle.license_plate,
+          make: null,
+          model: null,
+          year_built: null,
+          vin: null,
+          vehicle_type: 'business',
+          odometer_unit: 'km',
+          owner_lease_company: null,
+          start_odometer: vehicle.start_odometer,
+          start_date: '',
+          is_active: true,
+        };
+        // Idempotent on purpose: these are fresh identities, and the effect can run again on a
+        // re-render (a `toast`/context identity change). Setting the same value makes React bail
+        // instead of looping — the app path escapes this only because its arrays are stable.
+        setVehicles((current) =>
+          current.length === 1 &&
+          current[0].id === fromToken.id &&
+          current[0].license_plate === fromToken.license_plate &&
+          current[0].start_odometer === fromToken.start_odometer
+            ? current
+            : [fromToken],
+        );
+        setPresets((current) => (current.length === 0 ? current : []));
+        setSelectedVehicleId((current) => (current === vehicle.id ? current : vehicle.id));
+        setLoading((current) => (current ? false : current));
+        return;
+      }
       try {
         const [vehicleResp, presetResp] = await Promise.all([
           getVehicles(true),
@@ -209,10 +227,18 @@ const ZZPTripQuick: React.FC = () => {
     };
 
     loadData();
-  }, [toast]);
+  }, [toast, device]);
 
   // Fetch last trip when vehicle changes to pre-fill start odometer
   useEffect(() => {
+    if (device) {
+      // Device mode: the prefill comes from the scoped context on every open (R5.4).
+      const { last_end_odometer, last_end_address, vehicle } = device.context;
+      setStartOdometer(String(last_end_odometer ?? vehicle.start_odometer));
+      setStartAddress(last_end_address ?? '');
+      setLastTrip(null);
+      return;
+    }
     if (!selectedVehicleId || draftWasRestoredRef.current) return;
 
     const fetchLastTrip = async () => {
@@ -241,7 +267,7 @@ const ZZPTripQuick: React.FC = () => {
     };
 
     fetchLastTrip();
-  }, [selectedVehicleId, vehicles]);
+  }, [selectedVehicleId, vehicles, device]);
 
   const handlePresetSelect = useCallback((preset: RoutePreset, reversed: boolean) => {
     setSelectedPresetId(preset.id);
@@ -296,6 +322,44 @@ const ZZPTripQuick: React.FC = () => {
       return;
     }
     setKlantError(null);
+
+    if (device) {
+      // Device mode: the same validation as above, but the write goes through the public edge —
+      // and a network failure QUEUES the entry instead of losing it (R5.6).
+      setSubmitting(true);
+      try {
+        const result = await device.save({
+          trip_date: new Date().toISOString().split('T')[0],
+          start_address: startAddress,
+          end_address: endAddress,
+          start_odometer: startKm,
+          end_odometer: endKm,
+          trip_category: tripCategory,
+          trip_purpose: tripPurpose,
+        });
+
+        if (result === null) {
+          toast({ title: tDevice('deviceTrips.queued'), status: 'info', duration: 6000 });
+        } else {
+          toast({
+            title: result.duplicate ? tDevice('deviceTrips.sentQueued') : tDevice('deviceTrips.saved'),
+            description: `${startAddress} → ${endAddress} (${endKm - startKm} km)`,
+            status: 'success',
+            duration: 4000,
+          });
+        }
+
+        // Next entry starts where this one ended: the context was refreshed by the device layer.
+        setStartOdometer(String(endKm));
+        setEndOdometer('');
+        setEndAddress('');
+      } catch {
+        // Unpaired (401): the shell has already switched to the re-pair screen.
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -386,50 +450,13 @@ const ZZPTripQuick: React.FC = () => {
       setSubmitting(false);
     }
   };
-  const haalLocatieOp = useCallback(async () => {
-    const now = Date.now();
-    if (lastLocCallRef.current && now - lastLocCallRef.current < 1500) {
-      // Debounce: respect Nominatim 1 request/second limit
-      return;
-    }
-    lastLocCallRef.current = now;
-    if (!navigator.geolocation) {
-      toast({ title: trips.locationPermissionDenied, description: trips.getLocation, status: 'error' });
-      return;
-    }
-    setFetchingLoc(true);
-    navigator.geolocation.getCurrentPosition(
-      async (positie) => {
-        const { latitude, longitude } = positie.coords;
-        try {
-          // Reverse geocoding lives in the service layer (code-quality-fixes-2026-12-01 task 7):
-          // the raw `fetch` to Nominatim (third party, unauthenticated) is no longer in the page,
-          // so the "no raw fetch outside src/services/" ESLint guard stays clean.
-          const address = await reverseGeocode(latitude, longitude);
-          if (address) {
-            setEndAddress(formatAddressLine(address));
-          } else {
-            toast({ title: trips.locationError, description: trips.noAddressFound, status: 'error' });
-          }
-        } catch {
-          toast({ title: trips.noAddressFound, description: trips.getLocation, status: 'error' });
-        } finally {
-          setFetchingLoc(false);
-        }
-      },
-      (err) => {
-        if (err.code === 1) {
-          toast({ title: trips.locationPermissionDenied, description: trips.getLocation, status: 'error' });
-        } else if (err.code === 3) {
-          toast({ title: trips.locationError, description: trips.getLocation, status: 'error' });
-        } else {
-          toast({ title: trips.locationError, description: trips.getLocation, status: 'error' });
-        }
-        setFetchingLoc(false);
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  }, [toast]);
+  // GPS fills the To field only (R5.5); the handler lives in its own hook so this page stays a
+  // form. Same behaviour as before the extraction, including the 1 req/s debounce.
+  const { fetchLocation: haalLocatieOp, fetchingLocation: fetchingLoc } = useQuickTripGeolocation({
+    onAddress: setEndAddress,
+    toast,
+    labels: trips,
+  });
 
 
 
@@ -479,23 +506,33 @@ const ZZPTripQuick: React.FC = () => {
         </Text>
       </Flex>
 
-      {/* Vehicle selector (compact) */}
-      <Select
-        mb={4}
-        bg="gray.700"
-        borderColor="gray.600"
-        color="white"
-        value={selectedVehicleId ?? ''}
-        onChange={(e) => setSelectedVehicleId(Number(e.target.value))}
-        minH="44px"
-        aria-label="Selecteer voertuig"
-      >
-        {vehicles.map((v) => (
-          <option key={v.id} value={v.id} style={{ background: '#2D3748' }}>
-            {v.license_plate} {v.make ? `— ${v.make} ${v.model || ''}` : ''}
-          </option>
-        ))}
-      </Select>
+      {/* Vehicle: this phone is paired to exactly one, so device mode shows it instead of a selector
+          (a one-option select is a dead control). */}
+      {isDeviceMode ? (
+        <Box mb={4} bg="gray.700" borderRadius="md" px={3} py={2} data-testid="device-vehicle">
+          <Text fontSize="xs" color="gray.400">
+            {tDevice('deviceTrips.vehicleLabel')}
+          </Text>
+          <Text fontWeight="bold">{deviceVehicle?.license_plate}</Text>
+        </Box>
+      ) : (
+        <Select
+          mb={4}
+          bg="gray.700"
+          borderColor="gray.600"
+          color="white"
+          value={selectedVehicleId ?? ''}
+          onChange={(e) => setSelectedVehicleId(Number(e.target.value))}
+          minH="44px"
+          aria-label="Selecteer voertuig"
+        >
+          {vehicles.map((v) => (
+            <option key={v.id} value={v.id} style={{ background: '#2D3748' }}>
+              {v.license_plate} {v.make ? `— ${v.make} ${v.model || ''}` : ''}
+            </option>
+          ))}
+        </Select>
+      )}
 
       {/* Draft restored after a re-authentication (R4.3) — non-blocking, dismissable */}
       {draftRestored && (
@@ -523,15 +560,45 @@ const ZZPTripQuick: React.FC = () => {
         </HStack>
       )}
 
-      {/* Route Preset Cards */}
-      <Text fontSize="sm" color="gray.400" mb={2}>
-        Snelkeuze route
-      </Text>
-      <RoutePresetCards
-        presets={presets}
-        onSelect={handlePresetSelect}
-        selectedId={selectedPresetId}
-      />
+      {/* Route presets are an app feature; device mode renders none rather than dead controls (R5.9). */}
+      {!isDeviceMode && (
+        <>
+          <Text fontSize="sm" color="gray.400" mb={2}>
+            Snelkeuze route
+          </Text>
+          <RoutePresetCards
+            presets={presets}
+            onSelect={handlePresetSelect}
+            selectedId={selectedPresetId}
+          />
+        </>
+      )}
+
+      {/* Offline queue: how many entries are waiting plus a manual "send now" (R5.6). */}
+      {isDeviceMode && device.queue.count > 0 && (
+        <HStack
+          bg="orange.900"
+          borderRadius="md"
+          px={3}
+          py={2}
+          mb={3}
+          justify="space-between"
+          data-testid="device-queue-chip"
+        >
+          <Text fontSize="sm" color="orange.100">
+            {tDevice('deviceTrips.queuedCount', { count: device.queue.count })}
+          </Text>
+          <Button
+            size="sm"
+            variant="ghost"
+            colorScheme="orange"
+            minH="44px"
+            onClick={() => void device.queue.sendNow()}
+          >
+            {tDevice('deviceTrips.sendNow')}
+          </Button>
+        </HStack>
+      )}
 
       {/* Form fields */}
       <VStack spacing={3} mt={4} align="stretch">
@@ -644,9 +711,11 @@ const ZZPTripQuick: React.FC = () => {
               minH="44px"
               flex={1}
             >
-              <option value="Zakelijk" style={{ background: '#2D3748' }}>Zakelijk</option>
-              <option value="Woon-werk" style={{ background: '#2D3748' }}>Woon-werk</option>
-              <option value="Privé" style={{ background: '#2D3748' }}>Privé</option>
+              {categoryOptions.map((option) => (
+                <option key={option} value={option} style={{ background: '#2D3748' }}>
+                  {option}
+                </option>
+              ))}
             </Select>
             <Select
               value={tripPurpose}
@@ -659,36 +728,39 @@ const ZZPTripQuick: React.FC = () => {
               flex={1}
               placeholder="Ritdoel"
             >
-              <option value="Klantbezoek" style={{ background: '#2D3748' }}>Klantbezoek</option>
-              <option value="Vergadering" style={{ background: '#2D3748' }}>Vergadering</option>
-              <option value="Materiaal ophalen" style={{ background: '#2D3748' }}>Materiaal ophalen</option>
-              <option value="Overig" style={{ background: '#2D3748' }}>Overig</option>
+              {purposeOptions.map((option) => (
+                <option key={option} value={option} style={{ background: '#2D3748' }}>
+                  {option}
+                </option>
+              ))}
             </Select>
           </HStack>
         </FormControl>
 
-        {/* Klant (free-text client note) */}
-        <FormControl isInvalid={!!klantError}>
-          <FormLabel fontSize="sm" color="gray.400">
-            Klant
-          </FormLabel>
-          <Input
-            value={clientName}
-            onChange={(e) => {
-              setClientName(e.target.value);
-              if (klantError) setKlantError(null);
-            }}
-            placeholder="Klant (optioneel)"
-            bg="gray.700"
-            borderColor="gray.600"
-            color="white"
-            size="md"
-            minH="44px"
-            maxLength={1000}
-            aria-label="Klant"
-          />
-          {klantError && <FormErrorMessage>{klantError}</FormErrorMessage>}
-        </FormControl>
+        {/* Klant is an app-only field — the edge refuses it — so device mode never renders it. */}
+        {!isDeviceMode && (
+          <FormControl isInvalid={!!klantError}>
+            <FormLabel fontSize="sm" color="gray.400">
+              Klant
+            </FormLabel>
+            <Input
+              value={clientName}
+              onChange={(e) => {
+                setClientName(e.target.value);
+                if (klantError) setKlantError(null);
+              }}
+              placeholder="Klant (optioneel)"
+              bg="gray.700"
+              borderColor="gray.600"
+              color="white"
+              size="md"
+              minH="44px"
+              maxLength={1000}
+              aria-label="Klant"
+            />
+            {klantError && <FormErrorMessage>{klantError}</FormErrorMessage>}
+          </FormControl>
+        )}
       </VStack>
 
       {/* Primary action */}
