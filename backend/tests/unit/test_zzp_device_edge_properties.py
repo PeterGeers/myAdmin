@@ -11,6 +11,10 @@ Uses Hypothesis to verify the correctness properties from design.md §7:
 The guard under test is the real decorator; only the database, the module check and the trip service
 are mocked, so the 401/403/413 paths are exercised through a real Flask client.
 
+Rate limiting is deliberately **not** under test here (see `_edge_throttle_off`): it is a property of the
+shared limiter, not of the guard, and leaving it on would make these properties depend on how many other
+suites ran in the same process.
+
 Reference: .kiro/specs/ZZP/rittenregistratie-device-edge/design.md §7
 """
 
@@ -19,6 +23,7 @@ import os
 import sys
 from unittest.mock import Mock, patch
 
+import pytest
 from flask import Flask
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
@@ -29,6 +34,7 @@ from routes.zzp_device_public_routes import (
     DEVICE_HEADER,
     zzp_device_public_bp,
 )
+from shared_limiter import limiter
 from services.zzp_device_token_service import TOKEN_MARKER
 from services.zzp_device_token_service import (
     DeviceTokenService as RealDeviceTokenService,
@@ -58,6 +64,26 @@ VALID_TRIP = {
 }
 
 CAP = 8192
+
+
+@pytest.fixture(autouse=True)
+def _edge_throttle_off():
+    """Hermetic against the process-wide limiter.
+
+    `shared_limiter.limiter` is a singleton whose `enabled` flag is set the first time any suite calls
+    `limiter.init_app(app)` — `tests/api/test_signup_routes.py` does exactly that, and it runs earlier in
+    a full-suite invocation. From that moment every later request is enforced against one shared
+    `memory://` counter, and P1 alone makes 60 posts on a single token, so the "20 per minute" budget is
+    spent mid-test and the expected 400/413 comes back as a 429 — this is what the Full Test Suite
+    caught (`assert 429 == 400`, `assert 429 == 413`) while every isolated run stayed green.
+
+    These properties are about the guard, not about throttling, so enforcement is switched off for the
+    duration and restored afterwards. The limiter itself is covered by its own route tests.
+    """
+    previous = limiter.enabled
+    limiter.enabled = False
+    yield
+    limiter.enabled = previous
 
 
 def _db(device=DEVICE_ROW, trips=None):
