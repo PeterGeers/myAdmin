@@ -5,7 +5,7 @@
  * Shows user name/email with roles and tenant information in a dropdown.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Box,
   Button,
@@ -26,6 +26,7 @@ import { ChevronDownIcon } from '@chakra-ui/icons';
 import { useAuth } from '../context/AuthContext';
 import { useTenant } from '../context/TenantContext';
 import EnvironmentIndicator from './EnvironmentIndicator';
+import SignOutDialog from './SignOutDialog';
 
 /**
  * Props for UserMenu
@@ -41,17 +42,31 @@ interface UserMenuProps {
  * Displays a button with user name/email that opens a popover with detailed info.
  */
 export default function UserMenu({ onLogout, onSettings }: UserMenuProps) {
-  const { user } = useAuth();
+  const { user, logoutEverywhere } = useAuth();
   const { currentTenant, availableTenants } = useTenant();
+  const [signOutOpen, setSignOutOpen] = useState(false);
 
   if (!user) {
     return null;
   }
 
+  /** Sign out of this device only — the everyday action (session-scoped `logout`). */
+  const handleSignOutHere = (): void => {
+    setSignOutOpen(false);
+    onLogout();
+  };
+
+  /** GlobalSignOut — the lost-device escape hatch (every session of this user). */
+  const handleLogoutEverywhere = async (): Promise<void> => {
+    setSignOutOpen(false);
+    await logoutEverywhere?.();
+  };
+
   // Get display name (prefer name, then email, then username)
   const displayName = user.name || user.email || user.username;
 
   return (
+    <>
     <Popover placement="bottom-end">
       <PopoverTrigger>
         <Button
@@ -167,13 +182,16 @@ export default function UserMenu({ onLogout, onSettings }: UserMenuProps) {
               </Button>
             )}
 
-            {/* Logout Button */}
+            {/* Logout — ONE entry. The scope choice (this device vs every device) lives in the
+                confirm step, so the menu does not carry a second, rarely-used logout line
+                (REQ5.1 as revised: "distinct choice", not "distinct action"). */}
             <Button
               size="sm"
               colorScheme="orange"
               variant="outline"
-              onClick={onLogout}
+              onClick={() => setSignOutOpen(true)}
               width="full"
+              data-testid="sign-out"
             >
               Logout
             </Button>
@@ -181,5 +199,13 @@ export default function UserMenu({ onLogout, onSettings }: UserMenuProps) {
         </PopoverBody>
       </PopoverContent>
     </Popover>
+
+    <SignOutDialog
+      isOpen={signOutOpen}
+      onClose={() => setSignOutOpen(false)}
+      onSignOutHere={handleSignOutHere}
+      onLogoutEverywhere={handleLogoutEverywhere}
+    />
+    </>
   );
 }

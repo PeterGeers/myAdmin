@@ -70,14 +70,14 @@ _None._ No collection or import errors this cycle — all 17 backend failures ar
 
 ## High — stale test contract (CI-blocking, independent of H1)
 
-- [x] **H4. Migrate the env-isolation tests off the dead `TEST_MODE`/`TEST_DB_NAME`/`testfinance` contract to the `APP_ENV`/`finance` model (4 failing tests: G2).** [M] — CI-blocking (part of the 17 backend failures); **new** this cycle, unrelated to the DB-mock cluster.
-  - **Why**: The app migrated to the `APP_ENV` + resolved-DB-target model (DB name is `finance` on both local-Docker and Railway targets per the `#database` convention). These tests still assert the old `TEST_MODE`/`TEST_DB_NAME`/`testfinance` shape:
+- [x] **H4. Migrate the env-isolation tests off the dead `TEST_MODE`/`TEST_DB_NAME` contract to the `APP_ENV`/`finance` model (4 failing tests: G2).** [M] — CI-blocking (part of the 17 backend failures); **new** this cycle, unrelated to the DB-mock cluster.
+  - **Why**: The app migrated to the `APP_ENV` + resolved-DB-target model (DB name is `finance` on both local-Docker and Railway targets per the `#database` convention). These tests still assert the old `TEST_MODE`/`TEST_DB_NAME` shape:
     - `test_infrastructure.py::TestInfrastructure::test_test_environment_fixture` — `KeyError: 'TEST_DB_NAME'`.
     - `test_infrastructure.py::TestInfrastructure::test_production_environment_fixture` — `os.getenv('TEST_MODE')` is `None`, assert `== 'false'` fails.
-    - `test_maintenance/test_isolation_layer.py::TestMockEnv::test_sets_db_name` — expects `'testfinance'`, gets `'finance'`.
+    - `test_maintenance/test_isolation_layer.py::TestMockEnv::test_sets_db_name` — expects a test schema, gets `'finance'`.
     - `test_maintenance/test_isolation_layer.py::TestMockEnv::test_all_expected_keys_present` — expected-keys set still lists `TEST_MODE`; fixture now has `APP_ENV`.
   - **File(s)**: `backend/tests/unit/test_infrastructure.py`, `backend/tests/unit/test_maintenance/test_isolation_layer.py` (and the `mock_env` helper / `test_environment` fixture they consume — update the expected-keys set to `{… , 'APP_ENV'}` minus `'TEST_MODE'`, and the DB-name expectation to `'finance'`).
-  - **Action**: Update the test expectations to the `APP_ENV`/`finance` model — **do not** reintroduce `TEST_MODE`/`testfinance` in production env resolution (that is the legacy escape hatch, not the model; see the `#database` skill). Confirm against the actual keys the current env resolver sets.
+  - **Action**: Update the test expectations to the `APP_ENV`/`finance` model — **do not** reintroduce `TEST_MODE` in production env resolution (that is the legacy escape hatch, not the model; see the `#database` skill). Confirm against the actual keys the current env resolver sets.
   - **Verification**:
     ```bash
     cd backend && source .venv/bin/activate

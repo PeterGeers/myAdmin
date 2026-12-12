@@ -32,7 +32,7 @@ This document explains the environment isolation between local development and p
 DB_HOST=localhost
 DB_PORT=3306
 DB_USER=<local-db-user>
-DB_PASSWORD=<local-db-password>
+DB_PASSWORD=<your-local-db-password-here>
 DB_NAME=finance
 TEST_MODE=false
 ```
@@ -43,7 +43,7 @@ TEST_MODE=false
 DB_HOST=mysql.railway.internal
 DB_PORT=3306
 DB_USER=root
-DB_PASSWORD=<railway-password>
+DB_PASSWORD=<your-railway-password-here>
 DB_NAME=finance
 ```
 
@@ -51,7 +51,7 @@ DB_NAME=finance
 
 **Before Railway Migration:**
 
-- `TEST_MODE=true` → Local `testfinance` database
+- `TEST_MODE=true` → Local `finance` database
 - `TEST_MODE=false` → Local `finance` database (production)
 
 **After Railway Migration:**

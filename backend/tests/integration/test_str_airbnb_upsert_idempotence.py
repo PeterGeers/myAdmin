@@ -1,6 +1,6 @@
 """
 Integration test: Airbnb DB upsert idempotence against the local Docker MySQL
-test schema (testfinance).
+schema (`finance`, the only one).
 
 Verifies str_database.upsert_airbnb_bookings applies a keyed refresh by
 reservationCode within channel 'airbnb' + administration:
@@ -14,7 +14,7 @@ reservationCode within channel 'airbnb' + administration:
 Requirements: 10.1, 10.2, 10.3, 10.4
 Feature: airbnb-export-format-update
 
-This test hits a real MySQL instance. It targets the testfinance schema via
+This test hits a real MySQL instance. It targets the `finance` schema via
 STRDatabase(). When the local Docker MySQL is not reachable the
 whole module is skipped with a clear reason rather than failing.
 """
@@ -82,7 +82,7 @@ def _db_available():
 _DB = _db_available()
 pytestmark = pytest.mark.skipif(
     _DB is None,
-    reason="local Docker MySQL (testfinance) not reachable",
+    reason="local Docker MySQL not reachable",
 )
 
 

@@ -405,7 +405,7 @@ jobs:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: testpass
-          MYSQL_DATABASE: testfinance
+          MYSQL_DATABASE: finance
         ports:
           - 3306:3306
     steps:
@@ -424,7 +424,7 @@ jobs:
           DB_HOST: 127.0.0.1
           DB_USER: root
           DB_PASSWORD: testpass
-          DB_NAME: testfinance
+          DB_NAME: finance
           TEST_ADMINISTRATION: TestTenant
           TEST_USER_EMAIL: test@example.com
         run: |

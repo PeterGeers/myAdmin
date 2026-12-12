@@ -1,5 +1,5 @@
 -- Seed GoodwinSolutions STR-specific tax rates
--- Run in: finance, testfinance, and Railway
+-- Run in: finance (local Docker, Railway TEST and PRODUCTION — there is one schema)
 -- Idempotent: uses INSERT IGNORE
 --
 -- btw_accommodation: which system BTW rate applies to STR

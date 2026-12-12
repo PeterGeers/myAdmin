@@ -7,7 +7,7 @@ import { createMockResponse } from '@/test-utils/mockHelpers';
 
 // Mock fetch for API calls
 global.fetch = vi.fn((): Promise<Response> =>
-  Promise.resolve(createMockResponse({ body: { mode: 'Test', database: 'testfinance', folder: 'testFacturen' } }))
+  Promise.resolve(createMockResponse({ body: { mode: 'Test', database: 'finance', folder: 'testFacturen' } }))
 );
 
 // Mock the entire App component to avoid Chakra UI issues
@@ -20,7 +20,7 @@ vi.mock('./App', () => {
     const [status, setStatus] = useState({ mode: 'Production', database: '', folder: '' });
 
     useEffect(() => {
-      setStatus({ mode: 'Test', database: 'testfinance', folder: 'testFacturen' });
+      setStatus({ mode: 'Test', database: 'finance', folder: 'testFacturen' });
     }, []);
 
     const renderPage = () => {

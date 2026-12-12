@@ -70,6 +70,12 @@ PUBLIC_ENDPOINTS = {
     "landing_page.get_branding_logo": "public tenant branding logo (data URI)",
     # Webhook with its own auth (SNS signature); SNS cannot send a JWT.
     "email_log.ses_notification_webhook": "SES/SNS webhook — SNS signature auth",
+    # Device edge (B4b): a paired phone has NO Cognito session by design — it authenticates with
+    # `X-Device-Token` (hash-only credential, per-route scope, oracle-free 401). This is the second
+    # deliberate exception to ADR 0004's verified-JWT-only rule; recorded in ADR 0011 and
+    # .kiro/specs/ZZP/rittenregistratie-device-edge (R1, §2). Same reason for B4b's create route.
+    "zzp_device_public.device_trip_context": "device-token edge — X-Device-Token + scope check (ADR 0011)",
+    "zzp_device_public.create_device_trip": "device-token edge — X-Device-Token + scope check (ADR 0011)",
     # OAuth redirect target for Google; only relays code to opener. The token
     # exchange/storage happens on the authenticated /oauth/complete endpoint.
     "tenant_admin_credentials.oauth_callback_public": "Google OAuth redirect relay",

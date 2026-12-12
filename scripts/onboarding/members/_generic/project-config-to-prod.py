@@ -387,7 +387,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--test-mode",
         action="store_true",
-        help="Use TEST_MODE/testfinance and default the projection table to "
+        help="Use the TEST target (the schema is always `finance`) and default the projection table to "
         "test_governance_projection.",
     )
     parser.add_argument(

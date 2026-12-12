@@ -58,16 +58,16 @@ class TestDatabaseManager:
         db = _create_isolated_db()
         assert db.config['database'] == 'finance'
 
-    def test_init_schema_never_testfinance(self):
-        """The legacy `testfinance` schema is never selected anymore."""
+    def test_init_schema_never_legacy_schema(self):
+        """The legacy `legacy_schema` schema is never selected anymore."""
         db = _create_isolated_db()
-        assert db.config['database'] != 'testfinance'
+        assert db.config['database'] != 'legacy_schema'
 
-    @patch.dict(os.environ, {'TEST_DB_NAME': 'testfinance'})
+    @patch.dict(os.environ, {'TEST_DB_NAME': 'legacy_schema'})
     def test_schema_is_finance_regardless_of_legacy_env(self):
         """The removed TEST_MODE/TEST_DB_NAME switch no longer affects the schema.
 
-        Even with the legacy `TEST_DB_NAME=testfinance` env var set, the manager
+        Even with the legacy `TEST_DB_NAME=legacy_schema` env var set, the manager
         must still resolve to `finance` (environment is selected by APP_ENV via the
         connection target, not the schema name).
         """

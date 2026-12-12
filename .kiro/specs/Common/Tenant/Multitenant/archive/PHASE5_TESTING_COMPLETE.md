@@ -78,16 +78,16 @@ Tests implemented:
 
 ### Created Files
 
-1. **`backend/sql/create_testfinance_database.sql`**
-   - SQL script with stored procedure to copy finance → testfinance
+1. **The (removed 2026-12-11) SQL script for the separate test database**
+   - SQL script with stored procedure to copy the production schema into a test schema
    - Includes verification queries
 
-2. **`backend/scripts/create_testfinance_db.ps1`**
+2. **The (removed 2026-12-11) PowerShell setup script**
    - PowerShell script to automate test database creation
    - Uses mysqldump for reliable copying
    - Includes verification steps
 
-3. **`backend/CREATE_TESTDB_COMMANDS.md`**
+3. **The (removed 2026-12-11) manual setup instructions**
    - Manual commands for creating test database
    - Multiple options (PowerShell, MySQL CLI, MySQL Workbench)
    - Verification and cleanup commands
@@ -97,23 +97,23 @@ Tests implemented:
 **Option 1: PowerShell Script (Recommended)**
 ```powershell
 cd backend
-.\scripts\create_testfinance_db.ps1
+(the setup script, removed 2026-12-11)
 ```
 
 **Option 2: Manual Commands**
 ```bash
 # Create database
-mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS testfinance;"
+mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS <test_schema>;"
 
 # Export finance database
 mysqldump -u root -p --databases finance > finance_backup.sql
 
-# Modify dump file (replace 'finance' with 'testfinance')
+# Modify the dump (replace the production schema with the test schema)
 # Then import
 mysql -u root -p < finance_backup_modified.sql
 ```
 
-See `backend/CREATE_TESTDB_COMMANDS.md` for detailed instructions.
+See the (removed 2026-12-11) manual setup instructions.
 
 ## Running the Tests
 
@@ -194,7 +194,7 @@ The Phase 5 tests complement existing tests:
 
 2. **Integration Tests** (`test_multitenant_phase5.py`)
    - Test end-to-end scenarios
-   - Use real database (testfinance)
+   - Use a real database (the local test schema)
    - Validate actual data isolation
 
 3. **API Tests** (Future)
@@ -204,9 +204,9 @@ The Phase 5 tests complement existing tests:
 ## Known Limitations
 
 1. **Test Database Required**
-   - Tests require `testfinance` database to be created
+   - Tests require the separate test schema to be created (local Docker)
    - Must run setup script before tests
-   - See `CREATE_TESTDB_COMMANDS.md` for instructions
+   - See the (removed 2026-12-11) manual setup instructions
 
 2. **Encryption Not Implemented**
    - Tenant secrets encryption flag is tested
@@ -221,7 +221,7 @@ The Phase 5 tests complement existing tests:
 ## Next Steps
 
 ### Immediate
-1. ✅ Create testfinance database using provided scripts
+1. ✅ Create the separate test schema using the provided scripts (since removed)
 2. ✅ Run Phase 5 integration tests
 3. ✅ Verify all tests pass
 
@@ -256,9 +256,9 @@ The Phase 5 tests complement existing tests:
 
 ### New Files
 1. ✅ `backend/tests/integration/test_multitenant_phase5.py` - Phase 5 integration tests
-2. ✅ `backend/sql/create_testfinance_database.sql` - SQL script for test database
-3. ✅ `backend/scripts/create_testfinance_db.ps1` - PowerShell setup script
-4. ✅ `backend/CREATE_TESTDB_COMMANDS.md` - Manual setup instructions
+2. ✅ the (removed 2026-12-11) SQL script for the separate test database
+3. ✅ the (removed 2026-12-11) PowerShell setup script
+4. ✅ the (removed 2026-12-11) manual setup instructions
 5. ✅ `.kiro/specs/Common/Multitennant/PHASE5_TESTING_COMPLETE.md` - This document
 
 ### Existing Files (No Changes Needed)

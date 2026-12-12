@@ -32,7 +32,7 @@ _BASE_DB_CONFIG = {
     "host": "localhost",
     "user": "root",
     "password": "",
-    "database": "testfinance",
+    "database": "finance",
     "port": 3306,
 }
 

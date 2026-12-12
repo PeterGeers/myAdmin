@@ -167,7 +167,7 @@ De Snelle Invoer is ideaal voor het registreren van individuele ritten. Gebruik 
 | Probleem                                 | Oorzaak                                | Oplossing                                       |
 | ---------------------------------------- | -------------------------------------- | ----------------------------------------------- |
 | Snelle Invoer laadt niet                 | Geen internetverbinding                | Controleer je WiFi of mobiele data              |
-| Sessie verlopen (opnieuw inloggen)       | Te lang inactief geweest               | Log opnieuw in — je sessie wordt vernieuwd      |
+| Sessie verlopen (opnieuw inloggen)       | 60 minuten inactief geweest            | Log opnieuw in. Een half ingevulde rit is bij het uitloggen gewist — zie [Automatisch uitloggen](../getting-started/first-login.md#automatisch-uitloggen) |
 | Beginscherm icoon werkt niet meer        | URL is gewijzigd of cache is gewist    | Verwijder het icoon en voeg het opnieuw toe     |
 | Route presets verschijnen niet           | Te weinig ritten of cache niet geladen | Wacht op meer rithistorie of ververs de pagina  |
 | Voertuig wordt niet getoond              | Voertuig is gedeactiveerd              | Heractiveer het voertuig via de desktopversie   |

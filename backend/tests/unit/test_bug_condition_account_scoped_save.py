@@ -47,10 +47,10 @@ from database import DatabaseManager
 
 
 # ---------------------------------------------------------------------------
-# This is a REAL-DB test (testfinance). The unit-package connection guard
+# This is a REAL-DB test against the local Docker MySQL (`finance`). The unit-package connection guard
 # (tests/unit/conftest.py) patches mysql.connector.connect to raise. Override
 # that autouse fixture locally so this module may open a genuine connection to
-# the Docker MySQL `testfinance` schema, as the task requires.
+# the Docker MySQL `finance` schema, as the task requires.
 # ---------------------------------------------------------------------------
 @pytest.fixture(autouse=True)
 def block_real_connections():
@@ -82,7 +82,7 @@ def _unique_tenant():
 
 @pytest.fixture(scope="module")
 def db():
-    """DatabaseManager bound to the testfinance schema.
+    """DatabaseManager bound to the `finance` schema.
 
     The repo-root .env sets DB_HOST=mysql (the Docker-internal hostname used by
     the backend container). From WSL that name does not resolve, so point at the
@@ -91,20 +91,20 @@ def db():
     """
     if os.environ.get("DB_HOST") in (None, "", "mysql"):
         os.environ["DB_HOST"] = "127.0.0.1"
-    os.environ["TEST_MODE"] = "true"
+    # (the legacy TEST_MODE/schema switch is gone; the schema is always `finance`)
 
     try:
         manager = DatabaseManager()
         # Fail fast / skip if the schema is not reachable.
         manager.execute_query("SELECT 1", None, fetch=True)
     except Exception as exc:  # pragma: no cover - environment dependent
-        pytest.skip(f"testfinance database not reachable: {exc}")
+        pytest.skip(f"Docker MySQL not reachable: {exc}")
     return manager
 
 
 @pytest.fixture
 def processor(db):
-    """BankingProcessor wired to the testfinance DatabaseManager."""
+    """BankingProcessor wired to the `finance` DatabaseManager."""
     proc = BankingProcessor()
     proc.db = db
     return proc

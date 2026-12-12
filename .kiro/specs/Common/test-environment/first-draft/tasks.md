@@ -96,7 +96,7 @@ The implementation involves:
 
 - [x] 12. Update MySQL plane with resolved targets
   - [x] 12.1 Modify `DatabaseManager` to accept `ResolvedConfig.mysql` instead of `TEST_MODE`
-  - [x] 12.2 Remove `TEST_DB_NAME`/`testfinance` switching logic
+  - [x] 12.2 Remove `TEST_DB_NAME` switching logic
   - [x] 12.3 Ensure both environments use schema `finance` on their resolved target
   - [x] 12.4 Add guard check for MySQL target consistency
   - [x] 12.5 Write property test for TEST/PROD database target isolation (Property 11)
@@ -124,7 +124,7 @@ The implementation involves:
   - [x] 16.1 Update `reporting_routes` to stop reading `testMode` from request args
   - [x] 16.2 Update `str_channel_routes` to stop defaulting `test_mode=True`
   - [x] 16.3 Update all other services reading `test_mode` from request or kwargs
-  - [x] 16.4 Remove `mutaties_test`/`testfinance` table/schema switches
+  - [x] 16.4 Remove `mutaties_test` table/schema switches
   - [x] 16.5 Update paired tests for each touched route (change-with-tests)
   - _Requirements: 1.6, 2.6_
 

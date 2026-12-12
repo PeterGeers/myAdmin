@@ -208,15 +208,15 @@ What it compares against the active `APP_ENV`:
 
 Migration strategy (staged, keeps the app working — see Rollout):
 
-1. **Re-point, don't rip out first.** `DatabaseManager` stops deriving the DB from `TEST_MODE`/`test_mode` and instead takes the resolved MySQL target from `ResolvedConfig.mysql`. For one transition release, `DatabaseManager(test_mode=...)` keeps its signature but **ignores** `test_mode` for environment selection (it no longer switches `TEST_DB_NAME`/`testfinance`); a deprecation warning is logged. This neutralizes the selector (Req 2.6) without touching every call site at once.
-2. **Collapse request-driven `test_mode`.** Endpoints that read `testMode`/`test_mode` from the request stop doing so; the environment is the unit's `APP_ENV`. `mutaties_test`/`testfinance` table/schema switches are removed — both environments use schema `finance` on their resolved target (Req 9.2). This is a behavior change, so each touched route updates its paired test in the same change (Change-With-Tests contract).
+1. **Re-point, don't rip out first.** `DatabaseManager` stops deriving the DB from `TEST_MODE`/`test_mode` and instead takes the resolved MySQL target from `ResolvedConfig.mysql`. For one transition release, `DatabaseManager(test_mode=...)` keeps its signature but **ignores** `test_mode` for environment selection (it no longer switches `TEST_DB_NAME`); a deprecation warning is logged. This neutralizes the selector (Req 2.6) without touching every call site at once.
+2. **Collapse request-driven `test_mode`.** Endpoints that read `testMode`/`test_mode` from the request stop doing so; the environment is the unit's `APP_ENV`. `mutaties_test` table/schema switches are removed — both environments use schema `finance` on their resolved target (Req 9.2). This is a behavior change, so each touched route updates its paired test in the same change (Change-With-Tests contract).
 3. **Remove the parameter.** Once no call site relies on `test_mode` for selection, drop the kwarg from `DatabaseManager` and the services. Test fixtures `test_environment`/`production_environment` are reframed to set `APP_ENV` rather than `TEST_MODE`.
 
 Blast radius is deliberately large; staging it behind step 1's neutralized shim is what makes it incrementally deployable.
 
 ### 7. MySQL plane (Req 9)
 
-The resolver maps `APP_ENV` to a **resolved TEST database target** or **resolved PRODUCTION database target**, each defined by resolved target + credentials, schema `finance` for both (Req 9.1, 9.2). Connection values are read from env vars (Req 9.4), never hardcoded. The guard asserts the TEST target ≠ PRODUCTION target (Req 9.5), and isolation is enforced by separate targets with separate credentials so it holds even if both later live on one provider (Req 9.6). `DatabaseManager` reads `ResolvedConfig.mysql` (host/port/user/password-ref/schema) instead of the `TEST_DB_NAME`/`testfinance` branch it has today.
+The resolver maps `APP_ENV` to a **resolved TEST database target** or **resolved PRODUCTION database target**, each defined by resolved target + credentials, schema `finance` for both (Req 9.1, 9.2). Connection values are read from env vars (Req 9.4), never hardcoded. The guard asserts the TEST target ≠ PRODUCTION target (Req 9.5), and isolation is enforced by separate targets with separate credentials so it holds even if both later live on one provider (Req 9.6). `DatabaseManager` reads `ResolvedConfig.mysql` (host/port/user/password-ref/schema) instead of the `TEST_DB_NAME` branch it has today.
 
 > **Non-normative current mapping:** TEST target ⇒ local Docker MySQL; PRODUCTION target ⇒ Railway. Recorded as config only; relocating a target is a resolver-mapping change (Req 9 note).
 
@@ -292,7 +292,7 @@ Resources:
 
 | Steering artifact | Change |
 | --- | --- |
-| `31-backend-database-flask-mysql.md` | Replace the `finance`/`testfinance` + `test_mode` schema-switch description with the `APP_ENV` + resolved-DB-target model (schema `finance` for both; TEST⇒local Docker, PROD⇒Railway as current mapping) (Req 18.1, 18.2) |
+| `31-backend-database-flask-mysql.md` | Replace the per-environment schema + `test_mode` schema-switch description with the `APP_ENV` + resolved-DB-target model (schema `finance` for both; TEST⇒local Docker, PROD⇒Railway as current mapping) (Req 18.1, 18.2) |
 | `41-shell-environment.md` | Align the DB-connection notes with the resolved-target model (18.2) |
 | `#database` skill (`.kiro/skills/database.md`) | Same realignment; distinguish environments by resolved target+credentials using schema `finance` (18.2) |
 | `35-sam-module-architecture-sam.md` | Align with `test_`-prefix + IAM-scoping data model and the stack-per-environment compute model (18.3) |
@@ -516,7 +516,7 @@ The design is one blueprint; delivery is incremental so the app works at every s
 
 **Phase 2 — Flask API base URL + MySQL target.** Replace the `localhost:5000` literals with `RESOLVED.flaskApiBaseUrl`; `DatabaseManager` reads `ResolvedConfig.mysql`. Guard extends to the Flask URL and MySQL target. (Req 9, 21)
 
-**Phase 3 — `test_mode` removal (staged).** Step 1 neutralize the selector (shim), step 2 collapse request-driven `test_mode` + remove `testfinance`/`mutaties_test` switches, step 3 drop the kwarg and reframe fixtures to `APP_ENV`. Each step is independently deployable; each touched route updates its paired test. (Req 2.6)
+**Phase 3 — `test_mode` removal (staged).** Step 1 neutralize the selector (shim), step 2 collapse request-driven `test_mode` + remove `mutaties_test` switches, step 3 drop the kwarg and reframe fixtures to `APP_ENV`. Each step is independently deployable; each touched route updates its paired test. (Req 2.6)
 
 **Phase 4 — SAM test stack (the heavy build).** Add `test`/`prod` `samconfig` config-envs and the `Environment` parameter flowing into every resource; deploy `myAdmin-test` distinct from `myAdmin-prod`; add per-environment execution roles (`test_*` IAM boundary), the separate TEST API Gateway, and the per-environment `COGNITO_USER_POOLS` authorizer. Extend the guard to the SAM authorizer pool and SAM API base URL. Integration tests (synth snapshot, IAM denial, authorizer accept/reject) gate the phase. (Req 10, 11, 12, 13, 14, 15)
 

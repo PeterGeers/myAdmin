@@ -386,7 +386,7 @@ class TestMysqlTargetIsolation:
         definition = _definition_with_mysql(
             MysqlDef(
                 target_label="TEST",
-                schema="testfinance",  # the removed-switch schema must not appear
+                schema="legacy_schema",  # the removed-switch schema must not appear
                 host_ref="DB_HOST_TEST",
                 port_ref="DB_PORT_TEST",
                 user_ref="DB_USER_TEST",
@@ -403,7 +403,7 @@ class TestMysqlTargetIsolation:
         check = _find(report, "mysql_target")
         assert check.ok is False
         assert "finance" in check.message
-        assert "testfinance" in check.message
+        assert "legacy_schema" in check.message
 
     def test_mysql_target_check_never_echoes_secret_value(self) -> None:
         # The check compares env-var NAMES (refs), never secret VALUES (Req 6.6).

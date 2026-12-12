@@ -960,7 +960,7 @@ repository (steering `39`); and drag the paired tests along whenever observable 
   **2026-12-02 second pass** — made the directory RUNNABLE at all: `test_scalability_10x.py` (a real
   HTTP server plus a 10-MINUTE load scenario) became opt-in via `RUN_SCALABILITY_LOAD_TEST=1`; four
   standalone scripts stopped matching `test_*.py` (killing the exit-5 "no tests collected" noise);
-  the live-Google-Drive suites became opt-in (`RUN_LIVE_GOOGLE_DRIVE_TEST=1`); a `testfinance`
+  the live-Google-Drive suites became opt-in (`RUN_LIVE_GOOGLE_DRIVE_TEST=1`); a `finance`
   scratch-schema guard went on the migration round-trip; and patch/read-path drift was fixed in ~10
   suites. It also surfaced a PRODUCTION regression: the CSP/security-header hook sat on
   `tenant_admin_bp`, which has NO routes since the template split (a blueprint's `after_request`

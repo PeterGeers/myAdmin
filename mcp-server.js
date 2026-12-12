@@ -272,7 +272,6 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           ],
           schema_files: [
             'backend/sql/schema.sql',
-            'backend/CREATE_TESTDB_COMMANDS.md',
           ],
           note: 'Use MySQL Workbench or check sql/ directory for detailed schema',
         };

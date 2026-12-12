@@ -27,7 +27,7 @@ class TestMigrateRevolutRef2:
     @pytest.fixture
     def setup_mock_db(self, mock_db, mock_cursor, mock_conn):
         """Configure mock_db with config and get_cursor context manager."""
-        mock_db.config = {'database': 'testfinance'}
+        mock_db.config = {'database': 'finance'}
         mock_db.get_cursor.return_value.__enter__ = MagicMock(
             return_value=(mock_cursor, mock_conn)
         )

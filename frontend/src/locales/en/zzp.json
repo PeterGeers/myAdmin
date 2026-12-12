@@ -377,5 +377,52 @@
     "confirm": "Confirm",
     "previous": "Previous",
     "next": "Next"
+  },
+  "deviceTrips": {
+    "checking": "Checking this device…",
+    "unpairedTitle": "This device is not paired (any more)",
+    "unpairedBody": "Pair this phone in the app: open Trip registration and choose 'Devices' → 'Pair this device'.",
+    "unpairedHint": "After that you can record trips here without logging in, even when the app session expires.",
+    "openApp": "Open the app",
+    "errorTitle": "No connection",
+    "errorBody": "The trip data could not be loaded. Check your connection and try again.",
+    "retry": "Try again",
+    "vehicleLabel": "Vehicle",
+    "queued": "No connection: the trip is stored on this device and will be sent automatically.",
+    "queuedCount": "{{count}} trip(s) waiting to be sent",
+    "sendNow": "Send now",
+    "sentQueued": "Trip sent",
+    "saved": "Trip recorded!",
+    "gpsOnlyTo": "The GPS button fills 'To' only"
+  },
+  "devicePairing": {
+    "title": "Devices",
+    "intro": "Pair this device with a vehicle. This device can then record trips without logging in again. One active device per vehicle.",
+    "labelField": "Name of this device",
+    "vehicleField": "Vehicle",
+    "vehiclePlaceholder": "Choose a vehicle",
+    "pairButton": "Pair this device",
+    "unpairButton": "Unpair this device",
+    "listTitle": "Paired devices",
+    "listEmpty": "No devices paired yet.",
+    "columnLabel": "Device",
+    "columnVehicle": "Vehicle",
+    "columnState": "State",
+    "revokeButton": "Revoke",
+    "revokeTitle": "Revoke device",
+    "revokeBody": "Revoke {{label}}? That device will no longer be able to record anything.",
+    "replaceWarning": "This vehicle is already paired with {{label}} ({{prefix}}). Pairing replaces that device.",
+    "replaceConfirm": "This vehicle is already paired with {{label}}. Continue and replace it?",
+    "paired": "Device paired",
+    "unpaired": "Device unpaired",
+    "revoked": "Device revoked",
+    "loadError": "Could not load devices",
+    "pairError": "Pairing failed",
+    "revokeError": "Revoking failed",
+    "state": {
+      "active": "Active",
+      "expired": "Expired",
+      "revoked": "Revoked"
+    }
   }
 }

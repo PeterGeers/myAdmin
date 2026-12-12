@@ -41,6 +41,18 @@ def action_name(user_email, user_roles, tenant, user_tenants):
 - Sysadmin routes: `@tenant_required(allow_sysadmin=True)`
 - Some routes skip `@tenant_required()` if tenant-agnostic
 
+### Public routes (`/api/public/...`)
+
+Not JWT-authenticated — an ADR'd exception (ADR 0008 = SAM edge; ADR 0011 = the Flask device edge
+`/api/public/zzp/*`). The full contract is owned by `22`: explicit `PUBLIC_ENDPOINTS` membership plus
+a justification in `backend/tests/api/test_route_auth_coverage.py` (never loosen that guard), the
+credential in a **header**, identity **from** the credential — identity keys in the body refused
+(`administration`, `created_by`), while fields the app's own form sends (`client_name`, or a
+`vehicle_id` validated against the token's administration) are accepted — one identical `401` for every
+failure, and never logging the credential. For the route itself: throttle
+with `@limiter.limit(..., key_func=device_rate_key)` and remember the limiter is `memory://` — a
+**per-process** burst guard, not a global quota (`31`).
+
 ## Permissions
 
 Format: `{module}_{action}` — e.g., `banking_read`, `banking_process`, `str_write`, `admin_manage`

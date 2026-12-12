@@ -208,7 +208,7 @@ Resends the Cognito verification email.
 │                 from company name or email if not provided)      │
 │    --modules    Override modules (default: FIN,STR,TENADMIN)    │
 │    --dry-run    Preview without making changes                  │
-│    --test-mode  Use testfinance DB                              │
+│    --test-mode  Use test target DB                              │
 └─────────────────────────────────────────────────────────────────┘
 ```
 

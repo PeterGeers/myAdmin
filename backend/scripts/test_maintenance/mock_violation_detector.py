@@ -22,7 +22,7 @@ Detection rules
 +----------------------------------------------+----------+-----------------------------------+
 | ``os.environ['DB_NAME']`` without patch.dict | high     | env_leak                          |
 +----------------------------------------------+----------+-----------------------------------+
-| ``'testfinance'`` literal in unit test       | high     | env_leak                          |
+| ``'finance'`` literal in unit test       | high     | env_leak                          |
 +----------------------------------------------+----------+-----------------------------------+
 | ``setup_test_table`` fixture creating tables | critical | real_connection                   |
 +----------------------------------------------+----------+-----------------------------------+
@@ -89,7 +89,7 @@ _DB_ENV_VARS: Set[str] = {
 
 # Hardcoded database name literals that indicate a real-resource dependency.
 _HARDCODED_DB_NAMES = re.compile(
-    r"""(?:['"])(?:testfinance|finance)(?:['"])""",
+    r"""(?:['"])(?:finance)(?:['"])""",
     re.IGNORECASE,
 )
 
@@ -267,7 +267,7 @@ class MockViolationDetector:
     ) -> List[MockViolation]:
         """Flag ``os.environ`` access to DB-related vars without ``patch.dict``.
 
-        Also detects hardcoded database name literals (e.g. ``'testfinance'``)
+        Also detects hardcoded database name literals (e.g. ``'finance'``)
         that are not inside a ``patch.dict`` context.
 
         Args:

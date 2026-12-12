@@ -116,7 +116,7 @@ def mock_env():
     """
     test_env = {
         # Environment is selected by APP_ENV; the MySQL schema is always `finance`
-        # (the legacy TEST_MODE/testfinance switch was removed in the test-env spec).
+        # (the legacy per-environment schema switch was removed in the test-env spec).
         'APP_ENV': 'test',
         'DB_HOST': 'localhost',
         'DB_PORT': '3306',
@@ -173,7 +173,7 @@ def test_environment():
     """Set up TEST environment variables.
 
     Environment is selected by APP_ENV; the MySQL schema is always `finance`
-    (the legacy TEST_MODE/TEST_DB_NAME/testfinance switch was removed).
+    (the legacy per-environment schema switch was removed).
     """
     test_env = {
         'APP_ENV': 'test',

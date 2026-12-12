@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 // Critical path — keep eagerly loaded
 import Login from './pages/Login';
 import ProtectedRoute from './components/ProtectedRoute';
+import IdleSessionGuard from './components/IdleSessionGuard';
 import TenantSelector from './components/TenantSelector';
 import UserMenu from './components/UserMenu';
 import { LanguageSelector } from './components/LanguageSelector';
@@ -52,6 +53,7 @@ import {
   resolveInitialPage,
   type PageType,
 } from './appPages';
+import DeviceModeProvider from './components/zzp/DeviceModeProvider';
 
 function AppContent() {
   const { t } = useTranslation();
@@ -122,7 +124,35 @@ function AppContent() {
     }
   }, [hasSTR, hasFIN, hasZZP, modulesLoading, isAuthenticated, currentPage]);
 
+  // Paired phone (B4b — parity approved 2026-12-11): the phone opens the app's **own** quick-trip
+  // URL. With no session and a device token, this same page renders with the device credential
+  // instead of a session (the provider holds it) — one page, one URL, the credential is the only
+  // difference. With a session the app renders this page normally, a few lines below.
+  const isQuickTripPath = /^\/zzp\/ritten\/quick\/?$/.test(window.location.pathname);
+
   // Show login page if not authenticated
+  if (!isAuthenticated && !loading && isQuickTripPath) {
+    return (
+      <Suspense
+        fallback={
+          <Box
+            minH="100vh"
+            bg="gray.800"
+            display="flex"
+            alignItems="center"
+            justifyContent="center"
+          >
+            <Spinner size="xl" color="orange.400" thickness="4px" />
+          </Box>
+        }
+      >
+        <DeviceModeProvider>
+          <ZZPTripQuick />
+        </DeviceModeProvider>
+      </Suspense>
+    );
+  }
+
   if (!isAuthenticated && !loading) {
     return <Login onLoginSuccess={() => { refreshUserRoles(); }} />;
   }
@@ -566,7 +596,11 @@ function AppContent() {
         </Box>
       }
     >
-      {renderPage()}
+      {/* The idle guard wraps the page body: the boot staleness check must finish before any
+          authenticated page mounts (design §9 / R1.3, R1.6, R8.4). */}
+      <IdleSessionGuard currentPage={currentPage}>
+        {renderPage()}
+      </IdleSessionGuard>
     </Suspense>
   );
 }
@@ -586,6 +620,22 @@ function App() {
     (window.location.hostname.toLowerCase().endsWith('.jabaki.nl') &&
       /^\/apply\/?$/.test(path));
   const isPublicLandingPage = /^\/p\/[a-z0-9-]+\/?$/.test(path);
+  // `/zzp/device` was B4b's first URL (already shipped). The driver now opens the app's own
+  // quick-trip URL — `/zzp/ritten/quick` — where the paired phone is served the same page with the
+  // device credential instead of a session (see AppContent: no session + that path). So this URL is
+  // only a redirect: one entry point, one screen.
+  const isLegacyDevicePath = /^\/zzp\/device\/?$/.test(path);
+
+  if (isLegacyDevicePath) {
+    window.location.replace('/zzp/ritten/quick');
+    return (
+      <ChakraProvider theme={theme}>
+        <Box display="flex" alignItems="center" justifyContent="center" minH="100vh" bg="gray.800">
+          <Spinner size="xl" color="orange.400" thickness="4px" />
+        </Box>
+      </ChakraProvider>
+    );
+  }
 
   if (isPublicApplicationForm) {
     return (

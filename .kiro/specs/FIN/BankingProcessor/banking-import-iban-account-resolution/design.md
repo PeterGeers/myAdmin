@@ -347,7 +347,7 @@ Frontend tests use the repo's existing vitest + React Testing Library + `@fast-c
 setup (tests live under `frontend/src/**/__tests__/*.test.tsx` and `frontend/tests/unit/`),
 mocking `authenticatedPost('/api/banking/check-sequences', …)` so each per-account call returns
 only that account's existing sequences and asserting on `onTransactionsLoaded` / the status
-message. Backend tests run against the `testfinance` schema (`test_mode=True`) with seeded
+message. Backend tests run against the `finance` schema (`test_mode=True`) with seeded
 `rekeningschema` and `mutaties` fixtures reproducing the overlapping-`Volgnr` scenario; no
 production data is touched.
 
@@ -365,7 +365,7 @@ re-hypothesize.
   `NL60` returns `[]`. On the UNFIXED code, only one call is made (for the first row's IBAN) and
   the `Ref2`-only filter drops the `NL60` rows — assert `onTransactionsLoaded` received 0 `NL60`
   rows.
-- *Backend*: Seed `testfinance.mutaties` for the tenant with `Ref1 = NL98`, `Ref2 = 1..47`.
+- *Backend*: Seed `finance.mutaties` for the tenant with `Ref1 = NL98`, `Ref2 = 1..47`.
   Drive `save_approved_transactions` with `NL60` rows (`Ref2 = 1..5`, same tenant). On the
   UNFIXED gate, observe the rows skipped as "duplicate (Ref2 match)" and 0 saved.
 

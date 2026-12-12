@@ -1,5 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import '../i18n';
 import UserMenu from './UserMenu';
 import { render, screen, fireEvent, within } from '@/test-utils';
 
@@ -44,10 +45,11 @@ const defaultTenantContext = {
 describe('UserMenu Component', () => {
   const mockOnLogout = vi.fn();
   const mockOnSettings = vi.fn();
+  const mockLogoutEverywhere = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUseAuth.mockReturnValue({ user: defaultUser });
+    mockUseAuth.mockReturnValue({ user: defaultUser, logoutEverywhere: mockLogoutEverywhere });
     mockUseTenant.mockReturnValue(defaultTenantContext);
   });
 
@@ -206,10 +208,14 @@ describe('UserMenu Component', () => {
   });
 
   describe('Actions', () => {
-    it('calls onLogout when logout button is clicked', () => {
+    it('clicking Logout opens the sign-out scope dialog (nothing happens yet)', () => {
       render(<UserMenu onLogout={mockOnLogout} />);
+
       fireEvent.click(screen.getByText('Logout'));
-      expect(mockOnLogout).toHaveBeenCalledTimes(1);
+
+      expect(screen.getByTestId('sign-out-dialog')).toBeInTheDocument();
+      expect(mockOnLogout).not.toHaveBeenCalled();
+      expect(mockLogoutEverywhere).not.toHaveBeenCalled();
     });
 
     it('shows settings button when onSettings is provided', () => {
@@ -226,6 +232,54 @@ describe('UserMenu Component', () => {
     it('does not show settings button when onSettings is not provided', () => {
       render(<UserMenu onLogout={mockOnLogout} />);
       expect(screen.queryByText('⚙️ Settings')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Sign-out scope (R5)', () => {
+    const openDialog = () => {
+      fireEvent.click(screen.getByTestId('sign-out'));
+      return screen.getByTestId('sign-out-dialog');
+    };
+
+    it('offers exactly one logout entry in the menu (no second line)', () => {
+      render(<UserMenu onLogout={mockOnLogout} />);
+      // One trigger; the "log out everywhere" choice only exists inside the dialog.
+      expect(screen.getAllByTestId('sign-out')).toHaveLength(1);
+      expect(screen.queryByTestId('sign-out-dialog')).toBeNull();
+      expect(screen.queryByText('Log out everywhere')).toBeNull();
+    });
+
+    it('"This device" performs the session-scoped logout once', () => {
+      render(<UserMenu onLogout={mockOnLogout} />);
+      const dialog = openDialog();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'This device' }));
+
+      expect(mockOnLogout).toHaveBeenCalledTimes(1);
+      expect(mockLogoutEverywhere).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('sign-out-dialog')).toBeNull();
+    });
+
+    it('"Log out everywhere" performs the GlobalSignOut once, never the session logout', () => {
+      render(<UserMenu onLogout={mockOnLogout} />);
+      const dialog = openDialog();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Log out everywhere' }));
+
+      expect(mockLogoutEverywhere).toHaveBeenCalledTimes(1);
+      expect(mockOnLogout).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('sign-out-dialog')).toBeNull();
+    });
+
+    it('Cancel closes the dialog without signing out at all', () => {
+      render(<UserMenu onLogout={mockOnLogout} />);
+      const dialog = openDialog();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      expect(mockOnLogout).not.toHaveBeenCalled();
+      expect(mockLogoutEverywhere).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('sign-out-dialog')).toBeNull();
     });
   });
 });

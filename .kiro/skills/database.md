@@ -33,9 +33,8 @@ PYTHONPATH=backend/src backend/scripts/railway-db.sh python backend/scripts/veri
 PYTHONPATH=backend/src backend/scripts/railway-db.sh python -c "from database import DatabaseManager; print(DatabaseManager().execute_query('SELECT COUNT(*) c FROM mutaties', None, fetch=True))"
 ```
 
-It targets the `finance` schema (the only schema the app uses). The legacy `TEST_MODE=true` /
-`RAILWAY_DB_NAME=testfinance` escape hatch exists for ad-hoc access to an old `testfinance` schema, but
-it is NOT the environment model (see "Environments").
+It targets the `finance` schema — the ONLY schema the app uses, in TEST and in production alike. There
+is no per-environment schema name any more; see "Environments" for the retirement note.
 
 ### Connect via bash (WSL)
 
@@ -86,7 +85,7 @@ docker-compose exec mysql mysql -u <LOCAL_DB_USER> -p
 ## Environments (APP_ENV + resolved target)
 
 ONE selector, `APP_ENV` (`test` | `production`), from which the Environment_Resolver derives a single
-resolved DB **target**. No `test_mode` flag and no `finance`/`testfinance` split — the schema is
+resolved DB **target**. No `test_mode` flag and no per-environment schema split — the schema is
 `finance` in BOTH; TEST and PRODUCTION differ by resolved target + credentials.
 
 | | TEST (`APP_ENV=test`) | PRODUCTION (`APP_ENV=production`) |
@@ -97,4 +96,4 @@ resolved DB **target**. No `test_mode` flag and no `finance`/`testfinance` split
 
 Railway provisions a default empty `railway` database — the app's data lives in `finance`. The
 operational mapping is non-normative (targets can be relocated by changing the resolver config). The
-legacy `TEST_MODE` / `testfinance` hatch is NOT this model.
+legacy schema switch is NOT this model.

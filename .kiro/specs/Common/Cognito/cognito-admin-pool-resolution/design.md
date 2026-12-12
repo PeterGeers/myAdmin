@@ -368,7 +368,7 @@ is the validation fallback, not an admin op).
 ## Testing Strategy
 
 Tests run under the Flask backend pytest per workspace steering:
-`cd backend && source .venv/bin/activate && pytest ... ` with `TEST_MODE`/`testfinance`
+`cd backend && source .venv/bin/activate && pytest ... ` with `TEST_MODE`
 where a DB is touched. Unit tests use the isolation fixtures (`mock_env`,
 `mock_cognito`); no real Cognito or MySQL connection is opened. The registry is driven
 by injecting env vars via `mock_env` / `patch.dict` and, where useful,

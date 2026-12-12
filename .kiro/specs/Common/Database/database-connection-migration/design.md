@@ -171,7 +171,7 @@ No database schema, data, or view changes. The only new "data" is the `PENDING_S
 - **Per-file migration verification:** run the full backend suite after each file/group; for Write_Sites, a test that asserts committed state (query the row back), not just a 200 response (Req 3.4).
 - **Behavior-preservation:** for representative read endpoints, assert identical response shape/content before and after; for pandas sites, assert identical DataFrame for fixed inputs.
 - **Checkpoints** after each shape group, and a final checkpoint asserting `PENDING_SITES == set()` and the full suite green.
-- Backend CI being disabled, the authoritative gate is the nightly Full Test Suite; local runs use `backend/.venv` + pytest against `testfinance` with `test_mode=True`.
+- Backend CI being disabled, the authoritative gate is the nightly Full Test Suite; local runs use `backend/.venv` + pytest against `finance` with `test_mode=True`.
 
 ## Rollout / Incremental Deployability (Req 7)
 

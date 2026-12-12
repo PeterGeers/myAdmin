@@ -58,6 +58,30 @@ class TestCreateTrip:
         calls = [c[0][0] for c in parent.db.execute_query.call_args_list]
         assert any("INSERT INTO zzp_trip_audit" in sql for sql in calls)
 
+    def test_app_path_passes_null_uuid_and_app_source(self):
+        """B4b 1.4: the app path stays byte-identical — NULL uuid, source 'app'."""
+        crud, parent = _crud()
+        crud.create_trip(TENANT, TRIP_DATA, "tester")
+        sql, params = parent.db.execute_query.call_args_list[0][0]
+        assert "client_uuid, source" in sql
+        assert params[-2:] == (None, "app")
+
+    def test_device_path_carries_uuid_and_device_source(self):
+        """B4b 1.4: the paired-device edge passes its stable uuid and marks the row."""
+        crud, parent = _crud()
+        client_uuid = "6f1c3a9e-6f5b-4a4f-9c2e-3d1b7a8e5f01"
+        crud.create_trip(
+            TENANT, TRIP_DATA, "device:Van 1", client_uuid=client_uuid, source="device"
+        )
+        _, params = parent.db.execute_query.call_args_list[0][0]
+        assert params[-2:] == (client_uuid, "device")
+
+    def test_unknown_source_is_rejected(self):
+        """B4b 1.4: only 'app' and 'device' are accepted."""
+        crud, _ = _crud()
+        with pytest.raises(ValueError, match="source must be 'app' or 'device'"):
+            crud.create_trip(TENANT, TRIP_DATA, "tester", source="robot")
+
     def test_gap_detection_adds_warning_and_offer(self):
         gap = {
             "gap_km": 50,

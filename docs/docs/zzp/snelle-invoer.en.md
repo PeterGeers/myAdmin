@@ -121,7 +121,7 @@ Quick Entry is ideal for registering individual trips. Use the full desktop vers
 | Problem                          | Cause                              | Solution                                       |
 | -------------------------------- | ---------------------------------- | ---------------------------------------------- |
 | Quick Entry doesn't load         | No internet connection             | Check your WiFi or mobile data                 |
-| Session expired (login again)    | Inactive for too long              | Log in again — your session will be renewed    |
+| Session expired (login again)    | 60 minutes without activity        | Log in again. A half-completed trip is cleared on sign-out — see [Automatic sign-out](../getting-started/first-login.md#automatic-sign-out) |
 | Home screen icon no longer works | URL changed or cache cleared       | Remove the icon and add it again               |
 | Route presets don't appear       | Too few trips or cache not loaded  | Wait for more trip history or refresh the page |
 | Vehicle not shown                | Vehicle is deactivated             | Reactivate the vehicle via the desktop version |

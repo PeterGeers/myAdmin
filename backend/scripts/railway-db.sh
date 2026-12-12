@@ -28,7 +28,7 @@
 #
 # Optional overrides via env:
 #   RAILWAY_DB_HOST, RAILWAY_DB_PORT, RAILWAY_DB_USER, RAILWAY_DB_NAME
-#   TEST_MODE=true            # target testfinance instead of finance
+#   (no schema switch: the schema is ALWAYS `finance`, TEST and production alike)
 # ============================================================================
 set -euo pipefail
 
@@ -76,13 +76,11 @@ fi
 export DB_HOST="${RAILWAY_DB_HOST:-shinkansen.proxy.rlwy.net}"
 export DB_PORT="${RAILWAY_DB_PORT:-42375}"
 export DB_USER="${RAILWAY_DB_USER:-root}"
-# Data lives in the `finance` schema (Railway's default `railway` DB is empty).
-# TEST_MODE=true overrides to testfinance below and inside DatabaseManager.
-if [[ "${TEST_MODE:-false}" == "true" ]]; then
-  export DB_NAME="${RAILWAY_DB_NAME:-testfinance}"
-else
-  export DB_NAME="${RAILWAY_DB_NAME:-finance}"
-fi
+# Data lives in the `finance` schema (Railway's default `railway` DB is empty) — the SAME schema in
+# TEST and in production. APP_ENV selects the connection target, not the schema name; there is no
+# schema switch (the retired test-schema override is gone, and TEST_MODE now only toggles the
+# Google-Drive folder).
+export DB_NAME="${RAILWAY_DB_NAME:-finance}"
 export DB_PASSWORD="$RAILWAY_DB_PASSWORD"
 
 echo "-> Railway MySQL: ${DB_USER}@${DB_HOST}:${DB_PORT}/${DB_NAME}" >&2

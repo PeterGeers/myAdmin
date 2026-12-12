@@ -49,9 +49,9 @@
 - [x] Run same 3 migrations against production database (via MySQL Workbench)
 - [x] Verify tables exist and have correct schema
 
-### 2.3 Test Database (testfinance)
+### 2.3 Test Database (separate schema; since retired)
 
-- [x] Run same migrations against testfinance database (for TEST_MODE)
+- [x] Run the same migrations against the separate test schema (legacy `TEST_MODE`)
 
 ---
 

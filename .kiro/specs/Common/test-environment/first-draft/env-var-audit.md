@@ -37,7 +37,7 @@ and the deploy workflows.
 | `DB_HOST` / `DB_PORT` / `DB_USER` / `DB_PASSWORD` / `DB_NAME` | `database.py` (PRODUCTION target) | schema is `finance` |
 | `DB_HOST_TEST` / `DB_PORT_TEST` / `DB_USER_TEST` / `DB_PASSWORD_TEST` | `database.py` (TEST target, resolved by APP_ENV) | schema is `finance` |
 | `MYSQL_DATABASE` / `MYSQL_USER` / `MYSQL_PASSWORD` | docker-compose / local container init | OVERLAPS `DB_*` conceptually; these are the container's own init vars, not the app's connection vars |
-| `TEST_DB_NAME` (default `testfinance`) | `routes/system_health_routes.py` ONLY | STALE — contradicts the APP_ENV model (no `testfinance`; schema is `finance`). Diagnostic-only. See findings. |
+| `TEST_DB_NAME` (a retired variable) | `routes/system_health_routes.py` ONLY | STALE — contradicts the APP_ENV model (no separate test schema; the schema is `finance`). Diagnostic-only. See findings. |
 | `PROMO_DB_NAME` | promo feature | distinct DB name; not a duplicate |
 
 ### SAM plane
@@ -89,7 +89,7 @@ and the deploy workflows.
 - **Backend_Identity:** `COGNITO_POOL_KEYS` + `{KEY}_COGNITO_ISSUER/_JWKS_URI/_CLIENT_ID/_POOL_LABEL`
   + `COGNITO_CLIENT_SECRET` (secret). Drop the legacy identity block.
 - **MySQL:** PRODUCTION `DB_HOST/PORT/USER/PASSWORD` + TEST `DB_*_TEST`; schema `finance`
-  both. Drop `TEST_DB_NAME`/`testfinance`.
+  both. Drop `TEST_DB_NAME`.
 - **SAM:** table names come from samconfig per stack (not Railway); the SPA needs
   `VITE_MEMBERS_API_BASE_URL`.
 - **Frontend:** `VITE_API_URL`, `VITE_COGNITO_*`, redirect/domain/docs/CloudFront vars.
@@ -106,8 +106,8 @@ and the deploy workflows.
 ## Findings (follow-ups, out of scope for the audit itself)
 
 1. **STALE `TEST_MODE`/`TEST_DB_NAME` in `routes/system_health_routes.py`** — reports a
-   `testfinance` DB name, contradicting the Phase-3 APP_ENV model (schema is always
-   `finance`; there is no `testfinance`). Should be updated to report the resolved target.
+   a legacy test-schema name, contradicting the Phase-3 APP_ENV model (schema is always
+   `finance`; there is no separate test schema). Should be updated to report the resolved target.
    *Separate change, not Task 44.*
 2. **Google-Drive `TEST_MODE` folder toggle** is orthogonal to `APP_ENV` and still valid,
    but is a candidate to fold into the resolver so there is ONE environment selector.

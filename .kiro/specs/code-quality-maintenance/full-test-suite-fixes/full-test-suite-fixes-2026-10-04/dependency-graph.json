@@ -55,12 +55,12 @@
     },
     {
       "id": "H4",
-      "title": "Migrate env-isolation tests off dead TEST_MODE/TEST_DB_NAME/testfinance to APP_ENV/finance (G2, 4 failing tests)",
+      "title": "Migrate env-isolation tests off dead TEST_MODE/TEST_DB_NAME to APP_ENV/finance (G2, 4 failing tests)",
       "priority": "high",
       "effort": "M",
       "plane": "backend",
       "type": "fix",
-      "rootCause": "NEW this cycle, independent of the DB-mock cluster. The app uses the APP_ENV + resolved-DB-target model (DB name 'finance' on both local-Docker and Railway targets per the #database convention); these tests still assert the legacy TEST_MODE/testfinance shape. test_infrastructure.py::test_test_environment_fixture (KeyError 'TEST_DB_NAME'), ::test_production_environment_fixture (os.getenv('TEST_MODE') is None, assert == 'false'), test_maintenance/test_isolation_layer.py::TestMockEnv::test_sets_db_name (expects 'testfinance', gets 'finance'), ::test_all_expected_keys_present (expected-set has TEST_MODE; fixture now has APP_ENV). Fix test expectations + the mock_env expected-keys set to the APP_ENV/finance model; do NOT reintroduce TEST_MODE/testfinance in production env resolution (that is the legacy escape hatch, not the model)."
+      "rootCause": "NEW this cycle, independent of the DB-mock cluster. The app uses the APP_ENV + resolved-DB-target model (DB name 'finance' on both local-Docker and Railway targets per the #database convention); these tests still assert the legacy TEST_MODE shape. test_infrastructure.py::test_test_environment_fixture (KeyError 'TEST_DB_NAME'), ::test_production_environment_fixture (os.getenv('TEST_MODE') is None, assert == 'false'), test_maintenance/test_isolation_layer.py::TestMockEnv::test_sets_db_name (expects a test schema, gets 'finance'), ::test_all_expected_keys_present (expected-set has TEST_MODE; fixture now has APP_ENV). Fix test expectations + the mock_env expected-keys set to the APP_ENV/finance model; do NOT reintroduce TEST_MODE in production env resolution (that is the legacy escape hatch, not the model)."
     },
     {
       "id": "M1",
@@ -156,7 +156,7 @@
     "IMPROVING: backend failures 46 (10-03) -> 17 (10-04); 10-03's 40x RUF059 (the DB (cursor,conn) refactor lint) is fully cleared this cycle.",
     "RECURRENCE (prominent): test_preservation_account_scoped_save.py, test_preservation_closed_period.py, test_closure_aware_bug_condition.py and test_duplicate_checker.py were all in the 10-03 46-failure cluster (ValueError unpack expected 2 got 0), landed under 10-03 H1 and marked fixed. They are RED AGAIN on 10-04 with a DIFFERENT signature (MagicMock-in-comparison / 0 saved / assert False). The 10-03 shared-mock fix repaired the OUTER (cursor,conn) unpack shape but left fetchall()/fetchone() returning a bare MagicMock - the failure moved one layer deeper. H1 fixes the mock end-to-end; L2 hardens the fixture so it can't recur a third time.",
     "RECURRENCE: test_duplicate_checker continue-decision property assertion fails with the SAME message on 10-03 and 10-04; flagged on 10-03 as possibly a real behaviour change, never resolved. Re-tracked as M1.",
-    "NEW this cycle: G2 env-isolation drift (test_infrastructure.py, test_isolation_layer.py) asserts the dead TEST_MODE/TEST_DB_NAME/testfinance contract; app uses APP_ENV + resolved-DB-target (DB name 'finance'). Unrelated to the DB-mock cluster. H4.",
+    "NEW this cycle: G2 env-isolation drift (test_infrastructure.py, test_isolation_layer.py) asserts the dead TEST_MODE/TEST_DB_NAME contract; app uses APP_ENV + resolved-DB-target (DB name 'finance'). Unrelated to the DB-mock cluster. H4.",
     "NEW this cycle: lint regressed on a different axis than 10-03 - 27x F401 (dominated by a stray unused 'import os' across ~22 routes/ + a few services/ files) + an un-cleaned src/environment/ module (I001/UP045/UP035/UP006/RUF022/F841), and ruff format jumped 1 -> 17 files (worst in the arc). 35 of 39 lint errors are safe-auto-fixable.",
     "Hypothesis caveat: 10+ of the 17 failures print 'Falsifying example' + @reproduce_failure('6.92.1', ...). These are DETERMINISTIC minimised failures, NOT deadline/flaky non-determinism - the derandomize=True + deadline=None remedy (CI Lesson Rule 2) does NOT apply; debug them as ordinary assertion failures via the reproduce decorator.",
     "META-PATTERN (continued, 4th+ cycle): breakage keeps entering via branch commits that only surface at the next scheduled run. The 10-03 L1 pre-push broadening (ruff + changed-path tests) is still open and would have caught this cycle's entire lint failure and most test failures pre-push - carried forward as L1.",

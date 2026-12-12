@@ -50,6 +50,13 @@ Follow the BankingProcessor pattern:
   and chart series colours are *values*: keep them literal and centralised, do not "convert" them.
 - Change a colour only in a file you are already editing (no drive-by recolouring), and prove
   visual parity in that component's paired test — see the Change-With-Tests Contract below.
+- **Dark surfaces + Chakra's light color mode (bites every new dialog).** `theme.js` sets a dark
+  `body` but **no `config.initialColorMode`**, so Chakra resolves the **light** branch: `variant="ghost"`
+  and `variant="outline"` buttons get `color: gray.800`, which is invisible on `bg="gray.800"` /
+  `gray.700`. Set the text explicitly with `sx` (applied *after* the variant, unlike the `color` prop,
+  which the variant can override): `sx={{ color: 'white' }}`, `_hover={{ bg: 'whiteAlpha.200' }}`.
+  Solid buttons (`colorScheme="orange"`/`"red"`) are unaffected. Also give a dialog
+  `maxH="90vh" overflowY="auto"` so its footer cannot fall below the fold.
 
 ## Translation (i18n)
 

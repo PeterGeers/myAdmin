@@ -625,10 +625,10 @@ class TestProperty11DatabaseTargetIsolation:
 
         A sanity companion to the isolation biconditional: with schema forced to
         `finance` the only failure mode is identity collision, never a schema
-        complaint — the message never names `testfinance`.
+        complaint — the message never names `legacy_schema`.
         """
         check = _mysql_target_check(definition, app_env)
-        assert "testfinance" not in check.message
+        assert "legacy_schema" not in check.message
 
 
 # ---------------------------------------------------------------------------
@@ -680,7 +680,7 @@ class TestProperty6SchemaIsEnvironmentIndependent:
     @settings(max_examples=50)
     @given(app_env=app_env_st)
     def test_schema_always_finance(self, app_env: AppEnv) -> None:
-        """Under ANY APP_ENV, the resolved schema is `finance`, never testfinance."""
+        """Under ANY APP_ENV, the resolved schema is `finance`, never legacy_schema."""
         env = dict(_DB_ENV)
         env["APP_ENV"] = app_env.value
         with _patch("database.mysql.connector.connect"), _patch(
@@ -688,7 +688,7 @@ class TestProperty6SchemaIsEnvironmentIndependent:
         ), _patch.dict(os.environ, env, clear=False):
             db = DatabaseManager()
         assert db.config["database"] == "finance"
-        assert db.config["database"] != "testfinance"
+        assert db.config["database"] != "legacy_schema"
 
     @given(app_env=app_env_st)
     @settings(max_examples=50)

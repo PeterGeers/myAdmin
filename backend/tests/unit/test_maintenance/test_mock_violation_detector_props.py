@@ -91,9 +91,9 @@ def _build_test_source(
     if has_hardcoded_db_name:
         if has_patch_dict_env or has_mock_env_fixture:
             # Inside safe context — should NOT be flagged
-            lines.append("    db = 'testfinance'  # mock_env")
+            lines.append("    db = 'finance'  # mock_env")
         else:
-            lines.append("    db = 'testfinance'")
+            lines.append("    db = 'finance'")
 
     if has_real_connection:
         lines.append("    conn = mysql.connector.connect(host='localhost')")

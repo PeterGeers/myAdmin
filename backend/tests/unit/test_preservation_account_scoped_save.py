@@ -27,7 +27,7 @@ Observed baseline behaviors (bug condition does NOT hold):
 
 These are run against the ``finance`` schema. As with the existing
 banking-processor suites (``test_banking_processor.py``,
-``test_preservation_closed_period.py``), the ``testfinance`` ``mutaties`` /
+``test_preservation_closed_period.py``), the ``finance`` ``mutaties`` /
 ``year_closure_status`` state is represented through the mocked DB connection
 (the unit-test connection guard forbids real connections); the seeded
 ``(administration, Ref1, Ref2)`` configuration is encoded in the cursor's
@@ -92,7 +92,7 @@ def make_bank_txn(trans_date, amount, admin, ref1, ref2):
 
 
 # ---------------------------------------------------------------------------
-# Mock DB builder — represents the testfinance mutaties / year_closure_status
+# Mock DB builder — represents the finance mutaties / year_closure_status
 # state through the connection's cursor and execute_query.
 # ---------------------------------------------------------------------------
 
