@@ -3,18 +3,24 @@
 **Estimate:** 3–4 days · **Plane:** Flask + MySQL + frontend · **No new AWS resource, no new workflow**
 **Prerequisite:** B2 on `test` (merged) — this spec consumes its token service.
 
-**Status (2026-12-11):** **Phases 1–2 built** on `feat/b4b-device-edge` → **PR #372**, all six checks
-green (Backend Gate included — see 6.1). **Phase 3 next.** The single combined `test → main` promote is
-**held** until this spec is complete (R10.4). Shape decided (requirements §12): the paired phone uses the
-**Quick Trip screen in device mode** — no second form, no rebuilt app.
+**Status (2026-12-12):** **Complete and shipped.** Phases 1–5 built and merged into `test` via
+PRs #372/#373/#374/#376 (six checks green); Full Test Suite green on the code head `e8ecb07`
+(run `48899727905`); **promoted to `main`** in the combined session-hardening promote (PR #378,
+merge commit `4ff2fec1`) after the production DDL was applied in the window. Shape (requirements §12):
+the paired phone uses **the Quick Trip screen itself** — the app's own URL (`/zzp/ritten/quick`) with a
+device credential instead of a session (`/zzp/device` redirects; parity corrected in §Phase 4b). Only
+**6.4** (archive + `.config.kiro`) is still open.
 
 ## Phase 0 — Decide (~0.25 day)
 
 - [x] 0.1 **Shape decided 2026-12-11** (owner): the paired phone uses the **Quick Trip screen in device
-      mode** — `/zzp/device` renders the existing quick-entry component with a device token instead of a
-      session (requirements §12, design §4, Phase 4). No second form, no rebuilt app.
-- [ ] 0.1b Still open, folds into Phase 5: the ADR `0011` wording, the R11 AC 7/AC 9 amendment text, and
-      whether the least-privilege MySQL user (`DB_DEVICE_USER`) is in v1 or a documented follow-up (DD5).
+      mode** — the existing quick-entry component with a device token instead of a session
+      (requirements §12, design §4, Phase 4). No second form, no rebuilt app. *(URL updated 2026-12-12 by
+      the parity correction: the phone opens the app's own `/zzp/ritten/quick`; `/zzp/device` redirects —
+      see §Phase 4b.)*
+- [x] 0.1b Done in Phase 5: the ADR `0011` wording (5.1) and the R11 AC 7/AC 9 amendment (5.2). The
+      least-privilege MySQL user (`DB_DEVICE_USER`) is **not** in v1 — `design.md` DD5 records that the
+      grant is the documented follow-up, which is what R6.4 permits.
 - [x] 0.2 Release recorded: B4b joins the **single combined session-hardening `test → main`** (R10.2) —
       and **the promote waits for this spec** (R10.4, owner 2026-12-11): shipping the programme without B4b
       gives every driver A1's 60-minute logout with no login-free path.
@@ -185,14 +191,25 @@ rejected it: *it must be the same code, not two similar versions.* Corrected as 
 
 ## Phase 6 — Delivery (steering `43`)
 
-- [ ] 6.1 PR into `test`; Backend Gate + CodeQL + GitGuardian green. **Incremental PR #372 (Phases 1–2) is
-      open with all six checks green** — GitGuardian, CodeQL ×3, Backend Gate (after the S2 T6 allowlist
-      entry). The final PR carries Phases 3–5 and must repeat this gate.
-- [ ] 6.2 Full Test Suite on `test` green.
-- [ ] 6.3 **No own promote**: joins the single combined session-hardening `test → main` with A1/A2-client
-      and B2; production migration + smoke (pair → context → create → replay → revoke → 401).
+- [x] 6.1 PR into `test`; Backend Gate + CodeQL + GitGuardian green. **Done** — four PRs, all merged into
+      `test` with the six checks green: #372 (Phases 1–5), #373 (frontend guard after the 800-line split),
+      #374 (device-edge properties made hermetic), #376 (parity correction, §Phase 4b).
+- [x] 6.2 Full Test Suite on `test` green. **Done** — run `48899727905` on the code head `e8ecb07`:
+      Backend ✓ Frontend ✓ SAM ✓ Backend lint ✓ (earlier runs on the same line, `48891200892` and
+      `48894132574`, also green). Both defects the FTS caught were fixed in-window: the B2 GPS source
+      guard broken by the page split (#373) and the process-wide limiter poisoning the properties (#374).
+- [x] 6.3 **No own promote**: joins the single combined session-hardening `test → main` with A1/A2-client
+      and B2; production migration + smoke (pair → context → create → replay → revoke → 401). **Promoted** —
+      PR #378 (`test → main`), merge commit `4ff2fec1`, merged 2026-12-12T00:04:38Z; owner approval and the
+      gate evidence are recorded on that PR. Production DDL ran **before** the merge
+      (`railway-db.sh` → `apply_zzp_device_tokens_migration.py`: table created, both indexes present;
+      `apply_zzp_trip_device_columns_migration.py`: `uq_trip_client_uuid` added, audit ENUM now
+      `[created, updated, cancelled, device_create]`, `source` default `app`, 188 existing rows untouched).
+      **Smoke in production still to be done by the owner** (it needs a real pairing): pair → context →
+      create → replay (`200 duplicate`) → revoke → identical `401`.
 - [ ] 6.4 After that promote ships: mark this spec `Complete`, archive under `ZZP/_archive/`,
-      `.config.kiro` `status: done`, update the ZZP README and session-hardening §B.0/§B.2.
+      `.config.kiro` `status: done`, update the ZZP README and session-hardening §B.0/§B.2. **Open** — the
+      promote has shipped, so this is now the only remaining step of this spec.
 
 ## Gates per phase
 
@@ -200,5 +217,6 @@ rejected it: *it must be the same code, not two similar versions.* Corrected as 
 | --- | --- |
 | Backend scoped | `python -m backend.scripts.test_maintenance.scoped_runner backend/src/routes/zzp_device_public_routes.py` |
 | Frontend | `cd frontend && npm run test:run -- <paths>` · `npx eslint <files>` · `npx tsc --noEmit` |
-| Migration | `cd backend && .venv/bin/python scripts/database/apply_zzp_trip_device_columns_migration.py` (local Docker only) |
+| Migration (local) | `cd backend && .venv/bin/python scripts/database/apply_zzp_trip_device_columns_migration.py` |
+| Migration (production) | `backend/scripts/railway-db.sh backend/.venv/bin/python scripts/database/apply_<name>_migration.py` — command mode; `-f` is for `.sql` files only (a `.py` path is piped as SQL and fails). The wrapper's `DB_*` exports win over `backend/.env`, and the scripts are idempotent, so re-running is a no-op. |
 | Never | do not run the full backend suite locally (steering `34`) |

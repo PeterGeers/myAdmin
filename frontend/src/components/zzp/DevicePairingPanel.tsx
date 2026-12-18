@@ -202,25 +202,45 @@ export function DevicePairingPanel({
               </Text>
 
               <FormControl>
-                <FormLabel fontSize="sm">{t('devicePairing.labelField')}</FormLabel>
+                {/* Dark surface + Chakra's light color mode: `theme.js` gives every Input/Select
+                    `color: black` (baseStyle *and* the outline variant), so a field with a dark
+                    `bg` and no text colour of its own renders black-on-black — exactly what
+                    happened here. `sx` is applied last in Chakra's merge
+                    (`assignAfter({}, __css, baseStyle, styleProps, sx)`), so the text colour
+                    cannot be lost to the recipe (steering 32 §Theme & Colour). Chakra's FormLabel
+                    recipe has no colour, so there a plain `color` prop is enough. */}
+                <FormLabel fontSize="sm" color="gray.300">
+                  {t('devicePairing.labelField')}
+                </FormLabel>
                 <Input
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
                   maxLength={100}
                   bg="gray.700"
                   borderColor="gray.600"
+                  sx={{
+                    color: 'white',
+                    _placeholder: { color: 'gray.400' },
+                    _hover: { borderColor: 'gray.500' },
+                  }}
                   data-testid="device-label-input"
                 />
               </FormControl>
 
               <FormControl isRequired>
-                <FormLabel fontSize="sm">{t('devicePairing.vehicleField')}</FormLabel>
+                <FormLabel fontSize="sm" color="gray.300">
+                  {t('devicePairing.vehicleField')}
+                </FormLabel>
                 <Select
                   placeholder={t('devicePairing.vehiclePlaceholder')}
                   value={vehicleId}
                   onChange={(e) => setVehicleId(e.target.value ? Number(e.target.value) : '')}
                   bg="gray.700"
                   borderColor="gray.600"
+                  sx={{
+                    color: 'white',
+                    _hover: { borderColor: 'gray.500' },
+                  }}
                   data-testid="device-vehicle-select"
                 >
                   {vehicles.map((v) => (
