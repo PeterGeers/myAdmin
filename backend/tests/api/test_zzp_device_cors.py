@@ -95,3 +95,40 @@ def test_broad_public_intake_rule_is_not_widened(client):
     assert (
         allowed.headers.get("Access-Control-Allow-Origin") == "https://h-dcn.jabaki.nl"
     )
+
+
+# --- the app-side pairing (mint) route: POST /api/zzp/device-tokens ----------------------
+# Regression: the mint route listed OPTIONS in its methods, so Flask dispatched the browser
+# preflight *through the view*. There @cognito_required (which wraps the view) rejected the
+# header-less preflight with 401 before the in-view OPTIONS branch could run. A 401 preflight
+# is a hard CORS failure regardless of the CORS headers it carries — Safari reports it as
+# "Load failed", so the Apparaten panel could never mint a token. Leaving OPTIONS off the
+# route lets Flask answer the preflight itself with 200, like every other /api/* route.
+
+
+def test_device_token_mint_preflight_returns_200_and_allows_headers(client):
+    """The pairing (mint) preflight must be 2xx, not 401, and allow the app's headers."""
+    response = _preflight(
+        client,
+        "/api/zzp/device-tokens",
+        SPA_ORIGIN,
+        "POST",
+        "authorization,content-type,x-tenant,x-language,x-frontend-url",
+    )
+
+    assert response.status_code == 200, (
+        "a 401 preflight is a hard CORS failure regardless of its headers "
+        f"(got {response.status_code})"
+    )
+    assert response.headers.get("Access-Control-Allow-Origin") == SPA_ORIGIN
+    allow_headers = response.headers.get("Access-Control-Allow-Headers", "").lower()
+    for header in (
+        "authorization",
+        "content-type",
+        "x-tenant",
+        "x-language",
+        "x-frontend-url",
+    ):
+        assert header in allow_headers, (
+            f"{header} missing from Access-Control-Allow-Headers"
+        )
