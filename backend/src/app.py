@@ -349,6 +349,27 @@ if os.getenv("RAILWAY_ENVIRONMENT") != "production":
 CORS(
     app,
     resources={
+        # B4b — the paired-device edge. A *public* route family (no session) authenticated by
+        # the X-Device-Token header and consumed by the SPA itself (device mode on the phone),
+        # so it needs the app origins/headers AND credentials — unlike the broad public-intake
+        # rule below, which serves tenant forms from *.jabaki.nl with only Content-Type and no
+        # credentials. Without this, the phone's preflight on /api/public/zzp/* is rejected by
+        # the broad rule and the device gate shows "Geen verbinding" (no request ever reaches
+        # the route). Flask-CORS sorts resources longest-first and keeps the first match, so
+        # this longer, more specific regex wins for /api/public/zzp/*.
+        r"/api/public/zzp/*": {
+            "origins": ALLOWED_ORIGINS,
+            "methods": ["GET", "POST", "OPTIONS"],
+            "allow_headers": [
+                "Content-Type",
+                "X-Device-Token",
+                "X-Language",
+                "X-Frontend-URL",
+            ],
+            "supports_credentials": True,
+            "expose_headers": ["Content-Type"],
+            "vary_header": True,
+        },
         r"/api/public/*": {
             "origins": r"https://.*\.jabaki\.nl",
             "methods": ["GET", "POST", "OPTIONS"],
