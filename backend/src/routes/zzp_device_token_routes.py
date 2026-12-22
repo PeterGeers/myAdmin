@@ -39,7 +39,13 @@ def _get_service() -> DeviceTokenService:
     return DeviceTokenService(db=db, parameter_service=ParameterService(db))
 
 
-@zzp_device_bp.route("/api/zzp/device-tokens", methods=["POST", "OPTIONS"])
+# Do NOT add "OPTIONS" to ``methods``. Listing it makes Flask dispatch the browser's CORS
+# preflight *through this view*, where ``@cognito_required`` (which wraps the view) rejects the
+# header-less preflight with 401/403 before any in-view OPTIONS branch can run. A non-2xx
+# preflight is a hard CORS failure regardless of the CORS headers on it — Safari reports it as
+# "Load failed", so the pairing panel could never mint a token. Leaving OPTIONS off lets Flask
+# answer the preflight itself with 200, exactly like every other /api/* route.
+@zzp_device_bp.route("/api/zzp/device-tokens", methods=["POST"])
 @cognito_required(required_permissions=["zzp_crud"])
 @tenant_required()
 @module_required("ZZP")
@@ -49,9 +55,6 @@ def mint_device_token(
     user_email, user_roles, tenant, user_tenants
 ) -> ResponseReturnValue:
     """Pair a device with a vehicle — returns the plaintext token exactly once."""
-    if request.method == "OPTIONS":
-        return jsonify({"status": "OK"})
-
     data = request.get_json(silent=True) or {}
     vehicle_id = data.get("vehicle_id")
     if not isinstance(vehicle_id, int):
