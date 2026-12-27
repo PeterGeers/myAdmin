@@ -179,8 +179,9 @@ Per-task REQ mapping is in parentheses. Run commands from the repo root per stee
 - [x] 8.3 **TEST verification — done (2026-12-27).** ✅ passkey sign-in; ✅ email-code delivery + offer-passkey
       (owner-confirmed); ✅ refresh lifetime = 1 day (prod config); ✅ **cross-device QR from a phone** (manual smoke —
       owner); ✅ **shared-device logout purge** (manual smoke — owner). *(No password fallback — it is retired.)*
-- [ ] 8.4 **Promote `test`→`main`** as the production gate (backlog §B.4); then run the PROD smoke and archive the
-      spec per steering `40`.
+- [x] 8.4 **Promoted `test`→`main` (2026-12-27)** via PR **#398** (merge `61cfd4bd`, 18 commits) after the pre-promote
+      FTS was green; the `main` push ran `deploy-frontend.yml` (**PRODUCTION**) — **build + deploy success**.
+      **Remaining (owner):** the PROD smoke, then archive this spec per steering `40`.
 
 > **Prod infrastructure applied ahead of the promote (2026-12-27).** The `cognito.tf` change was applied to the
 > **production** pool (`eu-west-1_Hdp40eWmu`, account `344561557829`) with the reviewed saved plan (1
