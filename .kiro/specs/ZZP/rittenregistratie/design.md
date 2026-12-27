@@ -684,7 +684,7 @@ Layout follows the ZZPTimeTracking pattern:
   gap rule (`zzp_trip_query_service.py`, `detect_gap`), so a back-dated entry cannot make From go backwards.
 - The prefill runs on **open** and on **vehicle change**, and is skipped when a draft is restored (the
   draft wins). GPS sits on the **To** field only; From states where the last trip ended.
-- The device page (`ZZP/rittenregistratie-device-intake`) implements the same contract, fed by its context
+- The device page (`ZZP/_archive/rittenregistratie-device-intake`) implements the same contract, fed by its context
   endpoint instead of the trip list.
 
 Minimal, single-screen design:

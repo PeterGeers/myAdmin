@@ -80,11 +80,23 @@ Beyond the root ZZP module spec documented above, this area contains sub-specs:
 
 | Spec | Status | Description | Link |
 | --- | --- | --- | --- |
-| zzp-invoice-pdf-preview | active | Invoice PDF preview for ZZP. | [zzp-invoice-pdf-preview](zzp-invoice-pdf-preview) |
-| debtors-overdue-reconciliation-fix | active | Overdue-debtor reconciliation fix. | [debtors-overdue-reconciliation-fix](debtors-overdue-reconciliation-fix) |
-| rittenregistratie | active | Trip/mileage registration. | [rittenregistratie](rittenregistratie) |
-| rittenregistratie-device-intake | active (Draft, Phase 0 needs sign-off) | Login-free trip entry from a paired phone: hashed device token, pairing flow, token-authenticated Flask edge (session-hardening §B.2). | [rittenregistratie-device-intake](rittenregistratie-device-intake) |
+| rittenregistratie | active | Trip/mileage registration — **the area's root spec** (its own files sit at the top of this folder). | [rittenregistratie](rittenregistratie) |
+| zzp-invoice-pdf-preview | Complete *(done)* | Invoice PDF preview for ZZP. | [_archive/zzp-invoice-pdf-preview](_archive/zzp-invoice-pdf-preview) |
+| debtors-overdue-reconciliation-fix | Complete *(done)* | Overdue-debtor reconciliation fix (ledger-balance-driven debtors). | [_archive/debtors-overdue-reconciliation-fix](_archive/debtors-overdue-reconciliation-fix) |
+| rittenregistratie-device-intake | Complete *(done)* | **B2**: device pairing — hashed per-vehicle token, pairing panel, revoke (session-hardening §B.2). Shipped in the combined promote (PR #378); production pairing smoke 2026-12-23. | [_archive/rittenregistratie-device-intake](_archive/rittenregistratie-device-intake) |
 | rittenregistratie-device-edge | Complete *(done)* | **B4b**: the public token-authenticated Flask edge (`/api/public/zzp/*`) + `/zzp/device` rendering the **Quick Trip screen in device mode** — the consumer of the B2 credential. Shipped in the combined session-hardening promote (PR #378); production smoke passed 2026-12-27. | [_archive/rittenregistratie-device-edge](_archive/rittenregistratie-device-edge) |
+
+### Archived sub-specs (formerly nested under `rittenregistratie/`)
+
+All five were completed and moved to `_archive/` on 2026-12-27 (`status: done`):
+
+| Spec | Description | Link |
+| --- | --- | --- |
+| quick-entry-gps | GPS/geocoding on the quick-entry screen (destination lookup → To field). | [_archive/quick-entry-gps](_archive/quick-entry-gps) |
+| rittenregistratie-tax-log-redesign | Tax-log redesign — replaced the approval workflow, removed trip billing (Req 6). | [_archive/rittenregistratie-tax-log-redesign](_archive/rittenregistratie-tax-log-redesign) |
+| rittenregistratie-billing-teardown-completion-fix | Finished the trip-side billing teardown the redesign left behind. | [_archive/rittenregistratie-billing-teardown-completion-fix](_archive/rittenregistratie-billing-teardown-completion-fix) |
+| trip-import-preview-empty-fix | Import preview rows rendered empty (`_status`/`_row_number` mapping + date parsing). | [_archive/trip-import-preview-empty-fix](_archive/trip-import-preview-empty-fix) |
+| zzp-quick-trip-silent-save-failure | `{success:false}` on create was treated as a silent success. | [_archive/zzp-quick-trip-silent-save-failure](_archive/zzp-quick-trip-silent-save-failure) |
 
 ## Conventions
 

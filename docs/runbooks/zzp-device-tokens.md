@@ -1,6 +1,6 @@
 # Runbook — ZZP device tokens (`zzp_device_tokens`)
 
-**Spec:** `.kiro/specs/ZZP/rittenregistratie-device-intake/` (session-hardening **B2**)
+**Spec:** `.kiro/specs/ZZP/_archive/rittenregistratie-device-intake/` (session-hardening **B2**)
 **Table:** `zzp_device_tokens` — one **ACTIVE** row per vehicle (`active_vehicle_id` + unique index)
 **Invariant:** only the SHA-256 hash is stored; `token_prefix` (e.g. `zzpd_v1_xxxxxxxxx`) is the only
 token-derived value that may appear in logs, support tickets or the UI.

@@ -2,6 +2,10 @@
 
 **Scope:** B2 only. **Estimate:** 3–5 days. **No public endpoint, no change to trip logic.**
 
+**Status:** **Complete** (2026-12-27) — shipped in the combined session-hardening promote (PR #378,
+merge commit `4ff2fec1`); its consumer B4b is archived beside it. Archived to
+`.kiro/specs/ZZP/_archive/rittenregistratie-device-intake/`.
+
 ## Phase 0 — Confirm and prepare (done)
 
 - [x] 0.1 Owner decisions recorded (`requirements.md` §9): 180 days, 5 devices, `["trips:create"]`,
@@ -74,21 +78,31 @@
       **`docs/runbooks/zzp-device-tokens.md`** — revoke (UI + break-glass SQL), lookup by prefix, forced
       expiry, migration/rollback, and what it does not cover (A1, B4b).
 
-## Phase 6 — Delivery (in progress: on `test`, awaiting the combined promote)
+## Phase 6 — Delivery ✅
 
 - [x] 6.1 PR gate on the branch - **PR #367 merged into `test`, all six checks green** (Backend Gate,
       CodeQL x3, GitGuardian). The FTS on `test` is the gate for the combined promote (6.3).
-- [ ] 6.2 **Production migration happens only inside the combined promote window** (Railway =
+- [x] 6.2 **Production migration happens only inside the combined promote window** (Railway =
       production; local Docker = test). Order: promote PR merges → run
       `backend/scripts/railway-db.sh` with the same migration script → smoke on production: pair on a
-      phone, see it listed, revoke it, confirm the row is inactive.
-- [ ] 6.3 **No own promote.** B2 joins the **single combined `test → main`** release of the whole
+      phone, see it listed, revoke it, confirm the row is inactive. **Done** — the production DDL ran
+      before the promote merge (`apply_zzp_device_tokens_migration.py`: table created, both indexes
+      present — recorded in the B4b tasks 6.3). Production smoke through the app: the owner paired a
+      phone on 2026-12-23 (row 1 `zzpd_v1_uganh8hj`, minted 10:38:11), **revoked it from the panel**
+      (10:38:23, `revoked_by = kimengerbrand@gmail.com`) and paired again (row 2 `zzpd_v1_jnqxlkm9`,
+      active) — the panel lists the tenant's devices through `GET /api/zzp/device-tokens`, so listing
+      + revoke are proven in production. The revoke-then-`401` half was re-verified on 2026-12-27 in the
+      B4b production smoke (revoked token → `401 DEVICE_TOKEN_INVALID`, byte-identical to a garbage
+      token's answer).
+- [x] 6.3 **No own promote.** B2 joins the **single combined `test → main`** release of the whole
       session-hardening programme (owner, 2026-12-10): accumulate on `test`, run the FTS there, and let
       the one promote PR ship it together with A1/A2-client. Archive this spec only **after** that
       promote has shipped: `Complete`, `.config.kiro` `status: done`, move under `ZZP/_archive/`,
       update the ZZP area README and session-hardening §B.2. **Gate met 2026-12-11:** Full Test Suite run
       **48862588511** at `2a342d55` (the #370 merge) — Frontend, SAM, Backend Full and Backend Lint all
-      green. What is left is the **owner-run** `test → main` PR (6.2 runs inside that window).
+      green. **Shipped 2026-12-12** in PR #378 (`test → main`, merge commit `4ff2fec1`). **Archived
+      2026-12-27** — `Complete`, `.config.kiro` `status: done`, moved to `ZZP/_archive/`, ZZP README and
+      session-hardening §B.0/§B.2 updated.
 
 ## Gates per phase
 
