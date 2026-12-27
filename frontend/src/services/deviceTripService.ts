@@ -6,7 +6,7 @@
  * device is no longer paired (revoked or expired), which callers turn into "re-pair in the app";
  * a network failure is what the offline queue is for.
  *
- * Reference: .kiro/specs/ZZP/rittenregistratie-device-edge/design.md §3, §4
+ * Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-edge/design.md §3, §4
  */
 
 import type { RoutePreset } from '../types/zzpTrips';

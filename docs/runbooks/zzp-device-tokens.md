@@ -153,10 +153,60 @@ multiplies; a global limit needs Redis or an edge rule.
 value** — rows already written by devices keep `source='device'` only if the column is kept, so prefer
 *not* rolling back when device rows exist.
 
+### Post-promote smoke (owner, production) — B4b
+
+Run **once** after the combined `test → main` promote: pair → context → create → replay (`200
+duplicate`) → revoke → identical `401` (spec task 6.3). The same sequence runs against the local
+Docker MySQL as `tests/integration/test_zzp_device_trip_flow.py`; this is the production pass, with
+a real pairing.
+
+Use a tenant/vehicle where one extra trip row is acceptable: the device edge is **create-only**, so
+the smoke trip has to be cancelled in the app afterwards. `API` is the production Railway base URL
+(`https://<RAILWAY_APP>.up.railway.app`); `TOKEN` is the plaintext `zzpd_v1_…`, shown **once** by the
+pairing call and stored only in that phone's browser — copy it from the mint response (phone browser
+devtools on the pairing request). It must never be pasted into a ticket or a log.
+
+```bash
+API=https://<RAILWAY_APP>.up.railway.app
+TOKEN=zzpd_v1_...            # from the mint response of step 1
+UUID=$(uuidgen)              # one client_uuid, reused by the replay in step 4
+```
+
+1. **pair** — app on the phone: ZZP → Rittenregistratie → *Dit apparaat koppelen* → vehicle →
+   *Koppelen*. `POST /api/zzp/device-tokens` → `201`, `data.token` + `data.token_prefix`; the row is
+   ACTIVE (at most one per vehicle).
+2. **context** — `curl -sS -H "X-Device-Token: $TOKEN" "$API/api/public/zzp/trips/context"` → `200`
+   with `Cache-Control: no-store` and `data.vehicle` / `data.last_end_odometer` filled (that is the
+   prefill the phone shows).
+3. **create** — the app's own trip body, with `client_uuid` set to `$UUID`:
+
+   ```bash
+   curl -sS -X POST "$API/api/public/zzp/trips" \
+     -H "X-Device-Token: $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"client_uuid":"'$UUID'","trip_date":"<YYYY-MM-DD>","start_time":"08:15","end_time":"09:02",
+          "start_address":"<FROM>","end_address":"<TO>","start_odometer":<N>,"end_odometer":<N+1>,
+          "trip_category":"<CATEGORY>","trip_purpose":"<PURPOSE>"}'
+   ```
+
+   → `201` with `data.trip_id`.
+4. **replay** — send the **identical** body again → `200` with `"duplicate": true` and the **same**
+   `data.trip_id`; no second row (`uq_trip_client_uuid` + the replay probe).
+5. **revoke** — app *Intrekken* (§1), or the break-glass SQL.
+6. **identical `401`** — the same POST again →
+   `401 {"success": false, "error": "Device token is invalid", "code": "DEVICE_TOKEN_INVALID"}`,
+   byte-identical to a garbage token's answer. On the phone the queue stops flushing and the page
+   says the device is no longer paired (re-pair in the app).
+
+Then check the write side (read-only, §6):
+
+- the row is `source = 'device'` with `created_by = 'device:<LABEL>'`;
+- `zzp_trip_audit` has one `device_create` row for that `trip_id`;
+- `zzp_device_tokens.last_used_at` is set on the (now revoked) row;
+- the duplicate-count query in §6 returns nothing.
+
 ## 7. What this runbook does NOT cover
 
 - Slower/expired Cognito sessions, "log out everywhere" — see the session-hardening A1 work
   (`Common/app-session-idle`).
 - The device edge's application behaviour (`/api/public/zzp/*`, its scopes and the device-mode screen) —
-  see `.kiro/specs/ZZP/rittenregistratie-device-edge/` (B4b) and ADR 0011.
-  section once it ships.
+  see `.kiro/specs/ZZP/_archive/rittenregistratie-device-edge/` (B4b) and ADR 0011.

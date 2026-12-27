@@ -6,7 +6,7 @@
  * idempotent (fresh array identities in an effect are how the device page once looped). Split out of
  * `ZZPTripQuick.tsx` to keep the page under the file-size ceiling; the page re-imports these.
  *
- * Reference: .kiro/specs/ZZP/rittenregistratie-device-edge/design.md §4
+ * Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-edge/design.md §4
  */
 
 import type { RoutePreset, Vehicle } from '../types/zzpTrips';

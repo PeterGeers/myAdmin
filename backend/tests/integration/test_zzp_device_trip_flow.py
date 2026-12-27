@@ -9,7 +9,7 @@ Real route + real services + real MySQL; only the app shell is minimal (the devi
 session, so no Cognito is involved). Self-skips when no database is reachable — CI has no MySQL
 (steering `42`) — and cleans up everything it creates.
 
-Reference: .kiro/specs/ZZP/rittenregistratie-device-edge/design.md §8, tasks 3.4
+Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-edge/design.md §8, tasks 3.4
 """
 
 import os

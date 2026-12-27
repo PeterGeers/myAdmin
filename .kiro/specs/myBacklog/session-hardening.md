@@ -129,7 +129,7 @@ belongs to one module and carries that module's requirements.
 | --- | --- | --- | --- | --- |
 | A1 (+ A2's "log out everywhere") | `Common/app-session-idle` — **spec started** (`.kiro/specs/Common/app-session-idle/`) | **generic** | frontend | 2–4 days, no infra |
 | A2 (refresh lifetime, then MFA) | `Common/cognito-token-hardening` | **generic** | `infrastructure/` + identity | plan-first Terraform, then a separate identity project |
-| A3 | `ZZP/rittenregistratie-device-intake` — **spec started 2026-12-10** (`.kiro/specs/ZZP/rittenregistratie-device-intake/`) | **special (module)** | Flask + frontend + data + ADR | 1–2 weeks |
+| A3 | `ZZP/rittenregistratie-device-intake` — **spec started 2026-12-10** (`.kiro/specs/ZZP/rittenregistratie-device-intake/`) + consumer `ZZP/rittenregistratie-device-edge` (**B4b, archived 2026-12-27**) | **special (module)** | Flask + frontend + data + ADR | 1–2 weeks |
 | A4 | `Common/flask-mysql-resource-posture` — **spec started 2026-12-10** (`.kiro/specs/Common/flask-mysql-resource-posture/`) | **generic** | backend ops | 1–3 days |
 
 Rule of thumb: if the fix protects *every* surface or module, it is generic; if it introduces a *new
@@ -176,11 +176,17 @@ Non-negotiable details:
 
 ### B.2 Fix A3 — a paired-device credential on the Flask plane (special spec)
 
-> **Status: B2 in execution (2026-12-10)** — `.kiro/specs/ZZP/rittenregistratie-device-intake/`,
-> **scoped to B2 only** (pairing). Decisions: self-pairing from the app on the device, **one ACTIVE device
-> per vehicle** (pairing = change that vehicle's device, enforced by a unique index), 180-day token, 5 per
-> tenant, `["trips:create"]`, revoke = columns only. Consumer endpoint (B4b) is a separate spec.
-> Original note:
+> **Status: shipped (2026-12-27).** B2 (`.kiro/specs/ZZP/rittenregistratie-device-intake/`) and its
+> consumer **B4b** (now `.kiro/specs/ZZP/_archive/rittenregistratie-device-edge/`, `status: done`)
+> promoted together to `main` in the combined session-hardening promote (PR #378, merge commit
+> `4ff2fec1`) after the production DDL. **The B4b production smoke passed 2026-12-27** (pair → context →
+> create → replay `200 duplicate` → revoke → identical `401`; procedure in
+> `docs/runbooks/zzp-device-tokens.md` §6). A3 is closed on the server side: the paired phone writes
+> trips through `/api/public/zzp/*` with a device credential instead of a session.
+>
+> **Original note — B2 in execution (2026-12-10):** decisions: self-pairing from the app on the device,
+> **one ACTIVE device per vehicle** (pairing = change that vehicle's device, enforced by a unique index),
+> 180-day token, 5 per tenant, scopes `["trips:create", "context:read"]`, revoke = columns only.
 > (requirements · design · tasks, 12 requirements, 8 phases). Locked: opaque hashed token, **pairing code**
 > in the QR (never the token), create-only scope + scoped context read, idempotent `client_uuid`, Flask
 > edge reusing `TripService.create_trip`, soft revoke. Open for the owner: six decisions in
@@ -201,7 +207,7 @@ exception to ADR 0004's verified-only rule → **its own ADR** (steering `44` co
 | **B2** pairing flow | pair once from the authenticated app → mint the device token (QR / short code) → phone stores it; login-free thereafter | **recommended onboarding for B1** |
 | **B3** long-lived Cognito client | separate public app client with a long refresh token | **reject** — a full user session (all routes, module/role surface), no narrow scope, needs a user identity for a possibly-shared phone, reintroduces the 30-day persistence A1 removes |
 | **B4a** SAM intake → MySQL | new SAM store + delivery/sync pipeline into `zzp_trips` | **rejected** with the SAM decision (§C.4.6) and by rule 5a |
-| **B4b** token-less **Flask** edge | new public route writing MySQL through the existing `TripService` | **recommended for v1** — **spec started 2026-12-10**: `.kiro/specs/ZZP/rittenregistratie-device-edge/` |
+| **B4b** token-less **Flask** edge | new public route writing MySQL through the existing `TripService` | **recommended for v1** — **spec started 2026-12-10**: `.kiro/specs/ZZP/_archive/rittenregistratie-device-edge/` |
 
 **Minimum server surface.**
 

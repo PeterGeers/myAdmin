@@ -6,7 +6,7 @@
  * In the app the provider is absent, so `useDeviceMode()` returns `null` and the logged-in path is
  * byte-identical — device mode cannot leak into a normal session.
  *
- * Reference: .kiro/specs/ZZP/rittenregistratie-device-edge/design.md §4, requirements §12
+ * Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-edge/design.md §4, requirements §12
  */
 
 import { createContext, useContext } from 'react';

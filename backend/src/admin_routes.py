@@ -88,15 +88,17 @@ def test_auth(user_email, user_roles):
     )
 
 
-@admin_bp.route("/users", methods=["GET", "OPTIONS"])
+# Do NOT add "OPTIONS" to ``methods``. Listing it makes Flask dispatch the browser's CORS
+# preflight *through this view*, where ``@cognito_required`` (which wraps the view) rejects the
+# header-less preflight with 401 before any in-view OPTIONS branch can run. A non-2xx preflight
+# is a hard CORS failure regardless of the CORS headers on it — Safari reports it as "Load
+# failed", so the SysAdmin screens could not load their user list. Leaving OPTIONS off lets Flask
+# answer the preflight itself with 200, exactly like every other /api/* route.
+@admin_bp.route("/users", methods=["GET"])
 @cognito_required(required_roles=["SysAdmin"])
 def list_users(user_email, user_roles):
     """List all users in the Cognito User Pool"""
     print(f"📋 List users called by: {user_email} with roles: {user_roles}", flush=True)
-
-    # Handle OPTIONS request for CORS
-    if request.method == "OPTIONS":
-        return jsonify({"success": True}), 200
 
     try:
         try:
@@ -229,14 +231,12 @@ def create_user(user_email, user_roles):
             return error_response(e, "Admin operation failed", status=500)
 
 
-@admin_bp.route("/groups", methods=["GET", "OPTIONS"])
+# Same preflight rule as ``list_users`` above: OPTIONS stays off the route so Flask answers the
+# browser's preflight with 200 instead of ``@cognito_required`` 401-ing it through the view.
+@admin_bp.route("/groups", methods=["GET"])
 @cognito_required(required_roles=["SysAdmin"])
 def list_groups(user_email, user_roles):
     """List all groups (roles) in the Cognito User Pool"""
-    # Handle OPTIONS request for CORS
-    if request.method == "OPTIONS":
-        return jsonify({"success": True}), 200
-
     try:
         try:
             pool_id = _resolve_pool_id()

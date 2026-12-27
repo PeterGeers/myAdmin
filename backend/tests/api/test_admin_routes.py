@@ -629,3 +629,63 @@ class TestAdminPoolResolutionErrorMapping:
         assert "no pool" not in data["error"]
         assert "error_id" in data
         mock_cognito.admin_add_user_to_group.assert_not_called()
+
+
+# ============================================================================
+# CORS preflight (the browser preflight must not be dispatched through the view)
+# ============================================================================
+# Regression: ``/api/admin/users`` and ``/api/admin/groups`` declared
+# ``methods=["GET", "OPTIONS"]``, so Flask dispatched the browser's CORS preflight
+# *through the view*. ``@cognito_required`` wraps the view and therefore ran first,
+# rejecting the header-less preflight with 401 before the in-view
+# ``if request.method == "OPTIONS"`` branch could return — and a non-2xx preflight is a
+# hard CORS failure regardless of the CORS headers it carries (Safari reports it as
+# "Load failed"). Leaving OPTIONS off the route lets Flask answer the preflight itself
+# with 200, exactly like every other /api/* route; the auth decorators then apply to
+# GET only. Same defect and same fix as the ZZP pairing mint route
+# (bugfix ``zzp-device-pairing-preflight-401``).
+
+# The production SPA origin (``ALLOWED_ORIGINS`` default; no CI/local env overrides it).
+SPA_ORIGIN = "https://petergeers.github.io"
+
+
+def _admin_preflight(client, path):
+    """Drive the real ``src.app`` preflight the SPA sends for an admin GET."""
+    return client.options(
+        path,
+        headers={
+            "Origin": SPA_ORIGIN,
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": (
+                "authorization,content-type,x-tenant,x-language,x-frontend-url"
+            ),
+        },
+    )
+
+
+class TestAdminCorsPreflight:
+    """The two SysAdmin list routes must answer the preflight with 2xx (no token)."""
+
+    @pytest.mark.parametrize("path", ["/api/admin/users", "/api/admin/groups"])
+    def test_list_route_preflight_returns_200_and_allows_headers(self, client, path):
+        """A 401 preflight is a hard CORS failure — the request never leaves the browser."""
+        response = _admin_preflight(client, path)
+
+        assert response.status_code == 200, (
+            "a non-2xx preflight is a hard CORS failure regardless of its headers "
+            f"(got {response.status_code})"
+        )
+        assert response.headers.get("Access-Control-Allow-Origin") == SPA_ORIGIN
+        assert response.headers.get("Access-Control-Allow-Credentials") == "true"
+        assert "GET" in response.headers.get("Access-Control-Allow-Methods", "")
+        allow_headers = response.headers.get("Access-Control-Allow-Headers", "").lower()
+        for header in (
+            "authorization",
+            "content-type",
+            "x-tenant",
+            "x-language",
+            "x-frontend-url",
+        ):
+            assert header in allow_headers, (
+                f"{header} missing from Access-Control-Allow-Headers"
+            )

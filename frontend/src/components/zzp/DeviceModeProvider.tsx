@@ -10,7 +10,7 @@
  * — which is exactly what "device mode" means. In the app the provider is absent and the page runs
  * unchanged.
  *
- * Reference: .kiro/specs/ZZP/rittenregistratie-device-edge/design.md §4, requirements §12
+ * Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-edge/design.md §4, requirements §12
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
