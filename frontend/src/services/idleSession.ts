@@ -3,7 +3,7 @@
  *
  * Everything in this module is deterministic: no `Date.now()`, no `window`, no ambient storage.
  * Callers pass `now` and a `StorageLike`, which keeps the component testable with fake timers and
- * makes every requirement in `.kiro/specs/Common/app-session-idle/requirements.md` (R1, R2, R6, R7,
+ * makes every requirement in `.kiro/specs/Common/_archive/app-session-idle/requirements.md` (R1, R2, R6, R7,
  * R9) verifiable without React.
  *
  * Storage failures are swallowed by design: a full or disabled `localStorage` must degrade to "no

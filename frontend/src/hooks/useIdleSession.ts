@@ -5,7 +5,7 @@
  * activity listeners, a periodic evaluation, an immediate re-check on `visibilitychange`, cross-tab
  * `storage` events, the deadline timer that guarantees an on-time sign-out, and the road-route draft.
  *
- * Design references: `.kiro/specs/Common/app-session-idle/design.md` §4–§7 (R1, R2, R3, R4, R6, R7).
+ * Design references: `.kiro/specs/Common/_archive/app-session-idle/design.md` §4–§7 (R1, R2, R3, R4, R6, R7).
  *
  * @module hooks/useIdleSession
  */

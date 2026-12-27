@@ -1,6 +1,6 @@
 # Design — App Session Idle Logout
 
-**Status**: Draft (requirements-first) · **Implements**: `requirements.md` R1–R9 · **Area**: `Common/`
+**Status**: **Complete** (shipped 2026-12-27 in PR #388) · **Implements**: `requirements.md` R1–R9 · **Area**: `Common/`
 · **Phase 0 decisions locked 2026-12-10 (§0)**
 
 ## 0. Decisions locked (Phase 0)

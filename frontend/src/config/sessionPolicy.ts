@@ -1,7 +1,7 @@
 /**
  * Session policy — the single source of truth for the client-side idle policy.
  *
- * Phase 0 locked these values (`.kiro/specs/Common/app-session-idle/design.md` §0):
+ * Phase 0 locked these values (`.kiro/specs/Common/_archive/app-session-idle/design.md` §0):
  * idle 60 min · warn 5 min · hard ceiling 24 h · 15 s check · road route draft-preserved.
  *
  * Why this does NOT fail fast like `appEnv.ts`: `VITE_APP_ENV` selects the environment, so a

@@ -17,7 +17,7 @@ areas (FIN, STR, Members, …), `Common` is itself a grouping of sub-areas.
 | Database | Database schema, migrations, data access. | [Database](Database) |
 | Caching | Caching layer. | [Caching](Caching) |
 | concurrency-and-memory | Concurrency and memory behavior. | [concurrency-and-memory](concurrency-and-memory) |
-| app-session-idle | Client-side idle logout, boot staleness check, hard ceiling, "log out everywhere". | [app-session-idle](app-session-idle) |
+| app-session-idle | Complete *(done)* — client-side idle logout, boot staleness check, hard ceiling, `"log out everywhere"`. Shipped to production 2026-12-27 (PR #388). | [_archive/app-session-idle](_archive/app-session-idle) |
 | flask-mysql-resource-posture | One env-sized DB pool, truthful `/api/health`, alarm on instances, cache sweep (backlog B3 / issue A4). | [flask-mysql-resource-posture](flask-mysql-resource-posture) |
 | Docker local | Local Docker dev environment. | [Docker local](Docker%20local) |
 | test-environment | Test environment / APP_ENV model. | [test-environment](test-environment) |

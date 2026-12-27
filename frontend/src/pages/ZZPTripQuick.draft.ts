@@ -5,7 +5,7 @@
  * The draft is only the user's own input: vehicles, presets and GPS state are re-fetched, so a
  * persisted draft can never carry stale fleet data (R4.3).
  *
- * Reference: .kiro/specs/Common/app-session-idle (draft preserved across a sign-out)
+ * Reference: .kiro/specs/Common/_archive/app-session-idle (draft preserved across a sign-out)
  */
 
 /** Form fields persisted by the road-route draft (R4.3). */
