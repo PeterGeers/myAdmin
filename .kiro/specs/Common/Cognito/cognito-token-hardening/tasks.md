@@ -170,7 +170,12 @@ Per-task REQ mapping is in parentheses. Run commands from the repo root per stee
       backend deploy. No new workflow/OIDC wiring needed. Never a hand-typed deploy.
 - [x] 8.2 **Quality gates green (2026-12-27).** PR **#394** (merged into `test`) ran the required checks —
       **Backend Gate** + **CodeQL** (actions / javascript-typescript / python) + **GitGuardian** — **6/6 successful**
-      (0 failing, 0 pending). The nightly Full Test Suite runs on `test`.
+      (0 failing, 0 pending). **Full Test Suite dispatch on `test`** (scope `all`, run `52141077985`) was **green on
+      the backend/lint/SAM planes** but caught a real regression the per-PR gate cannot see: `src/i18n.test.ts`
+      still asserted the retired `auth:login.passwordLabel` (**1 failed / 399 passed**). Fixed via PR **#396**
+      (assert the passwordless keys) and re-verified with a `frontend`-scope FTS dispatch (run `52142438645`) —
+      **green**, and a full-scope dispatch on the tip (run `52143395294`) is **green across all four planes**
+      (frontend · backend · backend lint · SAM) — the promote gate.
 - [x] 8.3 **TEST verification — done (2026-12-27).** ✅ passkey sign-in; ✅ email-code delivery + offer-passkey
       (owner-confirmed); ✅ refresh lifetime = 1 day (prod config); ✅ **cross-device QR from a phone** (manual smoke —
       owner); ✅ **shared-device logout purge** (manual smoke — owner). *(No password fallback — it is retired.)*
