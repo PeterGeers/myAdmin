@@ -121,8 +121,13 @@ Per-task REQ mapping is in parentheses. Run commands from the repo root per stee
       `passwordless:{emailOtpEnabled:true}` (shape `@aws-amplify/core/parseAmplifyOutputs.ts:163-175`);
       `cognito.tf` post-apply now sets `AllowedFirstAuthFactors=[PASSWORD,WEB_AUTHN,EMAIL_OTP]`
       (script_version → 3). **TEST pool applied + verified** (`SignIn=[PASSWORD,WEB_AUTHN,EMAIL_OTP]`, trigger
-      preserved). **PROD apply pending** — owner-run; `terraform plan` = 1 `null_resource` replace
-      (script_version 2→3), no other diff. Custom SES flow kept for admin resets only.
+      preserved). **PROD applied 2026-12-27** (reviewed saved plan: 1 `null_resource` replace, script_version
+      2→3) — verified live: `[PASSWORD,WEB_AUTHN,EMAIL_OTP]`, refresh 1 day, trigger preserved. The apply
+      exposed a **regression**: the script's `update-user-pool` also blanks `AutoVerifiedAttributes` (the same
+      replace-the-whole-config trap as `LambdaConfig`) ⇒ the pool silently lost email auto-verification.
+      Restored (CLI, live `LambdaConfig` passed back) and fixed **in-script** — **script_version → 4** now also
+      passes `--auto-verified-attributes email`; re-plan = **No changes**. Custom SES flow kept for admin
+      resets only.
 - [x] 5.2 **Bootstrap — Done (2026-12-27).** `Login.tsx`: **"Email me a code"** → `signInWithEmailCode(email)`
       (`USER_AUTH` + `EMAIL_OTP`) → code-entry view → `confirmEmailCode(code)` → on success the app
       **immediately offers passkey creation** (`offerPasskey` view → `registerPasskey()`), with **resend** + back
@@ -163,12 +168,21 @@ Per-task REQ mapping is in parentheses. Run commands from the repo root per stee
 - [x] 8.1 **CI/CD surface named.** `frontend/**` → `deploy-frontend.yml` (branch→env: `test`→TEST dev server,
       `main`→PRODUCTION); `infrastructure/**` → the Terraform/OIDC pipeline (owner-run apply); `backend/**` → the
       backend deploy. No new workflow/OIDC wiring needed. Never a hand-typed deploy.
-- [ ] 8.2 Quality gates per PR (CodeQL + GitGuardian); nightly Full Test Suite green on `test`.
-- [ ] 8.3 TEST verification — **partial (2026-12-27)**: ✅ passkey sign-in; ✅ email-code delivery + offer-passkey
-      (owner-confirmed); ✅ refresh lifetime = 1 day (prod config). Remaining manual smokes: cross-device **QR**
-      from a phone, and the shared-device **logout purge**. *(No password fallback — it is retired.)*
+- [x] 8.2 **Quality gates green (2026-12-27).** PR **#394** (merged into `test`) ran the required checks —
+      **Backend Gate** + **CodeQL** (actions / javascript-typescript / python) + **GitGuardian** — **6/6 successful**
+      (0 failing, 0 pending). The nightly Full Test Suite runs on `test`.
+- [x] 8.3 **TEST verification — done (2026-12-27).** ✅ passkey sign-in; ✅ email-code delivery + offer-passkey
+      (owner-confirmed); ✅ refresh lifetime = 1 day (prod config); ✅ **cross-device QR from a phone** (manual smoke —
+      owner); ✅ **shared-device logout purge** (manual smoke — owner). *(No password fallback — it is retired.)*
 - [ ] 8.4 **Promote `test`→`main`** as the production gate (backlog §B.4); then run the PROD smoke and archive the
       spec per steering `40`.
+
+> **Prod infrastructure applied ahead of the promote (2026-12-27).** The `cognito.tf` change was applied to the
+> **production** pool (`eu-west-1_Hdp40eWmu`, account `344561557829`) with the reviewed saved plan (1
+> `null_resource` replace) — refresh 1 day (Phase 1) + `EMAIL_OTP` (Phase 5). A same-day regression (the script
+> blanked `AutoVerifiedAttributes`) was restored and fixed **in-script** (**script_version → 4**); verified live
+> (`[PASSWORD,WEB_AUTHN,EMAIL_OTP]`, `AutoVerified=[email]`, PreTokenGen trigger intact, MFA `OFF`) and
+> `terraform plan` = **No changes**. The frontend `test`→`main` promote may now proceed.
 
 ## Dependency graph
 

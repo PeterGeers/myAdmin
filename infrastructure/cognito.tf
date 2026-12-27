@@ -271,6 +271,12 @@ resource "aws_cognito_user_pool_client" "myadmin_client" {
 # only `--policies` (no `--lambda-config`), it BLANKS the Pre-Token-Generation
 # trigger — detaching the data-account PreTokenGen Lambda and stripping the
 # `custom:entitlements` claim from every token (platform-wide auth breakage).
+# It likewise REPLACES `AutoVerifiedAttributes` and `AccountRecoverySetting`:
+# omit `--auto-verified-attributes` and the pool silently loses email
+# auto-verification (observed in prod on pool eu-west-1_Hdp40eWmu on 2026-12-27;
+# restored via the same CLI call with the live LambdaConfig passed back and
+# re-planned to zero drift). Step 1 below therefore passes BOTH `--lambda-config`
+# and `--auto-verified-attributes` back unchanged.
 # This exact mistake happened once (2026-10-07) and had to be recovered by
 # re-attaching the trigger (see .kiro/specs/Common/Cognito/PassKey/findings.md
 # F-003, and sam/pretokengen/DEPLOY.md "update-user-pool is picky: include
@@ -279,14 +285,16 @@ resource "aws_cognito_user_pool_client" "myadmin_client" {
 # preserved whether or not SAM/manual has attached it.
 resource "null_resource" "cognito_passkey_post_apply" {
   triggers = {
-    user_pool_id   = aws_cognito_user_pool.myadmin.id
-    app_client_id  = aws_cognito_user_pool_client.myadmin_client.id
-    relying_party  = var.passkey_relying_party_id
-    cli_profile    = var.cognito_cli_profile
-    aws_region     = var.aws_region
+    user_pool_id  = aws_cognito_user_pool.myadmin.id
+    app_client_id = aws_cognito_user_pool_client.myadmin_client.id
+    relying_party = var.passkey_relying_party_id
+    cli_profile   = var.cognito_cli_profile
+    aws_region    = var.aws_region
     # bump to force a re-apply of the CLI steps without other changes
     # 3 — add EMAIL_OTP to AllowedFirstAuthFactors (spec 5.1, email-code sign-in)
-    script_version = "3"
+    # 4 — pass --auto-verified-attributes back (update-user-pool blanks it; fix for the
+    #     2026-12-27 prod regression where the pool lost email auto-verification)
+    script_version = "4"
   }
 
   provisioner "local-exec" {
@@ -311,11 +319,15 @@ resource "null_resource" "cognito_passkey_post_apply" {
       echo "Preserving LambdaConfig: $CURRENT_LAMBDA_CONFIG"
 
       # 1) Choice-based first-auth factors (password + passkey + email OTP).
-      #    MUST pass --lambda-config too, or update-user-pool blanks the trigger.
+      #    update-user-pool REPLACES the whole pool config, so this call MUST also
+      #    pass back --lambda-config (else the PreTokenGen trigger blanks) and
+      #    --auto-verified-attributes (else the pool loses email auto-verification
+      #    — regressed prod 2026-12-27).
       aws cognito-idp update-user-pool \
         --user-pool-id "$POOL_ID" \
         --policies 'SignInPolicy={AllowedFirstAuthFactors=[PASSWORD,WEB_AUTHN,EMAIL_OTP]}' \
         --lambda-config "$CURRENT_LAMBDA_CONFIG" \
+        --auto-verified-attributes email \
         --profile "$PROFILE" \
         --region "$REGION"
 
