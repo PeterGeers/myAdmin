@@ -62,6 +62,33 @@ def _get_db() -> DatabaseManager:
     return DatabaseManager()
 
 
+@auth_bp.route("/clear-site-data", methods=["POST", "OPTIONS"])
+def clear_site_data() -> ResponseReturnValue:
+    """Logout hygiene (spec ``Common/cognito-token-hardening`` task 4.2 / R6.2).
+
+    Instructs the browser to purge client-side storage for this origin when a
+    session ends (OWASP *Session Management* -> the ``Clear-Site-Data`` header).
+    Deliberately **token-less** — it runs as the session ends, so no JWT is
+    present — and guarded by a **required custom header**: a custom header forces
+    a CORS preflight, which a cross-site form POST cannot satisfy, so nobody can
+    trigger a drive-by logout of another origin's user.
+    """
+    if request.method == "OPTIONS":
+        return ("", 204)
+
+    if request.headers.get("X-Clear-Site-Data") != "1":
+        return jsonify(
+            {"success": False, "error": "missing X-Clear-Site-Data header"}
+        ), 400
+
+    # NOTE: Clear-Site-Data is a response *header*; it cannot be set from JS, so
+    # this endpoint exists solely to emit it. It clears caches, cookies and
+    # client-side storage for this origin; the app holds no session cookies.
+    resp = make_response("", 204)
+    resp.headers["Clear-Site-Data"] = '"cache", "cookies", "storage"'
+    return resp
+
+
 @auth_bp.route("/forgot-password", methods=["POST"])
 def forgot_password() -> ResponseReturnValue:
     """

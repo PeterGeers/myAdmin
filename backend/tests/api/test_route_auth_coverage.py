@@ -54,6 +54,10 @@ PUBLIC_ENDPOINTS = {
     # Pre-login auth flow — the user has no token yet; reset code is the credential.
     "auth.forgot_password": "password reset request (pre-login)",
     "auth.confirm_reset_password": "password reset confirm via code (pre-login)",
+    # Logout hygiene — token-less by design (runs as the session ends); guarded by a
+    # required custom header so no cross-site request can emit it.
+    # Spec Common/cognito-token-hardening task 4.2 (OWASP Clear-Site-Data on logout).
+    "auth.clear_site_data": "logout hygiene — token-less Clear-Site-Data (custom-header guarded)",
     # Public trial signup — no account yet.
     "signup.create_signup": "public trial signup",
     "signup.resend_verification": "resend signup verification (pre-account)",

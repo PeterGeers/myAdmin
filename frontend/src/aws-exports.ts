@@ -82,6 +82,13 @@ const awsconfig = {
           // OAuth response type - 'code' for authorization code flow
           responseType: 'code' as const
         }
+      },
+
+      // Passwordless sign-in (native Cognito EMAIL_OTP) — spec task 5.1.
+      // Amplify's USER_AUTH flow validates this block when preferredChallenge
+      // is 'EMAIL_OTP' (handleUserAuthFlow.mjs), so email-code sign-in needs it.
+      passwordless: {
+        emailOtpEnabled: true
       }
     }
   }

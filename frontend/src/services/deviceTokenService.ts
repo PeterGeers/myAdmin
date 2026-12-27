@@ -5,7 +5,7 @@
  * `localStorage` under DEVICE_TOKEN_KEY, so a later device page (B4b) can use it without
  * a login. Nothing here is a session: the token is not sent to `/api/zzp/*`.
  *
- * Reference: .kiro/specs/ZZP/rittenregistratie-device-intake/design.md §3, §4
+ * Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-intake/design.md §3, §4
  */
 
 import { authenticatedDelete, authenticatedGet, authenticatedPost } from './apiService';

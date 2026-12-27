@@ -47,7 +47,7 @@
     - Method signature: `create_initial_admin_user(self, administration, email, created_by, locale='nl')` returning `dict`
     - Check if `user_tenant_roles` row already exists for `(email, administration, 'Tenant_Admin')` — if yes, return `{'status': 'skipped'}`
     - Check if Cognito user exists via `CognitoService.get_user(email)`
-    - For NEW users: create Cognito user via `CognitoService.create_user()`, call `admin_set_user_password(Password=temp_password, Permanent=True)` to set status to `CONFIRMED`, create invitation via `InvitationService.create_invitation()`, insert `user_tenant_roles` with `Tenant_Admin`, send invitation email via `SESEmailService`
+    - For NEW users: create Cognito user via `CognitoService.create_user()`, call `admin_set_user_password` (generated temp password, `Permanent=True`) to set status to `CONFIRMED`, create invitation via `InvitationService.create_invitation()`, insert `user_tenant_roles` with `Tenant_Admin`, send invitation email via `SESEmailService`
     - For EXISTING users: update Cognito `custom:tenants` via `CognitoService.add_tenant_to_user()`, insert `user_tenant_roles` with `Tenant_Admin`, send tenant-added notification via `SESEmailService`
     - Wrap in try/except — failures are warnings, not hard errors (matches chart of accounts pattern)
     - Return result dict: `{'status': 'created'|'existing_user'|'skipped'|'failed', 'warning': optional_str}`
@@ -93,7 +93,7 @@
     - Look up existing invitation in `user_invitations` for email + administration
     - If no invitation exists, create one via `InvitationService.create_invitation()`
     - Generate new temporary password via `InvitationService`
-    - Update Cognito user password via `admin_set_user_password(Password=new_temp_password, Permanent=True)` to keep status `CONFIRMED`
+    - Update the Cognito user password with a new temporary password via `admin_set_user_password` (`Permanent=True`) to keep status `CONFIRMED`
     - If user has no `user_tenant_roles` row, create one with `Tenant_Admin` (handles pre-fix tenants)
     - Send invitation email via `SESEmailService` using `EmailTemplateService` for locale-aware templates
     - Return `{ "success": true, "message": "Invitation resent", "email": email }`
@@ -151,3 +151,33 @@
   - Verify all unit tests for new functionality PASS
   - Verify existing `test_tenant_provisioning_service.py` tests still PASS (no regressions)
   - Ensure all tests pass, ask the user if questions arise.
+
+---
+
+## Follow-up (deferred) — new-user bootstrap moves to email-code (no temporary password)
+
+**Raised 2026-12-27** by the session-hardening programme (`Common/cognito-token-hardening`, ADR 0012).
+Pool A sign-in is now **passwordless** — **passkey (primary) + email + code** (native Cognito `EMAIL_OTP`);
+the password factor was **retired** (spec task 2.7). That makes the **temporary-password + invitation** step in
+this spec **vestigial**: a brand-new user no longer needs a temp password to get in.
+
+**Change (when picked up):**
+- **Bootstrap via email-code, not a temp password.** The initial admin signs in with an **emailed one-time code**
+  and is then **offered passkey creation** — no `admin_set_user_password(Permanent=True)` temp password, and no
+  "Temporary Password" line in the invitation email.
+- **Amend the requirements here that encode the temp-password flow:** R2.1 / R2.2 / R2.3 (invitation email *"with
+  temporary password"*), the `admin_set_user_password` step (generated temp password, `Permanent=True`) (tasks 3.1 / 4),
+  and R2.5 / R2.6 (resend invitation *"generate a new temporary password"*).
+- **Invitation email template** (`backend/templates/email/user_invitation.*`) drops its "Temporary Password"
+  section; instead it points the user at the app and **"E-mail mij een code"** (or a passkey if they have one).
+- **`user_invitations`** still records the invite; the `temporary_password` column becomes unused (keep for
+  history, stop writing it).
+- **Access scoping is unchanged** — this spec still creates `user_tenant_roles` with `Tenant_Admin` +
+  `custom:tenants`; only the *credential bootstrap* changes.
+
+**Dependency:** the email-code login must be live on the pool (native `EMAIL_OTP` in
+`SignInPolicy.AllowedFirstAuthFactors`) — shipped by `Common/cognito-token-hardening` (Phase 5).
+
+_Cross-refs: ADR 0012 amendment; `.kiro/specs/Common/Cognito/cognito-token-hardening/` (R7, tasks 5.x / 2.7);
+`backend/src/services/tenant_provisioning_admin_user.py`._
+

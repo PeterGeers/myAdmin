@@ -88,7 +88,10 @@ describe('i18n Namespaces', () => {
   test('auth namespace has required keys', () => {
     expect(i18n.exists('auth:login.title')).toBe(true);
     expect(i18n.exists('auth:login.emailLabel')).toBe(true);
-    expect(i18n.exists('auth:login.passwordLabel')).toBe(true);
+    // Password UI retired (ADR 0012 / cognito-token-hardening task 2.7): the login
+    // form is passkey + email-code only, so assert those actions, not passwordLabel.
+    expect(i18n.exists('auth:login.signInWithPasskey')).toBe(true);
+    expect(i18n.exists('auth:login.emailCodeButton')).toBe(true);
   });
 
   test('errors namespace has required keys', () => {

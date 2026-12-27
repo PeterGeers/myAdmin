@@ -7,7 +7,7 @@
   system of record — device trips are ordinary `zzp_trips` rows), ADR 0008 (public unauthenticated
   intake on the SAM *edge* — same intent, different plane and a stronger credential here). Introduced
   by spec `.kiro/specs/ZZP/_archive/rittenregistratie-device-edge/` (B4b; `requirements.md` R1–R10,
-  `design.md` §3/§5/§7), consuming the credential of `.kiro/specs/ZZP/rittenregistratie-device-intake/`
+  `design.md` §3/§5/§7), consuming the credential of `.kiro/specs/ZZP/_archive/rittenregistratie-device-intake/`
   (B2).
 
 ## Context
@@ -98,8 +98,8 @@ a phone with no session, needing to write into the same ledger.
 ## Related
 
 - Specs: `.kiro/specs/ZZP/_archive/rittenregistratie-device-edge/` (this exception),
-  `.kiro/specs/ZZP/rittenregistratie-device-intake/` (the credential),
-  `.kiro/specs/Common/app-session-idle/` (the idle policy that created the need),
+  `.kiro/specs/ZZP/_archive/rittenregistratie-device-intake/` (the credential),
+  `.kiro/specs/Common/_archive/app-session-idle/` (the idle policy that created the need),
   `.kiro/specs/myBacklog/session-hardening.md` (§B.2, A3).
 - Runbooks: `docs/runbooks/zzp-device-tokens.md` (credential) and
   `docs/runbooks/flask-mysql-resource-posture.md` (the process/pool facts behind §7).

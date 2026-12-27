@@ -3,7 +3,7 @@
 **Status:** Draft · owner scope: **B4b only** (session-hardening §B.2, option B4b)
 **Trigger:** `.kiro/specs/myBacklog/session-hardening.md` **§B.2** — issue **A3** (road capture is
 login-bound; a 60-minute idle logout logs a driver out mid-shift)
-**Depends on:** `ZZP/rittenregistratie-device-intake` (**B2**, merged to `test`): the credential this edge
+**Depends on:** `ZZP/_archive/rittenregistratie-device-intake` (**B2**, merged to `test`): the credential this edge
 consumes
 **Delivers:** a paired phone can **write a trip without logging in** — through the **Quick Trip screen
 itself in device mode** (owner, 2026-12-11; see §12) — via a narrow, token-authenticated public edge that

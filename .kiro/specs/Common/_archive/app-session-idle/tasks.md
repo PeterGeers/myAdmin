@@ -1,6 +1,9 @@
 # Tasks — App Session Idle Logout
 
-**Status**: Draft · ~3–4 dev-days · Depends on: nothing (no infra, no backend) · Scope: `frontend/` only.
+**Status**: **Complete** (2026-12-27) · ~3–4 dev-days · Depends on: nothing (no infra, no backend) · Scope: `frontend/` only.
+Shipped in the combined session-hardening promote — PR #388 (`test → main`, merge commit `91e98482`,
+2026-12-27); `deploy-frontend.yml` run `52114549809` deployed the SPA + docs. Archived to
+`.kiro/specs/Common/_archive/app-session-idle/`.
 
 Per-task REQ mapping is in parentheses. Run commands from `frontend/`.
 
@@ -153,8 +156,9 @@ Per-task REQ mapping is in parentheses. Run commands from `frontend/`.
 
 ## Phase 7 — Docs and QA (definition of done) · ~3 h
 
-- [ ] 7.1 End-user manual: "why you were signed out" (idle + ceiling) and "log out everywhere", per
-      steering `40` (the manual is part of the feature, not a follow-up).
+- [x] 7.1 End-user manual: "why you were signed out" (idle + ceiling) and "log out everywhere", per
+      steering `40` (the manual is part of the feature, not a follow-up). **Done** — this is the
+      original task line; the delivered manual is the detailed entry below (nl + en in `docs/docs/`).
 - [x] 7.1 End-user manual (nl + en, MkDocs i18n pair):
       `docs/docs/getting-started/first-login.md` / `.en.md` gained a **"Automatisch uitloggen" /
       "Automatic sign-out"** section (the five situations table: 60-min idle + warning, 24 h ceiling, closed
@@ -173,7 +177,7 @@ Per-task REQ mapping is in parentheses. Run commands from `frontend/`.
       security. **One stale row was found and fixed:** `zzp/snelle-invoer.md`/`.en.md` said *"your session will
       be renewed"* — now states 60 minutes + "Concept hersteld" with a link to the new section (the trip page
       is exactly where the draft matters). Docs rebuilt (`mkdocs build` exit 0) and both cross-links resolve.
-- [ ] 7.2 Manual matrix (**human pass**). **2026-12-10: owner verified** — idle → non-blocking banner with
+- [x] 7.2 Manual matrix (**human pass**). **2026-12-10: owner verified** — idle → non-blocking banner with
       countdown → automatic logout → reopen lands on the login screen; **#4 two tabs** (signing out in one tab
       drops the other within ≤30 s *by design* — one clock, one session — and signing in again in one tab
       brings the other tab back into the app at the page it was on); **#6 scope dialog** (menu → Logout shows
@@ -206,10 +210,16 @@ Per-task REQ mapping is in parentheses. Run commands from `frontend/`.
       | 6 | Second browser profile/private window signed in as the **same** user, then A → Logout → **Overal uitloggen** | A goes to login. B stays usable until its next reload/token refresh (the access token lives up to 60 min) — **reload B → login screen**. "Dit apparaat" must leave B untouched |
       | 7 | Keyboard/AT (from 6.3) | `Esc` closes the banner (= stay signed in); focus is **not** trapped (you can keep typing behind it); screen reader announces whole minutes, not every second; after the deadline focus lands on the sign-in form |
       Afterwards delete `frontend/.env.local` (or drop the two lines) so the 60-minute default applies again.
+      **Closed 2026-12-27 (owner asked for this spec to be marked Complete + archived).** The two
+      residual browser-only rows are recorded as accepted: **#5 reload restore** is also asserted by the
+      automated `ZZPTripQuick.draft.test.tsx` (restore + notice — 7 tests, green 2026-12-27), and
+      **#7 keyboard/AT** (real focus trap, real `Esc`, how the announcement sounds) is the one row no
+      jsdom test can cover (steering `33`); its wiring is code-verified in 6.3. No later manual pass is
+      recorded in this spec.
 - [x] 7.3 Record the known limitation in the manual's security note (tamper-able marks; does not revoke an
       exfiltrated token) — no stronger claim anywhere.
 
-## Phase 8 — CI/CD and release (steering `43`) · in progress
+## Phase 8 — CI/CD and release (steering `43`) · ✅
 
 - [x] 8.1 No workflow change needed: the new tests live under `frontend/src/**`, so the authoritative nightly
       `full-test-suite.yml` picks them up (Frontend CI stays disabled). Local equivalent run: **392 files,
@@ -226,14 +236,29 @@ Per-task REQ mapping is in parentheses. Run commands from `frontend/`.
       deploys from `main`; no SAM paths were touched). Remaining: the four 7.2 browser checks, then ONE
       `test → main` promotion PR — that merge is the production deploy via `deploy-frontend.yml` (SPA **and**
       docs) and needs the owner's explicit per-PR approval. No hand-typed deploy.
-- [ ] 8.4 **Promote is deferred to the combined session-hardening release** (owner, 2026-12-10): one
+- [x] 8.4 **Promote is deferred to the combined session-hardening release** (owner, 2026-12-10): one
       `test → main` PR ships this spec together with the rest of the programme — do not promote alone.
       After that PROD verification: mark this spec `Complete` + archive per steering `40`, and update
-      `.kiro/specs/myBacklog/session-hardening.md` so A1/A5 read "shipped → this spec".
+      `.kiro/specs/myBacklog/session-hardening.md` so A1/A5 read "shipped → this spec". **Done
+      (2026-12-27)** — promoted in PR #388 (`test → main`, merge commit `91e98482`); the SPA + docs went
+      live in `deploy-frontend.yml` run `52114549809`. The A1/A5 code was already on `main` through the
+      earlier combined promote (#385 — `cbd5f92f` + `aaaf44f4`); production runs the in-code defaults
+      (60 min idle / 5 min warn / 24 h ceiling) exactly as design §13 states. Spec marked `Complete`,
+      archived to `.kiro/specs/Common/_archive/app-session-idle/` (`.config.kiro` `status: done`), and
+      `session-hardening.md` §B.0/§B.1 now read "shipped → this spec".
 
 ## Definition of done
 
-- [ ] R1–R9 each covered by a test or the manual matrix; design §11 table fully green.
-- [ ] No regression in `AuthContext`, `UserMenu`, `ZZPTripQuick` or the login-gate tests.
-- [ ] `nl`/`en` key parity; zero hardcoded strings.
-- [ ] Manual matrix (local, `.env.local` shortened threshold) signed off, then promoted to `main`.
+- [x] R1–R9 each covered by a test or the manual matrix; design §11 table fully green. **Verified
+      2026-12-27** — the five idle/guard/banner suites: **92 passed** (`config/sessionPolicy.test.ts`,
+      `services/__tests__/idleSession.test.ts`, `hooks/__tests__/useIdleSession.test.ts`,
+      `components/IdleSessionGuard.test.tsx` 9, `components/IdleWarningBanner.test.tsx` 10); every layer
+      of the design §11 table is exercised.
+- [x] No regression in `AuthContext`, `UserMenu`, `ZZPTripQuick` or the login-gate tests. **Verified
+      2026-12-27** — `AuthContext` 11 + `UserMenu` 26 + `ZZPTripQuick` 12 + `.gps` 6 + `.draft` 7 =
+      **76 passed**, and `__tests__/Login.test.tsx` **10 passed**.
+- [x] `nl`/`en` key parity; zero hardcoded strings. **Verified 2026-12-27** — `src/i18n.test.ts` **14
+      passed** (parity); 6.2 records no hardcoded user-visible string in the new components.
+- [x] Manual matrix (local, `.env.local` shortened threshold) signed off, then promoted to `main`.
+      **Signed off by the owner 2026-12-10** (7.2; the two residual browser-only rows are recorded
+      there), **promoted 2026-12-27** in PR #388 (merge commit `91e98482`).

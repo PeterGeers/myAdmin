@@ -193,6 +193,11 @@ The ZZP module requires the FIN module to be active and registers as 'ZZP' in th
 12. **Client timesheet import (Phase 2):** THE ZZP_Module SHALL support uploading a client-provided timesheet (PDF/Excel) and creating Time_Entry records from it, linked to the corresponding contact
 13. **(Phase 3):** THE ZZP_Module SHALL support importing calendar events from Google Calendar or Apple Calendar (via iCal/ICS format) and converting selected events into Time_Entry records, mapping calendar entries to contacts and products/services
 
+> **Not implemented — owner decision (2026-12-27).** AC 11.12 (client timesheet import, PDF/Excel) and
+> AC 11.13 (calendar import, iCal/ICS) were **never built and are not planned**; only AC 11.11 (manual
+> entry) shipped. The design's `import-timesheet` endpoint / `import_timesheet` service method do not
+> exist. These are the ZZP module's only unmet acceptance criteria.
+
 ### Requirement 12: Debtor and Creditor Management (Debiteuren/Crediteurenbeheer)
 
 **User Story:** As a ZZP user, I want an overview of outstanding receivables and payables, so that I can manage my cash flow and send payment reminders.

@@ -1,39 +1,41 @@
 /**
- * Unit tests for Login.tsx
+ * Unit tests for Login.tsx (passwordless: passkey + email code)
  *
- * Tests the authentication login page:
- * - Renders login form with email/password fields
- * - Calls signInWithPassword on form submit
- * - Shows forgot password view
- * - Passkey button visibility
- * - Error handling on auth failure
+ * - Passkey-first controls + the email-code fallback
+ * - Email code → offer passkey creation (tasks 5.1/5.2)
+ * - The email/password fallback was retired (task 2.7 / D0.5)
  *
- * Task 55 of Phase 7: Missing Test Coverage
+ * spec Common/cognito-token-hardening
  */
 
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import Login from '../pages/Login';
 import { render, screen, fireEvent, waitFor } from '@/test-utils';
 
-// Mock authService
-const mockSignInWithPassword = vi.fn();
 const mockSignInWithPasskey = vi.fn();
 const mockIsPasskeySupported = vi.fn();
+const mockSignInWithEmailCode = vi.fn();
+const mockConfirmEmailCode = vi.fn();
+const mockRegisterPasskey = vi.fn();
+const mockSetSharedDevice = vi.fn();
 
 vi.mock('../services/authService', () => ({
-  signInWithPassword: (...args: unknown[]) => mockSignInWithPassword(...args),
   signInWithPasskey: (...args: unknown[]) => mockSignInWithPasskey(...args),
   isPasskeySupported: () => mockIsPasskeySupported(),
+  signInWithEmailCode: (...args: unknown[]) => mockSignInWithEmailCode(...args),
+  confirmEmailCode: (...args: unknown[]) => mockConfirmEmailCode(...args),
+  registerPasskey: (...args: unknown[]) => mockRegisterPasskey(...args),
 }));
 
-// Mock react-i18next
+vi.mock('../config/sharedDevice', () => ({
+  isSharedDevice: () => false,
+  setSharedDevice: (...args: unknown[]) => mockSetSharedDevice(...args),
+}));
+
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string) => key,
-  }),
+  useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-// Mock config
 vi.mock('../config', () => ({
   buildApiUrl: (path: string) => `http://localhost:5000${path}`,
 }));
@@ -41,107 +43,113 @@ vi.mock('../config', () => ({
 describe('Login', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockIsPasskeySupported.mockReturnValue(false);
-    mockSignInWithPassword.mockResolvedValue({ isSignedIn: true });
+    mockIsPasskeySupported.mockReturnValue(true);
   });
 
-  it('renders login form with email and password fields', () => {
+  it('renders the passkey-first login with an email field and passkey + email-code buttons', () => {
     render(<Login />);
-
     expect(screen.getByText('auth:login.title')).toBeInTheDocument();
-    expect(screen.getByText('auth:login.emailLabel')).toBeInTheDocument();
-    expect(screen.getByText('auth:login.passwordLabel')).toBeInTheDocument();
-    expect(screen.getByText('auth:login.signInButton')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('user@example.com')).toBeInTheDocument();
+    expect(screen.getByText('auth:login.signInWithPasskey')).toBeInTheDocument();
+    // passkey available → the email-code affordance is the link, not a button
+    expect(screen.getByText('auth:login.emailCodeAction')).toBeInTheDocument();
   });
 
-  it('renders email input that accepts user input', () => {
+  it('marks the username field for passkey autofill (autocomplete="username webauthn")', () => {
     render(<Login />);
-
-    const emailInput = screen.getByPlaceholderText('user@example.com');
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-    expect(emailInput).toHaveValue('test@example.com');
+    expect(screen.getByPlaceholderText('user@example.com')).toHaveAttribute('autocomplete', 'username webauthn');
   });
 
-  it('calls signInWithPassword on form submit', async () => {
+  it('shows the passkey "stronger than a password" hint when passkeys are supported', () => {
+    mockIsPasskeySupported.mockReturnValue(true);
+    render(<Login />);
+    expect(screen.getByText('auth:login.passkeyStronger')).toBeInTheDocument();
+  });
+
+  it('shows the cross-device "use your phone" hint when passkeys are supported (task 3.2)', () => {
+    mockIsPasskeySupported.mockReturnValue(true);
+    render(<Login />);
+    expect(screen.getByText('auth:login.passkeyUsePhone')).toBeInTheDocument();
+  });
+
+  it('offers a shared-device toggle that switches token storage (task 4.1)', () => {
+    render(<Login />);
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect(mockSetSharedDevice).toHaveBeenCalledWith(true);
+  });
+
+  it('hides the passkey button and shows the unsupported hint when passkeys are unavailable', () => {
+    mockIsPasskeySupported.mockReturnValue(false);
+    render(<Login />);
+    expect(screen.queryByText('auth:login.signInWithPasskey')).not.toBeInTheDocument();
+    expect(screen.getByText('auth:login.passkeyUnsupported')).toBeInTheDocument();
+    // email-code remains available as the fallback
+    expect(screen.getByText('auth:login.emailCodeButton')).toBeInTheDocument();
+  });
+
+  it('calls signInWithPasskey with the email and completes on success', async () => {
+    mockSignInWithPasskey.mockResolvedValue({ isSignedIn: true });
     const onLoginSuccess = vi.fn();
     render(<Login onLoginSuccess={onLoginSuccess} />);
 
-    const emailInput = screen.getByPlaceholderText('user@example.com');
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-
-    // Password input — find by type since the label key is raw
-    const form = screen.getByText('auth:login.signInButton').closest('form');
-    const pwInput = form?.querySelector('input[type="password"]');
-    if (pwInput) {
-      fireEvent.change(pwInput, { target: { value: 'mypassword' } });
-    }
-
-    fireEvent.click(screen.getByText('auth:login.signInButton'));
+    fireEvent.change(screen.getByPlaceholderText('user@example.com'), { target: { value: 'test@example.com' } });
+    fireEvent.click(screen.getByText('auth:login.signInWithPasskey'));
 
     await waitFor(() => {
-      expect(mockSignInWithPassword).toHaveBeenCalledWith('test@example.com', 'mypassword');
-    });
-  });
-
-  it('calls onLoginSuccess when sign-in succeeds', async () => {
-    const onLoginSuccess = vi.fn();
-    mockSignInWithPassword.mockResolvedValue({ isSignedIn: true });
-
-    render(<Login onLoginSuccess={onLoginSuccess} />);
-
-    const emailInput = screen.getByPlaceholderText('user@example.com');
-    fireEvent.change(emailInput, { target: { value: 'test@example.com' } });
-
-    const form = screen.getByText('auth:login.signInButton').closest('form');
-    const pwInput = form?.querySelector('input[type="password"]');
-    if (pwInput) fireEvent.change(pwInput, { target: { value: 'pass123' } });
-
-    fireEvent.click(screen.getByText('auth:login.signInButton'));
-
-    await waitFor(() => {
+      expect(mockSignInWithPasskey).toHaveBeenCalledWith('test@example.com');
       expect(onLoginSuccess).toHaveBeenCalled();
     });
   });
 
-  it('shows passkey button when passkeys are supported', () => {
-    mockIsPasskeySupported.mockReturnValue(true);
+  it('does NOT render the retired password UI (task 2.7)', () => {
     render(<Login />);
-
-    expect(screen.getByText('auth:login.signInWithPasskey')).toBeInTheDocument();
+    expect(screen.queryByText('auth:login.passwordLabel')).not.toBeInTheDocument();
+    expect(screen.queryByText('auth:login.signInButton')).not.toBeInTheDocument();
+    expect(screen.queryByText('auth:login.usePasswordInstead')).not.toBeInTheDocument();
+    expect(screen.queryByText('auth:login.resetPassword')).not.toBeInTheDocument();
+    expect(screen.queryByText('auth:login.forgotPassword')).not.toBeInTheDocument();
   });
 
-  it('hides passkey button when passkeys are not supported', () => {
-    mockIsPasskeySupported.mockReturnValue(false);
-    render(<Login />);
+  it('sends an email code, shows the code view, then offers and creates a passkey', async () => {
+    mockSignInWithEmailCode.mockResolvedValue({ isSignedIn: false, nextStep: { signInStep: 'CONFIRM_SIGN_IN_WITH_EMAIL_CODE' } });
+    mockConfirmEmailCode.mockResolvedValue({ isSignedIn: true });
+    const onLoginSuccess = vi.fn();
+    render(<Login onLoginSuccess={onLoginSuccess} />);
 
-    expect(screen.queryByText('auth:login.signInWithPasskey')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText('user@example.com'), { target: { value: 'test@example.com' } });
+    fireEvent.click(screen.getByText('auth:login.emailCodeAction'));
+
+    await waitFor(() => expect(screen.getByText('auth:login.emailCodeTitle')).toBeInTheDocument());
+    expect(mockSignInWithEmailCode).toHaveBeenCalledWith('test@example.com');
+
+    fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '654321' } });
+    fireEvent.click(screen.getByText('auth:login.emailCodeVerify'));
+
+    await waitFor(() => expect(screen.getByText('auth:login.offerPasskeyTitle')).toBeInTheDocument());
+    expect(mockConfirmEmailCode).toHaveBeenCalledWith('654321');
+
+    fireEvent.click(screen.getByText('auth:login.offerPasskeyCreate'));
+    await waitFor(() => {
+      expect(mockRegisterPasskey).toHaveBeenCalled();
+      expect(onLoginSuccess).toHaveBeenCalled();
+    });
   });
 
-  it('shows forgot password link', () => {
-    render(<Login />);
+  it('skips the passkey offer and completes the login', async () => {
+    mockSignInWithEmailCode.mockResolvedValue({ isSignedIn: false });
+    mockConfirmEmailCode.mockResolvedValue({ isSignedIn: true });
+    const onLoginSuccess = vi.fn();
+    render(<Login onLoginSuccess={onLoginSuccess} />);
 
-    expect(screen.getByText('auth:login.resetPassword')).toBeInTheDocument();
-  });
+    fireEvent.change(screen.getByPlaceholderText('user@example.com'), { target: { value: 'test@example.com' } });
+    fireEvent.click(screen.getByText('auth:login.emailCodeAction'));
+    await waitFor(() => expect(screen.getByText('auth:login.emailCodeTitle')).toBeInTheDocument());
 
-  it('switches to forgot password view on link click', () => {
-    render(<Login />);
+    fireEvent.change(screen.getByPlaceholderText('123456'), { target: { value: '111111' } });
+    fireEvent.click(screen.getByText('auth:login.emailCodeVerify'));
+    await waitFor(() => expect(screen.getByText('auth:login.offerPasskeyTitle')).toBeInTheDocument());
 
-    fireEvent.click(screen.getByText('auth:login.resetPassword'));
-
-    expect(screen.getByText('auth:forgotPassword.title')).toBeInTheDocument();
-    expect(screen.getByText('auth:forgotPassword.sendCode')).toBeInTheDocument();
-  });
-
-  it('forgot password view has back to login link', () => {
-    render(<Login />);
-
-    fireEvent.click(screen.getByText('auth:login.resetPassword'));
-    expect(screen.getByText(/auth:forgotPassword.backToLogin/)).toBeInTheDocument();
-  });
-
-  it('shows secure login info alert', () => {
-    render(<Login />);
-
-    expect(screen.getByText('auth:login.secureLoginInfo')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('auth:login.offerPasskeySkip'));
+    await waitFor(() => expect(onLoginSuccess).toHaveBeenCalled());
   });
 });

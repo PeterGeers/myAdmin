@@ -3,7 +3,7 @@
 Covers R2 (mint / replace), R3 (list, revoke), R5 (gates, no leaks).
 Auth decorators and the service are mocked; a real Flask test client is used.
 
-Reference: .kiro/specs/ZZP/rittenregistratie-device-intake/design.md §3, §6
+Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-intake/design.md §3, §6
 """
 
 import importlib

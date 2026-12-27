@@ -8,7 +8,7 @@ without a DB stays green. Proves the invariants the unit tests can only assert o
 - the generated column + unique index make two ACTIVE rows impossible
 - revoked/expired tokens no longer verify
 
-Reference: .kiro/specs/ZZP/rittenregistratie-device-intake/design.md §2, §3
+Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-intake/design.md §2, §3
 """
 
 import os

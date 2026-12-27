@@ -1,6 +1,6 @@
 # Requirements Document — App Session Idle Logout
 
-**Status**: Draft · **Area**: `Common/` · **Source**: `.kiro/specs/myBacklog/session-hardening.md`
+**Status**: **Complete** (shipped 2026-12-27 in PR #388) · **Area**: `Common/` · **Source**: `.kiro/specs/myBacklog/session-hardening.md`
 (A1 boot/refresh persistence + A2 bearer token; solution **B.1**, steps 1–3 of B.4).
 **Phase 0 locked 2026-12-10** → design §0 (60 min idle · 5 min warn · 24 h ceiling · 15 s check ·
 road route draft-preserved, not exempt).
