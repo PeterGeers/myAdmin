@@ -2,7 +2,7 @@
 
 **Status**: **In Progress** (scaffolded 2026-12-27; decisions locked, **ADR 0012** Accepted) — implementing
 · **Area**: `Common/Cognito/` · **Kind**: generic (platform-wide, every surface)
-**Source**: `.kiro/specs/myBacklog/session-hardening.md` — issue **A2** (persisted credential is a bearer
+**Source**: `.kiro/specs/myBacklog/_archive/session-hardening.md` (archived 2026-12-27) — issue **A2** (persisted credential is a bearer
 secret) + the **A4** MFA/passkey item, solutions **A3** (refresh lifetime) + **A4**. The spec name is the one
 the backlog names and two shipped specs reference (`app-session-idle/requirements.md:19,193`,
 `rittenregistratie-device-edge/requirements.md:209`).
@@ -219,7 +219,7 @@ decision.
    **superseded-by** ADR 0012 (cross-link only — do not rewrite history, per steering `40` governance DoD).
 2. WHEN the posture changes Pool A's factor rules, THE spec SHALL update steering `21-identity.md` and/or
    `22-authentication.md` to match (definition of done, steering `40` line 58).
-3. THE backlog `myBacklog/session-hardening.md` SHALL be updated (changelog) to record the posture revision,
+3. THE backlog `myBacklog/_archive/session-hardening.md` SHALL be updated (changelog) to record the posture revision,
    keeping the backlog the single source.
 
 ### Requirement 10 — CI/CD and release

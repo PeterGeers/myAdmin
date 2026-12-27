@@ -5,7 +5,7 @@
 - Relates to: steering `21-identity.md` (two pools by audience; Pool A claim contract),
   `22-authentication.md` (verified-JWT-only — **unaffected**; ADR 0004 still governs every route). Originates
   from backlog issue **A2** (the persisted refresh token is a bearer secret) and **A4** (the "MFA/passkeys"
-  item) in `.kiro/specs/myBacklog/session-hardening.md`; implemented by spec
+  item) in `.kiro/specs/myBacklog/_archive/session-hardening.md`; implemented by spec
   `.kiro/specs/Common/Cognito/cognito-token-hardening/` (D0.1–D0.7). **Supersedes-in-part** the MFA decision
   (Decision 1.1) of `.kiro/specs/Common/Cognito/PassKey/passkey-implementation.md` — MFA stays `OFF`, but the
   posture is now stated on the record and extended.
@@ -104,7 +104,7 @@ admin-created **temp-password / invitation** flow (`tenant_provisioning_admin_us
 
 - Specs: `.kiro/specs/Common/Cognito/cognito-token-hardening/` (this decision's implementation);
   `.kiro/specs/Common/Cognito/PassKey/` (superseded-in-part); `.kiro/specs/Common/_archive/app-session-idle/`
-  (the idle control that is *not* a substitute); `.kiro/specs/myBacklog/session-hardening.md` (§B.1, A2/A4).
+  (the idle control that is *not* a substitute); `.kiro/specs/myBacklog/_archive/session-hardening.md` (§B.1, A2/A4).
 - Steering: `21-identity.md` (pools + Pool A claims), `22-authentication.md` (surfaces/exceptions),
   `40-spec-workflow.md` (governance DoD), `43-cicd-deploys.md` (deploy path).
 - External: AWS *Manage authentication methods in AWS SDKs*; Google *Passkeys use cases*; passkeys.dev

@@ -1,7 +1,7 @@
 # Flask + MySQL resource posture — Requirements (B3 / issue A4)
 
 **Status:** Draft · owner scope: **B3 only** (session-hardening §B.3, controls D1–D8)
-**Trigger:** `.kiro/specs/myBacklog/session-hardening.md` **§B.3**, issue **A4**
+**Trigger:** `.kiro/specs/myBacklog/_archive/session-hardening.md` **§B.3**, issue **A4**
 **Delivers:** the backend stops holding 35 idle database connections per instance and starts *reporting*
 what it actually holds. No feature, no UI, no identity change.
 

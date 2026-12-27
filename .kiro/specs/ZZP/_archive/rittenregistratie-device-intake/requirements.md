@@ -1,7 +1,7 @@
 # B2 — Device pairing (paired phone credential)
 
 **Status:** Complete (shipped 2026-12-12 in PR #378; archived 2026-12-27) · owner scope: **B2 only** (session-hardening §B.2) · open items: §9
-**Trigger:** `.kiro/specs/myBacklog/session-hardening.md` **§B.2**, issue **A3**
+**Trigger:** `.kiro/specs/myBacklog/_archive/session-hardening.md` **§B.2**, issue **A3**
 **Delivers:** a phone can be **paired once** from the authenticated app and holds a revocable
 credential; nothing else changes in the app.
 
