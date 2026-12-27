@@ -742,7 +742,7 @@ Blueprint `zzp_bp` in `backend/src/routes/zzp_routes.py`.
 | PUT    | `/api/zzp/time-entries/<id>`             | `zzp_crud` | Update time entry                 |
 | DELETE | `/api/zzp/time-entries/<id>`             | `zzp_crud` | Delete time entry                 |
 | GET    | `/api/zzp/time-entries/summary`          | `zzp_read` | Summary by contact/project/period |
-| POST   | `/api/zzp/time-entries/import-timesheet` | `zzp_crud` | Import from PDF/Excel (Phase 2)   |
+| POST   | `/api/zzp/time-entries/import-timesheet` | `zzp_crud` | Import from PDF/Excel (Phase 2) — **not implemented** (owner, 2026-12-27) |
 
 #### POST /api/zzp/time-entries — Request
 
@@ -1313,7 +1313,7 @@ class TimeTrackingService:
     def mark_as_billed(self, tenant: str, entry_ids: list[int], invoice_id: int) -> int
     def get_summary(self, tenant: str, group_by: str, period: str) -> list[dict]
     def import_timesheet(self, tenant: str, file_bytes: bytes, contact_id: int,
-                          file_type: str) -> list[dict]  # Phase 2
+                          file_type: str) -> list[dict]  # Phase 2 — not implemented (owner, 2026-12-27)
 ```
 
 Summary grouping options: `contact`, `project`, `period` (week/month/quarter/year).
