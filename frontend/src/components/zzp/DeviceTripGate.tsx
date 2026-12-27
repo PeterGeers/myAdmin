@@ -4,7 +4,7 @@
  * Rendered **by the Quick Trip page itself** (`ZZPTripQuick`) while the device handshake is not
  * `ready`, so the phone needs no second page: one URL, one page, and the states are part of it.
  *
- * Reference: .kiro/specs/ZZP/rittenregistratie-device-edge/requirements.md R5
+ * Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-edge/requirements.md R5
  */
 
 import React from 'react';

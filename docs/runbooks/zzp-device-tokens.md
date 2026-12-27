@@ -209,4 +209,4 @@ Then check the write side (read-only, §6):
 - Slower/expired Cognito sessions, "log out everywhere" — see the session-hardening A1 work
   (`Common/app-session-idle`).
 - The device edge's application behaviour (`/api/public/zzp/*`, its scopes and the device-mode screen) —
-  see `.kiro/specs/ZZP/rittenregistratie-device-edge/` (B4b) and ADR 0011.
+  see `.kiro/specs/ZZP/_archive/rittenregistratie-device-edge/` (B4b) and ADR 0011.

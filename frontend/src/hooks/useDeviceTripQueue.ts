@@ -6,7 +6,7 @@
  * than a second row (R5.6). The queue survives a reload and exposes its count plus a manual
  * "send now"; a `401` stops the flush and drops the credential (R5.7).
  *
- * Reference: .kiro/specs/ZZP/rittenregistratie-device-edge/design.md §4, requirements R5
+ * Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-edge/design.md §4, requirements R5
  */
 
 import { useCallback, useMemo, useState } from 'react';

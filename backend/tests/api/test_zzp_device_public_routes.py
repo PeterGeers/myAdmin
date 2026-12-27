@@ -4,7 +4,7 @@ Covers R1 (device auth: one identical 401, scope, module gate) and R3 (scoped co
 The guard under test is the real decorator: only the database, the module check and the trip
 service are mocked, so the 401/403 paths are exercised end to end through a real Flask client.
 
-Reference: .kiro/specs/ZZP/rittenregistratie-device-edge/design.md §3, §7
+Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-edge/design.md §3, §7
 """
 
 import json

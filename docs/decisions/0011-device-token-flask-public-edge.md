@@ -6,7 +6,7 @@
   deliberate exception**, the first being ADR 0008's token-less SAM intake), ADR 0005 (MySQL is the
   system of record — device trips are ordinary `zzp_trips` rows), ADR 0008 (public unauthenticated
   intake on the SAM *edge* — same intent, different plane and a stronger credential here). Introduced
-  by spec `.kiro/specs/ZZP/rittenregistratie-device-edge/` (B4b; `requirements.md` R1–R10,
+  by spec `.kiro/specs/ZZP/_archive/rittenregistratie-device-edge/` (B4b; `requirements.md` R1–R10,
   `design.md` §3/§5/§7), consuming the credential of `.kiro/specs/ZZP/rittenregistratie-device-intake/`
   (B2).
 
@@ -97,7 +97,7 @@ a phone with no session, needing to write into the same ledger.
 
 ## Related
 
-- Specs: `.kiro/specs/ZZP/rittenregistratie-device-edge/` (this exception),
+- Specs: `.kiro/specs/ZZP/_archive/rittenregistratie-device-edge/` (this exception),
   `.kiro/specs/ZZP/rittenregistratie-device-intake/` (the credential),
   `.kiro/specs/Common/app-session-idle/` (the idle policy that created the need),
   `.kiro/specs/myBacklog/session-hardening.md` (§B.2, A3).
