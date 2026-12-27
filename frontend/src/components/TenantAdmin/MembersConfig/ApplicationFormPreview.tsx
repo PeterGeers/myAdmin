@@ -6,7 +6,7 @@
  * The R7/R3 panel of the Application Form Builder. The preview is NOT an iframe to the hosted form
  * and — as of spec 12 — NO LONGER a server round-trip. The retired `POST /members/application-preview`
  * endpoint (deleted in task 5.2) POSTed the working overlay to the server's `get_public_field_config`
- * filter and rendered the returned schema; spec 11 `findings.md` observed that round-trip returning an
+ * filter and rendered the returned schema; a spec-11 finding observed that round-trip returning an
  * empty `fields: []` for working drafts. The redesign removes it entirely:
  *
  *  1. the builder's WORKING (in-memory, UNSAVED) draft — the RESOLVED `FieldConfig` ⊕ the one

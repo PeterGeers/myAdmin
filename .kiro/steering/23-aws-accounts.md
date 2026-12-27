@@ -84,7 +84,8 @@ identity-sensitive command. A wrong account surfaces as `ResourceNotFoundExcepti
   attach), so nothing re-adds it silently. Before calling: READ the current config and PASS BACK
   UNCHANGED every block you are not editing; verify the trigger survived. Prefer the NARROW APIs
   (`set-user-pool-mfa-config` touches only MFA/WebAuthn). Bit once (2026-10-07) — see
-  `.kiro/specs/Common/Cognito/PassKey/passkey-implementation.md` F-003; codified in
+  `sam/pretokengen/DEPLOY.md` ("update-user-pool is picky: include settings that must
+  persist"); codified in
   `null_resource.cognito_passkey_post_apply` + `lifecycle.ignore_changes` in `infrastructure/cognito.tf`.
 
 ## Tenant keys (per plane)

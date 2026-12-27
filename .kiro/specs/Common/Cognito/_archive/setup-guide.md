@@ -339,7 +339,7 @@ aws cognito-idp admin-initiate-auth `
 
 ### 3. Integrate with Application
 
-See: `.kiro/specs/Common/Cognito/implementation-guide.md`
+See: `.kiro/specs/Common/Cognito/_archive/implementation-guide.md`
 
 ## Costs
 

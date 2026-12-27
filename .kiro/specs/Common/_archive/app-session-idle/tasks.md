@@ -239,7 +239,7 @@ Per-task REQ mapping is in parentheses. Run commands from `frontend/`.
 - [x] 8.4 **Promote is deferred to the combined session-hardening release** (owner, 2026-12-10): one
       `test → main` PR ships this spec together with the rest of the programme — do not promote alone.
       After that PROD verification: mark this spec `Complete` + archive per steering `40`, and update
-      `.kiro/specs/myBacklog/session-hardening.md` so A1/A5 read "shipped → this spec". **Done
+      `.kiro/specs/myBacklog/_archive/session-hardening.md` so A1/A5 read "shipped → this spec". **Done
       (2026-12-27)** — promoted in PR #388 (`test → main`, merge commit `91e98482`); the SPA + docs went
       live in `deploy-frontend.yml` run `52114549809`. The A1/A5 code was already on `main` through the
       earlier combined promote (#385 — `cbd5f92f` + `aaaf44f4`); production runs the in-code defaults

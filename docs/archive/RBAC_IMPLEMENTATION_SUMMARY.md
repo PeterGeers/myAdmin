@@ -215,7 +215,7 @@ def btw_generate_report(user_email, user_roles):
 
 ## References
 
-- **Implementation Guide**: `.kiro/specs/Common/Cognito/implementation-guide.md`
-- **Task List**: `.kiro/specs/Common/Cognito/tasks.md`
+- **Implementation Guide**: `.kiro/specs/Common/Cognito/_archive/implementation-guide.md`
+- **Task List**: `.kiro/specs/Common/Cognito/_archive/tasks.md`
 - **Authentication Utilities**: `backend/src/auth/cognito_utils.py`
 - **Unit Tests**: `backend/tests/unit/test_auth.py`

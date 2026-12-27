@@ -225,7 +225,7 @@ export function useMembersColumns({
   //     `enumLabelMaps`), so the column filter matches the `Overleden`/`Passed
   //     Away` text the user sees OR the raw `died` key — both. This applies even
   //     to a flat-alias key (`status`, `membership_type`) — the alias carries the
-  //     stored key, which is exactly the findings.md #2 bug (the status filter
+  //     stored key, which is exactly the status-filter bug (Members 03b finding #2 — the filter
   //     keyed off the value); overlaying the label (while keeping the key
   //     matchable) here is the fix. The stored record key is untouched (R5.4).
   //   • NON-enum, NON-alias columns: coerced by the field `type` so a number/date

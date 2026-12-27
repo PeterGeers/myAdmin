@@ -68,10 +68,10 @@ terraform show
 ## Next Steps
 
 1. ✅ Deploy Cognito (you just did this!)
-2. ⏭️ Integrate with backend: See `.kiro/specs/Common/Cognito/implementation-guide.md`
+2. ⏭️ Integrate with backend: See `.kiro/specs/Common/Cognito/_archive/implementation-guide.md`
 3. ⏭️ Deploy to Railway
 4. ⏭️ Update callback URLs with Railway URL
 
 ## Support
 
-Full guide: `.kiro/specs/Common/Cognito/setup-guide.md`
+Full guide: `.kiro/specs/Common/Cognito/_archive/setup-guide.md`

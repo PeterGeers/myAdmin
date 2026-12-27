@@ -1,7 +1,7 @@
 # B4b — Paired-device trip edge (public Flask route) — Requirements
 
 **Status:** Draft · owner scope: **B4b only** (session-hardening §B.2, option B4b)
-**Trigger:** `.kiro/specs/myBacklog/session-hardening.md` **§B.2** — issue **A3** (road capture is
+**Trigger:** `.kiro/specs/myBacklog/_archive/session-hardening.md` **§B.2** — issue **A3** (road capture is
 login-bound; a 60-minute idle logout logs a driver out mid-shift)
 **Depends on:** `ZZP/_archive/rittenregistratie-device-intake` (**B2**, merged to `test`): the credential this edge
 consumes

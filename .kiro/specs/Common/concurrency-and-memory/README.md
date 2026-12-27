@@ -14,7 +14,7 @@ Harden the multi-tenant backend for concurrent usage: fix tenant isolation gaps 
 
 ## Origin
 
-Analysis documented in `.kiro/specs/myBacklog/concurrency.md` (backlog item).
+The analysis came from the backlog candidate `myBacklog/concurrency.md` (since consumed by this spec and removed).
 
 ## Phases
 

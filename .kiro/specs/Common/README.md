@@ -19,7 +19,8 @@ areas (FIN, STR, Members, …), `Common` is itself a grouping of sub-areas.
 | concurrency-and-memory | Concurrency and memory behavior. | [concurrency-and-memory](concurrency-and-memory) |
 | app-session-idle | Complete *(done)* — client-side idle logout, boot staleness check, hard ceiling, `"log out everywhere"`. Shipped to production 2026-12-27 (PR #388). | [_archive/app-session-idle](_archive/app-session-idle) |
 | flask-mysql-resource-posture | One env-sized DB pool, truthful `/api/health`, alarm on instances, cache sweep (backlog B3 / issue A4). | [flask-mysql-resource-posture](flask-mysql-resource-posture) |
-| Cognito/cognito-token-hardening | Pool A token hardening — refresh lifetime (A2/A3) + **choice-based factor posture** (passkey preferred, password transitional, email-OTP recovery, **no MFA**; borrowed-device + shared-device session). **Phase 0 = ADR 0012.** Draft. | [Cognito/cognito-token-hardening](Cognito/cognito-token-hardening) |
+| Cognito/cognito-token-hardening | Complete *(done)* — Pool A token hardening: refresh lifetime (A2/A3) + **choice-based factor posture** (passkey preferred, password transitional, email-OTP recovery, **no MFA**; borrowed-device + shared-device session). Shipped to production 2026-12-27 (PR #398 / #401). | [Cognito/_archive/cognito-token-hardening](Cognito/_archive/cognito-token-hardening) |
+| Cognito/cognito-admin-pool-resolution | Complete *(done)* — admin-pool / SysAdmin pool resolution bugfix (21/21 tasks). | [Cognito/_archive/cognito-admin-pool-resolution](Cognito/_archive/cognito-admin-pool-resolution) |
 | Docker local | Local Docker dev environment. | [Docker local](Docker%20local) |
 | test-environment | Test environment / APP_ENV model. | [test-environment](test-environment) |
 | Serverless-applications | SAM / serverless application specs. | [Serverless-applications](Serverless-applications) |

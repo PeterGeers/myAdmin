@@ -140,4 +140,4 @@ For questions or issues related to this migration, contact the development team 
 
 - `frontend/RBAC_MENU_IMPLEMENTATION.md` - Complete RBAC documentation
 - `backend/docs/RBAC_IMPLEMENTATION_SUMMARY.md` - Backend RBAC documentation
-- `.kiro/specs/Common/Cognito/tasks.md` - Cognito implementation tasks
+- `.kiro/specs/Common/Cognito/_archive/tasks.md` - Cognito implementation tasks

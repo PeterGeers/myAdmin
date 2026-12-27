@@ -1,7 +1,13 @@
 # Session Hardening — issues, fixes, background (v3)
 
-> **Backlog candidate, not a spec.** Stays flat in `myBacklog/` until picked up (steering
-> [`40-spec-workflow.md`](../../steering/40-spec-workflow.md) §"Spec tree, areas and status").
+> **ARCHIVED 2026-12-27 — the programme has shipped.** Historical changelog; moved from `myBacklog/`
+> into `myBacklog/_archive/` (steering [`40-spec-workflow.md`](../../../steering/40-spec-workflow.md)
+> §"Spec tree, areas and status").
+>
+> **Shipped:** **A1/A5** → `Common/_archive/app-session-idle` (PR #388) · **A2/A4** →
+> `Common/Cognito/cognito-token-hardening` (ADR 0012; production promote PR #398) · **B2/B4b** →
+> `ZZP/_archive/rittenregistratie-device-intake` + `-device-edge` (PR #378). **§B.3** continues as the
+> still-active spec `Common/flask-mysql-resource-posture`.
 > **v3 is a readability rewrite of v2.3:** **§A** = issues that need a fix, **§B** = solutions + which
 > kind of spec, **§C** = background/provenance. No new analysis; every fact keeps its date and
 > `file:line` refs.

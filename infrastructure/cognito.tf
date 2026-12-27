@@ -155,8 +155,9 @@ resource "aws_cognito_user_pool" "myadmin" {
   #       Not exposed by the Terraform AWS provider; owned by
   #       null_resource.cognito_passkey_post_apply below (set via AWS CLI). Without
   #       ignoring it here, Terraform plans to null it out, reintroducing the
-  #       `RelyingPartyMismatch` passkey bug (see
-  #       .kiro/specs/Common/Cognito/PassKey/findings.md F-002).
+  #       `RelyingPartyMismatch` passkey bug (finding **F-002** — see
+  #       .kiro/specs/Common/Cognito/PassKey/tasks.md §1.4a; note that
+  #       .kiro/specs/**/findings.md are gitignored scratchpads, not durable docs).
   #
   # ignore_changes makes Terraform leave both untouched on refresh/plan/apply while
   # still managing everything else about the pool.
@@ -260,9 +261,9 @@ resource "aws_cognito_user_pool_client" "myadmin_client" {
 #      (myadmin-*.auth.<region>.amazoncognito.com). Because the app registers
 #      passkeys directly (Amplify associateWebAuthnCredential) from its own host,
 #      the browser then throws `RelyingPartyMismatch: Relying party does not match
-#      current domain`. See .kiro/specs/Common/Cognito/PassKey/tasks.md §1.4a and
-#      .kiro/specs/Common/Cognito/PassKey/findings.md F-002. UserVerification=preferred
-#      matches the app's CredentialCreationOptions.
+#      current domain`. See .kiro/specs/Common/Cognito/PassKey/tasks.md §1.4a
+#      (finding **F-002**). UserVerification=preferred matches the app's
+#      CredentialCreationOptions.
 #
 # Both commands are idempotent (set-to-desired-state), so re-running is safe.
 #
@@ -278,9 +279,9 @@ resource "aws_cognito_user_pool_client" "myadmin_client" {
 # re-planned to zero drift). Step 1 below therefore passes BOTH `--lambda-config`
 # and `--auto-verified-attributes` back unchanged.
 # This exact mistake happened once (2026-10-07) and had to be recovered by
-# re-attaching the trigger (see .kiro/specs/Common/Cognito/PassKey/findings.md
-# F-003, and sam/pretokengen/DEPLOY.md "update-user-pool is picky: include
-# settings that must persist"). Therefore step 1 below READS the current
+# re-attaching the trigger (finding **F-003** — see sam/pretokengen/DEPLOY.md
+# "update-user-pool is picky: include settings that must persist"). Therefore
+# step 1 below READS the current
 # LambdaConfig and PASSES IT BACK UNCHANGED in the same call, so the trigger is
 # preserved whether or not SAM/manual has attached it.
 resource "null_resource" "cognito_passkey_post_apply" {

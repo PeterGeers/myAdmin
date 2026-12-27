@@ -1,7 +1,7 @@
 /**
  * Client-level tests for the slug/prefix author methods in membersConfigApi.
  *
- * REGRESSION (findings.md — "Saving the prefix failed" on a 200): the SAM platform envelope is
+ * REGRESSION ("Saving the prefix failed" on a 200 — a Members config#fields finding): the SAM platform envelope is
  * `{ success: true, data: <serviceResult> }` with `success` at the TOP level. `unwrapData` returns
  * only `data` (here `{ version, idempotent_replay }` — NO `success`), so a client method that
  * returned the bare unwrapped value gave the caller `res.success === undefined` → the builder
@@ -38,7 +38,7 @@ beforeEach(() => {
 });
 
 describe('setApplicationFormPrefix', () => {
-  it('surfaces success:true from the platform envelope on a 2xx write (regression: findings.md)', async () => {
+  it('surfaces success:true from the platform envelope on a 2xx write (regression: false failure on a 2xx write)', async () => {
     const res = await setApplicationFormPrefix('hdcn');
     expect(mockPostJson).toHaveBeenCalledWith('/members/application-form/prefix', {
       prefix: 'hdcn',
@@ -59,7 +59,7 @@ describe('setApplicationFormPrefix', () => {
 });
 
 describe('setApplicationFormSlug', () => {
-  it('surfaces success:true from the platform envelope on a 2xx write (regression: findings.md)', async () => {
+  it('surfaces success:true from the platform envelope on a 2xx write (regression: false failure on a 2xx write)', async () => {
     const res = await setApplicationFormSlug('hdcn-aanmelden');
     expect(mockPostJson).toHaveBeenCalledWith('/members/application-form/slug', {
       slug: 'hdcn-aanmelden',

@@ -1,8 +1,8 @@
 # Tasks — Cognito Token Hardening (choice-based auth + session)
 
-**Status**: **In Progress** (scaffolded 2026-12-27; decisions locked, **ADR 0012** Accepted) · ~**5–8 dev-days**
+**Status**: **Complete** — shipped to production 2026-12-27 (PR #398 / #401); **archived** in `Cognito/_archive/` (steering `40`). Scaffolded 2026-12-27, decisions locked (**ADR 0012** Accepted) · ~**5–8 dev-days**
 (**1 day** infra-only path if the factor work is deferred) · **Depends on**: owner sign-off of `design.md` §0
-(blocking) · **Target**: `Common/Cognito/cognito-token-hardening/`
+(blocking) · **Target**: `Common/Cognito/_archive/cognito-token-hardening/` (archived 2026-12-27)
 Per-task REQ mapping is in parentheses. Run commands from the repo root per steering `41`.
 
 > The posture is **not MFA**: **passkey preferred · password transitional fallback · email-OTP recovery · MFA
@@ -166,7 +166,8 @@ Per-task REQ mapping is in parentheses. Run commands from the repo root per stee
       **December 2026** section; the contradicting "change your password" lines in `faq.md`/`.en.md` and
       `zzp/apparaten.md`/`.en.md` were fixed. *Follow-up:* the `first-login` login **screenshot** (which still
       showed the password field) was removed from the page and needs a fresh capture.
-- [x] 7.3 **Backlog changelog updated** — `myBacklog/session-hardening.md` v3.3→v3.22 records the posture
+- [x] 7.3 **Backlog changelog updated** — `myBacklog/_archive/session-hardening.md` (archived 2026-12-27)
+      v3.3→v3.26 records the posture
       revision + every phase (the backlog stays the single source).
 
 ## Phase 8 — CI/CD, verification and release (REQ10 / steering 43)
@@ -187,7 +188,7 @@ Per-task REQ mapping is in parentheses. Run commands from the repo root per stee
       owner); ✅ **shared-device logout purge** (manual smoke — owner). *(No password fallback — it is retired.)*
 - [x] 8.4 **Promoted `test`→`main` (2026-12-27)** via PR **#398** (merge `61cfd4bd`, 18 commits) after the pre-promote
       FTS was green; the `main` push ran `deploy-frontend.yml` (**PRODUCTION**) — **build + deploy success**.
-      **Remaining (owner):** the PROD smoke, then archive this spec per steering `40`.
+      **Archived 2026-12-27** (steering `40`). The owner's PROD smoke remains the last open flywheel item.
 
 > **Prod infrastructure applied ahead of the promote (2026-12-27).** The `cognito.tf` change was applied to the
 > **production** pool (`eu-west-1_Hdp40eWmu`, account `344561557829`) with the reviewed saved plan (1

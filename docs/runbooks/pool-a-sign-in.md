@@ -1,6 +1,6 @@
 # Runbook — Pool A sign-in (passwordless: passkey + email code)
 
-**Owner:** platform · **Spec:** `.kiro/specs/Common/Cognito/cognito-token-hardening/` · **Decision:** ADR 0012
+**Owner:** platform · **Spec:** `.kiro/specs/Common/Cognito/_archive/cognito-token-hardening/` · **Decision:** ADR 0012
 
 Pool A (`myAdmin`, pool id `eu-west-1_Hdp40eWmu`, app client `myAdmin-client`) is **passwordless**.
 Sign-in offers exactly two factors:
