@@ -14,7 +14,7 @@
 | `design.md` | Architecture, contracts, correctness properties, error handling, testing strategy |
 | `tasks.md` | Phased task breakdown with checkboxes and dependencies |
 | `deliverable-1-audit-table.md` | Deliverable #1 — verified fallback inventory (8 instances) |
-| `findings.md` | Source analysis findings (Part A / B / C) |
+| `findings.md` | Source analysis (Part A/B/C) — a **local, gitignored scratchpad**, not tracked; the durable summary is `deliverable-1-audit-table.md` |
 | `fallback-pattern.md` | Original backlog analysis (Parts A, B, C + 7 deliverables) |
 
 ## Deliverables (in priority order)

@@ -2,16 +2,16 @@
 
 **Status:** Ready for Implementation
 **Date:** 2026-03-26
-**Design:** `findings.md`
+**Design:** *(originally a local `findings.md` scratchpad — gitignored and not tracked; the schema below is the durable record)*
 **Data Model Reference:** `.kiro/specs/FIN/Data Model/mutaties_ref_fields.md`
 
 ---
 
 ## Phase 1: Database Schema
 
-- [x] Create `assets` table (see `findings.md` for schema)
+- [x] Create `assets` table (schema: `backend/src/migrations/create_assets_table.sql`)
 - [x] Create migration SQL: `backend/src/migrations/create_assets_table.sql`
-- [x] Add `asset_account` to predefined parameter registry (see `.kiro/specs/FIN/Chart of Accounts Management/Ledger Parameters/findings.md`)
+- [x] Add `asset_account` to predefined parameter registry (the `findings.md` scratchpad it once pointed at was removed; the registry change itself is in `backend/src/`) 
 - [x] Add `"asset_account": true` to chart of accounts JSON templates (`nl.json`, `en.json`) for account 3060
 - [x] Run migration on local Docker DB
 - [x] Run migration on Railway DB

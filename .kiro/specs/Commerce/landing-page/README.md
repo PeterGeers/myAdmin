@@ -14,8 +14,8 @@ Provide each tenant with a configurable, public-facing landing page that promote
 
 ## Related Documents
 
-- Approach document: `.kiro/specs/myBacklog/landingpage-approach.md`
-- Architecture reference: `.kiro/specs/myBacklog/Specification_ Multi-Tenant Landing Page Architecture.md`
+- Approach document: `myBacklog/landingpage-approach.md` *(backlog candidate consumed by this spec — removed at graduation)*
+- Architecture reference: `myBacklog/Specification_ Multi-Tenant Landing Page Architecture.md` *(likewise consumed and removed)*
 
 ## Key Decisions
 

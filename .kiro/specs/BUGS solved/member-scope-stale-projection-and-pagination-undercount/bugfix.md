@@ -28,7 +28,7 @@ planes**, and this spec fixes each as its own bug condition:
   page of N raw rows is scope-shrunk and `page_size` no longer means "returned in-scope rows".
   This is latent even with a correct scope; it only became visible because of Bug 1.
 
-### Confirmed evidence (real production data, read-only — see `.kiro/specs/myBacklog/findings.md`)
+### Confirmed evidence (real production data, read-only — reproduced in `backend/tests/unit/test_projection_sync.py`; the original `myBacklog/findings.md` scratchpad was removed)
 
 - MySQL `user_tenant_scope` (source of truth, h-dcn / MEMBERS): `peter@pgeers.nl` →
   `{"region": ["*"]}`, `updated_at` **2026-10-28 13:22:18** — the Flask save DID land.

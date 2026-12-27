@@ -70,9 +70,9 @@
     ignored at its new path). No stale `scripts/aws` / `scripts/sam/onboarding` refs remain
     outside this spec's own docs.
   - **NOT touched (out of scope):** four OTHER specs still reference old `scripts/aws/...` paths
-    — `myBacklog/backlog.md`, `Members/s5k…/tasks.md` (task 4.3), `Members/s5m…/{design,tasks}.md`,
-    `Members/members-modal…/{bugfix,tasks}.md`. The s5k task 4.3 + backlog are active runbooks
-    pointing at moved runners; flagged for the owner to update separately.
+    — `myBacklog/backlog.md` (that candidate has since been removed), `Members/s5k…/tasks.md`
+    (task 4.3), `Members/s5m…/{design,tasks}.md`, `Members/members-modal…/{bugfix,tasks}.md`. The
+    s5k task 4.3 is an active runbook pointing at moved runners; flagged for the owner to update.
   - _Requirements: R6_
 
 - [x] 8. Finalize the onboarding README/contract and close the loop

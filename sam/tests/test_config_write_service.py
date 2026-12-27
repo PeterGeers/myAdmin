@@ -223,7 +223,7 @@ def test_put_config_uses_injected_version_and_is_monotonic():
     assert v1 < v2  # a later write yields a lexicographically-greater stamp
 
 
-# ── fixed_overrides INPUT ALIAS → canonical overrides (data-loss regression, findings.md) ──
+# ── fixed_overrides INPUT ALIAS → canonical overrides (data-loss regression, Members config#fields) ──
 #
 # The frontend field_overlay object (and the former legacy Flask fields builder) author
 # the fixed-field override map under the key ``fixed_overrides``, while the SAM row's canonical
@@ -1914,6 +1914,7 @@ def test_property2_grandfather_toggle_both_ways_over_real_fixture():
     }
     assert written_b["erelid"].get("allowed") is False
 
+
 # ── Spec 21 (R2.4/R2.6): the authoring seam refuses a vocabulary that cannot address a mailbox ──
 #
 # Why it matters here and not only at load: this is the ONE door a tenant's scope vocabulary enters
@@ -1942,14 +1943,16 @@ def test_property2_grandfather_toggle_both_ways_over_real_fixture():
         ({"key": "region", "values": ["!!!"]}, "yields no valid slug"),
     ],
 )
-def test_put_config_scope_rejects_an_unusable_vocabulary_and_writes_nothing(dim, fragment):
+def test_put_config_scope_rejects_an_unusable_vocabulary_and_writes_nothing(
+    dim, fragment
+):
     repo = FakeWriteRepository()
     with pytest.raises(ConfigWriteValidationError) as exc:
         _service(repo).put_config(_TENANT, "scope", {"dimensions": [dim]})
     message = str(exc.value)
     assert fragment in message
-    assert "region:" in message          # the offending dimension is named
-    assert repo.calls == []               # nothing reaches the repository
+    assert "region:" in message  # the offending dimension is named
+    assert repo.calls == []  # nothing reaches the repository
 
 
 def test_put_config_scope_disabled_dimension_vocabulary_is_exempt():
@@ -2001,6 +2004,7 @@ def test_put_config_scope_accepts_and_round_trips_the_real_hdcn_vocabulary():
     _service(repo).put_config(_TENANT, "scope", {"dimensions": [dim]})
     assert repo.calls[0]["attributes"] == {"dimensions": [dim]}
 
+
 # ── Spec 21 (R5.1/design §8): the reserved `scope_slug` namespace cannot be authored ───────────
 #
 # `scope_slug` is the merge key of the {{scope_slug}} scope-mail variable and its value is DERIVED
@@ -2021,7 +2025,9 @@ def test_put_config_fields_rejects_a_field_named_scope_slug():
 def test_put_config_fields_rejects_a_dotted_scope_slug_field_key():
     # The reserved namespace covers any `scope_slug.<dimension>` form (design §8).
     repo = FakeWriteRepository()
-    body = {"fields": {"scope_slug.region": {"key": "scope_slug.region", "type": "string"}}}
+    body = {
+        "fields": {"scope_slug.region": {"key": "scope_slug.region", "type": "string"}}
+    }
     with pytest.raises(ConfigWriteValidationError):
         _service(repo).put_config(_TENANT, "fields", body)
     assert repo.calls == []
@@ -2046,7 +2052,10 @@ def test_put_config_fields_allows_near_miss_keys():
         }
     }
     _service(repo).put_config(_TENANT, "fields", body)
-    assert set(repo.calls[0]["attributes"]["fields"]) == {"scope_slugged", "my_scope_slug"}
+    assert set(repo.calls[0]["attributes"]["fields"]) == {
+        "scope_slugged",
+        "my_scope_slug",
+    }
 
 
 def test_put_config_fields_still_relabels_and_renames_ordinary_fields():

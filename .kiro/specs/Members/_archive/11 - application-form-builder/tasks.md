@@ -165,8 +165,8 @@
 - [x] 6.1 Accessibility pass over the builder (Chakra `FormControl` label/aria wiring, keyboard
   operreadiness, focus, nl/en `lang`); axe gate in the frontend tests (R9.1 / NFR).
 - [x] 6.2 **Governance:** correct the stale spec-10 D18 assumption — add a note to
-  `.kiro/specs/Members/10 - application-app/findings.md` (or a cross-link) that the authoring
-  counterpart is spec 11 and targets the SAM write path; fix the stale "Flask writes config#*" line in
+  `.kiro/specs/Members/_archive/10 - application-app/findings.md` (a `findings.md` scratchpad; or a
+  cross-link) that the authoring counterpart is spec 11 and targets the SAM write path; fix the stale "Flask writes config#*" line in
   `38-sam-module-field-config.md` "Related" if still present (same change).
 - [x] 6.3 **Docs:** extend the tenant-admin docs with "Configure your application form" (the builder),
   companion to spec 10's applicant + staff-review docs.

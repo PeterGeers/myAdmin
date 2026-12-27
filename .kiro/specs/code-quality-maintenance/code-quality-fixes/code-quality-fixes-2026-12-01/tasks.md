@@ -1188,9 +1188,8 @@ here. "The marker is gone" and "the work is tracked" are two separate claims; bo
 
 **The one item with no owning task:** a *hard* `>800` ceiling — a check that FAILS the build instead
 of reporting. It is deliberately NOT added as a task here: an open task would make this file's
-`Complete` status false. It is filed as a candidate instead:
-`.kiro/specs/myBacklog/code-file-size-ceiling-guard.md` (script + paired test + the two CI steps,
-with the current 0-offender tree as the baseline it pins).
+`Complete` status false. It was filed as a backlog candidate (`myBacklog/code-file-size-ceiling-guard.md`) and has since **shipped**:
+`backend/scripts/check_file_length_ceiling.py`, wired into `pr-gate.yml` and `full-test-suite.yml`.
 
 Machine-readable state: `.config.kiro` carries `"status": "done"` (the two must agree — a `done`
 spec is `Complete`). The physical move to `code-quality-maintenance/_archive/` is the LAST
