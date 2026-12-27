@@ -99,7 +99,7 @@ a phone with no session, needing to write into the same ledger.
 
 - Specs: `.kiro/specs/ZZP/_archive/rittenregistratie-device-edge/` (this exception),
   `.kiro/specs/ZZP/rittenregistratie-device-intake/` (the credential),
-  `.kiro/specs/Common/app-session-idle/` (the idle policy that created the need),
+  `.kiro/specs/Common/_archive/app-session-idle/` (the idle policy that created the need),
   `.kiro/specs/myBacklog/session-hardening.md` (§B.2, A3).
 - Runbooks: `docs/runbooks/zzp-device-tokens.md` (credential) and
   `docs/runbooks/flask-mysql-resource-posture.md` (the process/pool facts behind §7).

@@ -127,7 +127,7 @@ belongs to one module and carries that module's requirements.
 
 | Issue | Spec | Kind | Plane | Size |
 | --- | --- | --- | --- | --- |
-| A1 (+ A2's "log out everywhere") | `Common/app-session-idle` — **spec started** (`.kiro/specs/Common/app-session-idle/`) | **generic** | frontend | 2–4 days, no infra |
+| A1 (+ A2's "log out everywhere") | `Common/app-session-idle` — **shipped 2026-12-27**, archived (`.kiro/specs/Common/_archive/app-session-idle/`) | **generic** | frontend | 2–4 days, no infra |
 | A2 (refresh lifetime, then MFA) | `Common/cognito-token-hardening` | **generic** | `infrastructure/` + identity | plan-first Terraform, then a separate identity project |
 | A3 | `ZZP/rittenregistratie-device-intake` — **spec started 2026-12-10** (`.kiro/specs/ZZP/rittenregistratie-device-intake/`) + consumer `ZZP/rittenregistratie-device-edge` (**B4b, archived 2026-12-27**) | **special (module)** | Flask + frontend + data + ADR | 1–2 weeks |
 | A4 | `Common/flask-mysql-resource-posture` — **spec started 2026-12-10** (`.kiro/specs/Common/flask-mysql-resource-posture/`) | **generic** | backend ops | 1–3 days |
@@ -138,9 +138,12 @@ generic SAM public-pages producer — and only if it is built here.
 
 ### B.1 Fix A1 + A2 — idle logout, hard ceiling, shorter refresh, second factor
 
-> **Status: spec started, Phase 0 locked (2026-12-10).** The client-side half (A1a/A1b/A1c, A5, A2a) is now
-> `.kiro/specs/Common/app-session-idle/` (requirements · design · tasks). Locked values: idle **60 min**,
-> warn **5 min**, hard ceiling **24 h**, check every **15 s**, road route **draft-preserved (not exempt)**.
+> **Status: shipped (2026-12-27) → A1 and A5 are live.** The client-side half (A1a/A1b/A1c, A5, A2a) is
+> `.kiro/specs/Common/_archive/app-session-idle/` (`status: done`, requirements · design · tasks) — landed
+> on `test` as PR #359 (`16b26bf8`), reached production through the combined session-hardening promote
+> (code in PR #385, docs/spec in PR #388; `deploy-frontend.yml` run `52114549809`). Locked values,
+> unchanged: idle **60 min**, warn **5 min**, hard ceiling **24 h**, check every **15 s**, road route
+> **draft-preserved (not exempt)**; production sets no idle env vars and runs the in-code defaults.
 > The Cognito knobs below (**A3** refresh lifetime, **A4** MFA/passkeys) stay here until
 > `Common/cognito-token-hardening` is written.
 
@@ -603,7 +606,8 @@ evidence.
 | 2026-12-10 | v2.2: added the SAM trip-migration impact analysis (scope, effort, risks, cost, options). |
 | 2026-12-10 | v2.3: ZZP→SAM **rejected**; added the measured memory finding (35 pooled connections + 1 GB InnoDB buffer pool, not sessions) and its controls; corrected the "gunicorn workers" claim to the real waitress/4-thread production. |
 | 2026-12-10 | v3: **structure rewrite for readability** — A = issues, B = solutions + which spec (generic vs module), C = background/evidence; 856 → **569** lines; no new analysis. Absorbed and deleted `optional-followups-scalability-logging.md` (pool/recycle → A4 + B.3; logging-to-stdout already implemented in `backend/src/logging_setup.py`; "users consume memory" → refuted in A4). |
-| 2026-12-10 | v3.1: **B.1 graduated** — the client-side half (A1a/A1b/A1c, A5, A2a) became the spec `.kiro/specs/Common/app-session-idle/` (requirements R1–R9, design, tasks; ~3–4 dev-days, frontend only). A3/A4 (refresh lifetime, MFA) remain here for `Common/cognito-token-hardening`. |
+| 2026-12-10 | v3.1: **B.1 graduated** — the client-side half (A1a/A1b/A1c, A5, A2a) became the spec `.kiro/specs/Common/_archive/app-session-idle/` (requirements R1–R9, design, tasks; ~3–4 dev-days, frontend only). A3/A4 (refresh lifetime, MFA) remain here for `Common/cognito-token-hardening`. |
+| 2026-12-27 | v3.2: **B.1 shipped and closed** — `Common/app-session-idle` is live in production (code PR #385, docs/spec PR #388, merge `91e98482`), spec marked `Complete` and archived with `.config.kiro` `status: done`. A1/A5 read "shipped → this spec"; **B2 + B4b** (the paired-device credential, §B.2) likewise shipped and closed the same day after its production smoke. Still open here: A2 (refresh lifetime → `Common/cognito-token-hardening`) and A4 (§B.3). |
 
 ---
 *Sources: code investigation plus **live production measurements** on 2026-12-10 — frontend, backend,
