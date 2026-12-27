@@ -11,7 +11,7 @@ Business rules
 - A token is usable only while ``revoked_at IS NULL`` and ``expires_at > UTC_TIMESTAMP()``.
 - Per-tenant cap of active devices (``zzp_ritten.max_devices``, default 5).
 
-Reference: .kiro/specs/ZZP/rittenregistratie-device-intake/design.md §2–§3
+Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-intake/design.md §2–§3
 """
 
 import hashlib

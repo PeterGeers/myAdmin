@@ -3,7 +3,7 @@
 Covers R1 (credential), R2 (pairing / replace), R3 (revoke, cap).
 The DB is mocked; assertions are on the SQL calls and the returned shapes.
 
-Reference: .kiro/specs/ZZP/rittenregistratie-device-intake/design.md §2–§3
+Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-intake/design.md §2–§3
 """
 
 import hashlib

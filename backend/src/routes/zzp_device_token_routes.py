@@ -10,7 +10,7 @@ Gates match every other ZZP route: ``@cognito_required(["zzp_crud"])`` +
 ``@tenant_required()`` + ``@module_required("ZZP")``. The mint is rate-limited per user;
 the plaintext token is returned once and never logged.
 
-Reference: .kiro/specs/ZZP/rittenregistratie-device-intake/design.md §3
+Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-intake/design.md §3
 """
 
 import logging

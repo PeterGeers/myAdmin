@@ -18,6 +18,11 @@
 > `rittenregistratie-tax-log-redesign`; `rittenregistratie-billing-teardown-completion-fix`
 > finished the code sweep. This area's live requirements are the redesign's. See the banner in
 > [`requirements.md`](requirements.md).
+>
+> **2026-12-27:** the five completed sub-specs that used to live in this folder (quick-entry-gps,
+> rittenregistratie-tax-log-redesign, rittenregistratie-billing-teardown-completion-fix,
+> trip-import-preview-empty-fix, zzp-quick-trip-silent-save-failure) are archived in
+> [`../_archive/`](../_archive/) with `.config.kiro` `status: done`.
 
 ## Context
 

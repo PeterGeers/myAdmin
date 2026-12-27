@@ -5,7 +5,7 @@
  * that is already paired replaces that device (the backend retires the old row), so the
  * panel names the device being replaced before it commits.
  *
- * Reference: .kiro/specs/ZZP/rittenregistratie-device-intake/design.md §4
+ * Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-intake/design.md §4
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
