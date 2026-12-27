@@ -160,6 +160,12 @@ Per-task REQ mapping is in parentheses. Run commands from the repo root per stee
 - [x] 7.2 **Operator/user documentation added (2026-12-27).** New runbook `docs/runbooks/pool-a-sign-in.md`
       (sign-in factors, recovery, config map, troubleshooting); it points at the
       `Common/end-user-documentation/` spec for the broader manual effort.
+- [x] 7.2a **End-user docs updated for passwordless (2026-12-27).** `docs/docs/getting-started/first-login.md`
+      + `.en.md` rewritten (passkey + one-time email code, shared-device option, cross-device "use your phone",
+      passkey revocation via Settings → Passkeys, 24 h session); `changelog.md` + `.en.md` gained a
+      **December 2026** section; the contradicting "change your password" lines in `faq.md`/`.en.md` and
+      `zzp/apparaten.md`/`.en.md` were fixed. *Follow-up:* the `first-login` login **screenshot** (which still
+      showed the password field) was removed from the page and needs a fresh capture.
 - [x] 7.3 **Backlog changelog updated** — `myBacklog/session-hardening.md` v3.3→v3.22 records the posture
       revision + every phase (the backlog stays the single source).
 
@@ -179,8 +185,9 @@ Per-task REQ mapping is in parentheses. Run commands from the repo root per stee
 - [x] 8.3 **TEST verification — done (2026-12-27).** ✅ passkey sign-in; ✅ email-code delivery + offer-passkey
       (owner-confirmed); ✅ refresh lifetime = 1 day (prod config); ✅ **cross-device QR from a phone** (manual smoke —
       owner); ✅ **shared-device logout purge** (manual smoke — owner). *(No password fallback — it is retired.)*
-- [ ] 8.4 **Promote `test`→`main`** as the production gate (backlog §B.4); then run the PROD smoke and archive the
-      spec per steering `40`.
+- [x] 8.4 **Promoted `test`→`main` (2026-12-27)** via PR **#398** (merge `61cfd4bd`, 18 commits) after the pre-promote
+      FTS was green; the `main` push ran `deploy-frontend.yml` (**PRODUCTION**) — **build + deploy success**.
+      **Remaining (owner):** the PROD smoke, then archive this spec per steering `40`.
 
 > **Prod infrastructure applied ahead of the promote (2026-12-27).** The `cognito.tf` change was applied to the
 > **production** pool (`eu-west-1_Hdp40eWmu`, account `344561557829`) with the reviewed saved plan (1

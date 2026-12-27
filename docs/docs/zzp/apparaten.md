@@ -47,8 +47,9 @@ browser. Je doet dit één keer, op het apparaat zelf, terwijl je daar bent inge
 2. Open **ZZP → Rittenregistratie → Dit apparaat koppelen**.
 3. Kies **Intrekken** bij het kwijte apparaat.
 
-Het apparaat werkt vanaf dat moment niet meer. Je hoeft je wachtwoord niet te wijzigen: de koppeling staat
-los van je inloggegevens. Twijfel je of iemand ook je wachtwoord kent, wijzig het dan alsnog.
+Het apparaat werkt vanaf dat moment niet meer. Je hoeft je aanmelding niet te wijzigen: de koppeling staat
+los van je inloggegevens. Twijfel je of iemand toegang heeft tot je account? Kies **Overal uitloggen** en
+trek passkeys die je niet meer vertrouwt in via **Instellingen → Passkeys**.
 
 !!! warning "De sleutel staat op het apparaat"
     De toegangssleutel wordt in de browser van het apparaat bewaard. Wie het apparaat ontgrendeld in handen

@@ -2,6 +2,20 @@
 
 > Overzicht van wijzigingen per versie.
 
+## December 2026
+
+### Nieuw
+
+- **Aanmelden met een passkey** — Inloggen gaat nu met een passkey (vingerafdruk, gezicht of toestel-pincode). Sneller en veiliger dan een wachtwoord, en niets om te onthouden
+- **Eenmalige e-mailcode** — Heb je (nog) geen passkey, of werk je op een ander apparaat? Vraag met **E-mail mij een code** een eenmalige login code aan; daarna kun je direct een passkey aanmaken
+
+### Verbeteringen
+
+- **Het wachtwoord is afgeschaft** — Inloggen met wachtwoord en "wachtwoord vergeten" bestaan niet meer. Je account wordt door je beheerder aangemaakt; je meldt je aan met een passkey of een eenmalige e-mailcode
+- **Kortere sessies** — Een sessie vervalt na 24 uur; daarna meld je je opnieuw aan met je passkey of een e-mailcode
+- **Openbaar of gedeeld apparaat** — Vink dit aan bij het inloggen; het tabblad wordt automatisch uitgelogd zodra je het sluit
+- **Aanmelden op een ander apparaat** — Kies bij de melding **Een telefoon gebruiken** om de aanmelding met je telefoon te bevestigen
+
 ## April 2026
 
 ### Nieuw

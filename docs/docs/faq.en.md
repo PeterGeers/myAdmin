@@ -6,9 +6,9 @@
 
 ### My session expired, what now?
 
-You are signed out automatically after **60 minutes without activity** (a warning appears five minutes beforehand) and once your session is **older than 24 hours**. Sign in again with your username and password: your saved data stays intact. A half-completed trip is cleared on sign-out, so no trip data is left behind on a shared computer. See [Automatic sign-out](getting-started/first-login.md#automatic-sign-out).
+You are signed out automatically after **60 minutes without activity** (a warning appears five minutes beforehand) and once your session is **older than 24 hours**. Sign in again with your passkey or a one-time email code: your saved data stays intact. A half-completed trip is cleared on sign-out, so no trip data is left behind on a shared computer. See [Automatic sign-out](getting-started/first-login.md#automatic-sign-out).
 
-If you did not expect this, or suspect someone else is signed in, choose **Logout → Log out everywhere** and change your password.
+If you did not expect this, or suspect someone else is signed in, choose **Logout → Log out everywhere**, revoke any passkeys you no longer trust via **Settings → Passkeys**, and tell your administrator.
 
 ## Banking
 
