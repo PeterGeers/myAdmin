@@ -185,7 +185,8 @@ describe('Authentication Flow Tests', () => {
         </div>
       );
 
-      expect(screen.getByText('auth:login.signInButton')).toBeInTheDocument();
+      // Passkey-first (task 2.6): with WebAuthn supported, the passkey button is primary.
+      expect(screen.getByText('auth:login.signInWithPasskey')).toBeInTheDocument();
     });
 
     it('should authenticate user after successful login', async () => {

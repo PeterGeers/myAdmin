@@ -107,8 +107,16 @@ Rationale:
       validate` passes. NOTE: the `local-exec` runs the AWS CLI on the apply host, which
       must have the `personal` profile configured.
 - [ ] **If a custom app domain is ever adopted:** the RP ID must change to that host, kept
-      in lockstep with the Cognito callback/logout URLs. Local passkey testing needs
-      `RelyingPartyId=localhost` (per-origin), which the single prod RP ID does not cover.
+      in lockstep with the Cognito callback/logout URLs.
+- [x] **Local passkey testing on the TEST pool — DONE 2026-12-27.** The standing test pool
+      `myAdmin-test` (`eu-west-1_xyrlzfqbl`) was missing both halves of the passkey config: it had **no**
+      `WebAuthnConfiguration` (so the RP ID fell back to the hosted-UI default → `RelyingPartyMismatch` on
+      `localhost:3000/5000`) and `SignInPolicy.AllowedFirstAuthFactors=[PASSWORD]`. Fixed via
+      `set-user-pool-mfa-config --web-authn-configuration 'RelyingPartyId=localhost,UserVerification=preferred'`
+      + `update-user-pool --auto-verified-attributes email --policies 'PasswordPolicy=…,SignInPolicy={AllowedFirstAuthFactors=[PASSWORD,WEB_AUTHN]}' --lambda-config <pretokengen-test>`.
+      The prod RP ID (`petergeers.github.io`) **cannot** cover localhost (per-origin). **TEST-pool config is
+      manual — it is NOT in `infrastructure/` (prod-only root); codify it (test root or documented runbook) as a
+      follow-up so it cannot drift again.**
 
 ### 1.5 Git Commit
 

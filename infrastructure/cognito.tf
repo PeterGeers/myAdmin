@@ -124,7 +124,7 @@ resource "aws_cognito_user_pool" "myadmin" {
   # NOTE: advanced_security_mode = "ENFORCED" was removed because it requires
   # Cognito Plus tier. If passkeys/WebAuthn are needed later, upgrade the tier first.
 
-  # NOTE: SignInPolicy.AllowedFirstAuthFactors (PASSWORD + WEB_AUTHN) and the
+  # NOTE: SignInPolicy.AllowedFirstAuthFactors (PASSWORD + WEB_AUTHN + EMAIL_OTP) and the
   # WebAuthn RelyingPartyId are not supported by the Terraform AWS provider yet.
   # They are asserted via AWS CLI after apply by the
   # null_resource.cognito_passkey_post_apply below (idempotent, re-runs on every
@@ -209,7 +209,8 @@ resource "aws_cognito_user_pool_client" "myadmin_client" {
   supported_identity_providers = ["COGNITO"]
 
   # Token validity
-  refresh_token_validity = 30
+  # ADR 0012 / Common/cognito-token-hardening: refresh shortened 30 d → 1 d (bounds a stolen token).
+  refresh_token_validity = 1
   access_token_validity  = 60
   id_token_validity      = 60
 
@@ -251,8 +252,8 @@ resource "aws_cognito_user_pool_client" "myadmin_client" {
 # apply` and whenever the pool, app client, or the RP ID input changes, so they
 # can no longer silently revert:
 #
-#   1. SignInPolicy.AllowedFirstAuthFactors = [PASSWORD, WEB_AUTHN]
-#      Enables choice-based sign-in (password + passkey).
+#   1. SignInPolicy.AllowedFirstAuthFactors = [PASSWORD, WEB_AUTHN, EMAIL_OTP]
+#      Enables choice-based sign-in (password + passkey + email OTP).
 #
 #   2. WebAuthn RelyingPartyId = var.passkey_relying_party_id
 #      Without this, Cognito defaults the RP ID to the hosted-UI domain
@@ -284,7 +285,8 @@ resource "null_resource" "cognito_passkey_post_apply" {
     cli_profile    = var.cognito_cli_profile
     aws_region     = var.aws_region
     # bump to force a re-apply of the CLI steps without other changes
-    script_version = "2"
+    # 3 — add EMAIL_OTP to AllowedFirstAuthFactors (spec 5.1, email-code sign-in)
+    script_version = "3"
   }
 
   provisioner "local-exec" {
@@ -308,11 +310,11 @@ resource "null_resource" "cognito_passkey_post_apply" {
       fi
       echo "Preserving LambdaConfig: $CURRENT_LAMBDA_CONFIG"
 
-      # 1) Choice-based first-auth factors (password + passkey).
+      # 1) Choice-based first-auth factors (password + passkey + email OTP).
       #    MUST pass --lambda-config too, or update-user-pool blanks the trigger.
       aws cognito-idp update-user-pool \
         --user-pool-id "$POOL_ID" \
-        --policies 'SignInPolicy={AllowedFirstAuthFactors=[PASSWORD,WEB_AUTHN]}' \
+        --policies 'SignInPolicy={AllowedFirstAuthFactors=[PASSWORD,WEB_AUTHN,EMAIL_OTP]}' \
         --lambda-config "$CURRENT_LAMBDA_CONFIG" \
         --profile "$PROFILE" \
         --region "$REGION"

@@ -88,6 +88,32 @@ export async function signInWithPasskey(email: string) {
 }
 
 /**
+ * Begin passwordless sign-in with an email one-time code (Cognito USER_AUTH,
+ * EMAIL_OTP first factor) — spec tasks 5.1/5.2. Cognito emails the code; complete
+ * the sign-in with `confirmEmailCode(code)`.
+ *
+ * @param email - User's email address
+ * @returns Sign-in result (nextStep CONFIRM_SIGN_IN_WITH_EMAIL_CODE)
+ */
+export async function signInWithEmailCode(email: string) {
+  const normalizedEmail = email.trim().toLowerCase();
+  return signIn({
+    username: normalizedEmail,
+    options: { authFlowType: 'USER_AUTH', preferredChallenge: 'EMAIL_OTP' },
+  });
+}
+
+/**
+ * Complete an email-code (EMAIL_OTP) sign-in with the code from the email.
+ *
+ * @param code - The one-time code Cognito emailed
+ * @returns Confirm sign-in result
+ */
+export async function confirmEmailCode(code: string) {
+  return confirmSignIn({ challengeResponse: code.trim() });
+}
+
+/**
  * Sign in using email and password via Cognito USER_SRP_AUTH flow.
  * 
  * Clears any stale Amplify sign-in state before attempting login.
