@@ -394,23 +394,28 @@
 
 ## Phase 9 railway deplyment moved to the end
 
-## Phase 10 (Future): Advanced Time Tracking Input Methods
+## Phase 10 — Intentionally NOT implemented (owner decision, 2026-12-27): Advanced Time Tracking Input Methods
 
 > Estimated: 3–5 days | Dependencies: Phase 5 | Reqs: 11.12, 11.13
+>
+> **Never built and not planned.** Client timesheet import (PDF/Excel) and calendar import (iCal/ICS)
+> were considered and deliberately dropped; only Phase 5's **manual** time tracking exists (no
+> `/api/zzp/time-entries/import-timesheet` route, no `import_timesheet` service method). The tasks are
+> kept below as a record of what was considered, marked `❌` rather than left open.
 
 ### 10.1 Client Timesheet Import (Phase 2 of Req 11)
 
-- [ ] Add `POST /api/zzp/time-entries/import-timesheet` endpoint
-- [ ] Support PDF and Excel upload, parse into time entry records
-- [ ] Link imported entries to corresponding contact
-- [ ] UI: upload button on time tracking page with file picker and mapping preview
+- ❌ Add `POST /api/zzp/time-entries/import-timesheet` endpoint
+- ❌ Support PDF and Excel upload, parse into time entry records
+- ❌ Link imported entries to corresponding contact
+- ❌ UI: upload button on time tracking page with file picker and mapping preview
 
 ### 10.2 Calendar Import (Phase 3 of Req 11)
 
-- [ ] Support iCal/ICS format import from Google Calendar / Apple Calendar
-- [ ] Convert selected calendar events into time entries
-- [ ] Map calendar entries to contacts and products/services
-- [ ] UI: calendar import wizard with event selection and mapping
+- ❌ Support iCal/ICS format import from Google Calendar / Apple Calendar
+- ❌ Convert selected calendar events into time entries
+- ❌ Map calendar entries to contacts and products/services
+- ❌ UI: calendar import wizard with event selection and mapping
 
 ---
 
@@ -803,14 +808,14 @@ Run these SQL scripts against Railway MySQL **in order** after merging to main:
 - [x] 17.3.2 Run `backend/sql/phase_zzp_revenue_account.sql` — adds `revenue_account` column to `invoices` table
 - [x] 17.3.3 Run `backend/sql/phase_zzp_revenue_ledger_rename.sql` — migrates `zzp_invoice_ledger` flags on revenue accounts (8xxx) to `zzp_revenue_ledger`, cleans up incorrect flags
 - [x] 17.3.4 Run `backend/sql/phase_zzp_branding_migration.sql` — copies `branding` namespace params to `zzp_branding` and `str_branding` namespaces (safe to rerun: uses INSERT IGNORE)
-- [ ] 17.3.5 After verifying branding migration: uncomment and run the `DELETE FROM parameters WHERE namespace = 'branding'` cleanup in `phase_zzp_branding_migration.sql`
+- ❌ 17.3.5 **Intentionally NOT implemented** (owner decision, 2026-12-27): the old `branding`-namespace cleanup (`DELETE FROM parameters WHERE namespace = 'branding'`) was never run and will not be — the legacy rows are left in place. Production still holds 2 `branding` rows beside the migrated `zzp_branding` (19) and `str_branding` (8) ones (measured 2026-12-27).
 
 ### 17.4 Railway Verification
 
 - [x] 17.4.1 Verify all 7 tables + 1 view exist: `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('contacts','contact_emails','products','invoices','invoice_lines','invoice_number_sequences','time_entries')`
 - [x] 17.4.2 Verify `revenue_account` column on invoices: `SHOW COLUMNS FROM invoices LIKE 'revenue_account'`
 - [x] 17.4.3 Verify ZZP module seed: `SELECT * FROM tenant_modules WHERE module_name = 'ZZP'`
-- [] 17.4.4 Verify branding migration: `SELECT namespace, COUNT(*) FROM parameters WHERE namespace IN ('zzp_branding','str_branding') GROUP BY namespace`
+- [x] 17.4.4 Verify branding migration: `SELECT namespace, COUNT(*) FROM parameters WHERE namespace IN ('zzp_branding','str_branding') GROUP BY namespace` — **verified 2026-12-27 on production:** `zzp_branding` 19 rows, `str_branding` 8 rows (the legacy `branding` namespace keeps 2 rows by decision, see 17.3.5)
 - [x] 17.4.5 Verify ledger parameters: `SELECT Account, parameters FROM rekeningschema WHERE JSON_EXTRACT(parameters, '$.zzp_revenue_ledger') = true`
 
 ### 17.5 Production Smoke Test
