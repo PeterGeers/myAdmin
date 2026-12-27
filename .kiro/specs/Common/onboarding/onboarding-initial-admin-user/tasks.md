@@ -178,6 +178,6 @@ this spec **vestigial**: a brand-new user no longer needs a temp password to get
 **Dependency:** the email-code login must be live on the pool (native `EMAIL_OTP` in
 `SignInPolicy.AllowedFirstAuthFactors`) — shipped by `Common/cognito-token-hardening` (Phase 5).
 
-_Cross-refs: ADR 0012 amendment; `.kiro/specs/Common/Cognito/cognito-token-hardening/` (R7, tasks 5.x / 2.7);
+_Cross-refs: ADR 0012 amendment; `.kiro/specs/Common/Cognito/_archive/cognito-token-hardening/` (R7, tasks 5.x / 2.7);
 `backend/src/services/tenant_provisioning_admin_user.py`._
 

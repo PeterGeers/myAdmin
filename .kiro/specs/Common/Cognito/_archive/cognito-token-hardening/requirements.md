@@ -1,6 +1,6 @@
 # Requirements Document — Cognito Token Hardening (choice-based auth + session)
 
-**Status**: **In Progress** (scaffolded 2026-12-27; decisions locked, **ADR 0012** Accepted) — implementing
+**Status**: **Complete** — shipped to production 2026-12-27 (PR #398 / #401); **archived**. Scaffolded 2026-12-27; decisions locked, **ADR 0012** Accepted — implemented
 · **Area**: `Common/Cognito/` · **Kind**: generic (platform-wide, every surface)
 **Source**: `.kiro/specs/myBacklog/_archive/session-hardening.md` (archived 2026-12-27) — issue **A2** (persisted credential is a bearer
 secret) + the **A4** MFA/passkey item, solutions **A3** (refresh lifetime) + **A4**. The spec name is the one

@@ -1,6 +1,6 @@
 # Design — Cognito Token Hardening (choice-based auth + session)
 
-**Status**: **In Progress** · **Implements**: `requirements.md` R1–R10 · **Area**: `Common/Cognito/`
+**Status**: **Complete** (shipped to production 2026-12-27; archived) · **Implements**: `requirements.md` R1–R10 · **Area**: `Common/Cognito/`
 · **Phase 0 decided (§0) — recorded in ADR 0012** (`docs/decisions/0012-pool-a-choice-based-auth-passkey-preferred.md`)
 · **Source**: `.kiro/specs/myBacklog/_archive/session-hardening.md` (A2/A4, §B.1, §B.4) + the 2026-12-27 scope-drift review.
 

@@ -9,7 +9,7 @@
 > **Superseded-in-part (2026-12-27):** Decision 1.1 below — "Disable MFA to enable passkeys" — is now recorded,
 > re-framed and extended by **ADR 0012**
 > (`docs/decisions/0012-pool-a-choice-based-auth-passkey-preferred.md`) and the spec
-> `.kiro/specs/Common/Cognito/cognito-token-hardening/`. MFA remains `OFF`; the choice-based factor policy
+> `.kiro/specs/Common/Cognito/_archive/cognito-token-hardening/`. MFA remains `OFF`; the choice-based factor policy
 > (passkey preferred · password transitional · email+code bootstrap/recovery) is added. The decision text below
 > is kept for history.
 
