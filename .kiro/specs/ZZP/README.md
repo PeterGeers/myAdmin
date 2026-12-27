@@ -80,7 +80,7 @@ Beyond the root ZZP module spec documented above, this area contains sub-specs:
 
 | Spec | Status | Description | Link |
 | --- | --- | --- | --- |
-| rittenregistratie | active | Trip/mileage registration — **the area's root spec** (its own files sit at the top of this folder). | [rittenregistratie](rittenregistratie) |
+| rittenregistratie | active | Trip/mileage registration sub-spec of the ZZP module spec (the module spec itself is the top-level `requirements.md` / `design.md` / `tasks.md` of this folder). Its 19 tasks are done, but its requirements/design are still **live and amended** (billing removed by the tax-log redesign; R11 AC 7/9 amended by B4b) and 34 files cite it as their design reference — so it stays live rather than archived. | [rittenregistratie](rittenregistratie) |
 | zzp-invoice-pdf-preview | Complete *(done)* | Invoice PDF preview for ZZP. | [_archive/zzp-invoice-pdf-preview](_archive/zzp-invoice-pdf-preview) |
 | debtors-overdue-reconciliation-fix | Complete *(done)* | Overdue-debtor reconciliation fix (ledger-balance-driven debtors). | [_archive/debtors-overdue-reconciliation-fix](_archive/debtors-overdue-reconciliation-fix) |
 | rittenregistratie-device-intake | Complete *(done)* | **B2**: device pairing — hashed per-vehicle token, pairing panel, revoke (session-hardening §B.2). Shipped in the combined promote (PR #378); production pairing smoke 2026-12-23. | [_archive/rittenregistratie-device-intake](_archive/rittenregistratie-device-intake) |
