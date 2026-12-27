@@ -2,7 +2,7 @@
 
 **Status**: **In Progress** · **Implements**: `requirements.md` R1–R10 · **Area**: `Common/Cognito/`
 · **Phase 0 decided (§0) — recorded in ADR 0012** (`docs/decisions/0012-pool-a-choice-based-auth-passkey-preferred.md`)
-· **Source**: `.kiro/specs/myBacklog/session-hardening.md` (A2/A4, §B.1, §B.4) + the 2026-12-27 scope-drift review.
+· **Source**: `.kiro/specs/myBacklog/_archive/session-hardening.md` (A2/A4, §B.1, §B.4) + the 2026-12-27 scope-drift review.
 
 ## 0. Decisions (Phase 0)
 
@@ -78,7 +78,7 @@ This is what a small, privileged workforce/admin app should do; it needs **no pe
 | **Infrastructure** | `infrastructure/cognito.tf` | `refresh_token_validity` (:212-214) → D0.2. Add `EMAIL_OTP` to `SignInPolicy.AllowedFirstAuthFactors` (:315, CLI post-apply) **only** for recovery (R7). Keep `mfa_configuration = "OFF"`. `advanced_security_mode`/Plus only if D0.4 changes. Plan-first, TEST→PROD. |
 | **Frontend** | `frontend/src/pages/Login.tsx`, `AuthContext.tsx`, `authService.ts`, `locales/{nl,en}/auth.json` | passkey **autofill** (conditional mediation) + "use your phone" hint (R4/R5); email-OTP recovery view (R7); shared-device mode + storage choice (R6). No change to the passkey helpers. |
 | **Backend (admin)** | `backend/src/` admin/tenant-admin routes | only if R7's admin-reset path needs an action. No change to the JWT-verification hot path (steering `22`). |
-| **Docs / governance** | `docs/decisions/0012-*.md`, `PassKey/passkey-implementation.md`, steering `21`/`22`, `myBacklog/session-hardening.md` | always (R9). |
+| **Docs / governance** | `docs/decisions/0012-*.md`, `PassKey/passkey-implementation.md`, steering `21`/`22`, `myBacklog/_archive/session-hardening.md` | always (R9). |
 | **CI/CD** | Terraform through the OIDC pipeline; promote `test`→`main` | always (R10). |
 
 ## 4. Contracts

@@ -166,7 +166,8 @@ Per-task REQ mapping is in parentheses. Run commands from the repo root per stee
       **December 2026** section; the contradicting "change your password" lines in `faq.md`/`.en.md` and
       `zzp/apparaten.md`/`.en.md` were fixed. *Follow-up:* the `first-login` login **screenshot** (which still
       showed the password field) was removed from the page and needs a fresh capture.
-- [x] 7.3 **Backlog changelog updated** — `myBacklog/session-hardening.md` v3.3→v3.22 records the posture
+- [x] 7.3 **Backlog changelog updated** — `myBacklog/_archive/session-hardening.md` (archived 2026-12-27)
+      v3.3→v3.26 records the posture
       revision + every phase (the backlog stays the single source).
 
 ## Phase 8 — CI/CD, verification and release (REQ10 / steering 43)
