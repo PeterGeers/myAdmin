@@ -72,9 +72,11 @@ Rationale:
 > passkeys directly (Amplify `associateWebAuthnCredential`) from
 > `https://petergeers.github.io/myAdmin/` — NOT from the hosted UI — the browser then
 > throws `RelyingPartyMismatch: Relying party does not match current domain`.
-> This is the recurring passkey failure (see `h-dcn_cognito_request.md` §2 "Dynamic RP
-> ID based on environment", and `findings.md` F-002). It silently reverts whenever
-> the pool MFA/WebAuthn config is touched, so treat it as a required post-apply step.
+> This is the recurring passkey failure (finding **F-002**; see
+> `h-dcn_cognito_request.md` §2 "Dynamic RP ID based on environment"). It silently
+> reverts whenever the pool MFA/WebAuthn config is touched, so treat it as a required
+> post-apply step. *(`findings.md` files are gitignored scratchpads — the durable record
+> is this task plus the comments in `infrastructure/cognito.tf`.)*
 
 - [x] Set the WebAuthn RP ID to the app's serving host (`petergeers.github.io` — the full
       host; it CANNOT be `github.io`, which is a Public Suffix List entry browsers reject):

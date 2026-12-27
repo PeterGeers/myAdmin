@@ -24,3 +24,10 @@ choice-based sign-in posture (**ADR 0012**).
 - Sign-in posture, factors and recovery: `docs/runbooks/pool-a-sign-in.md` (ADR 0012).
 - Pool A claims / audience: steering `21-identity.md`.
 - Pool facts (ids, accounts, triggers): steering `23-aws-accounts.md` and `infrastructure/cognito.tf`.
+
+## Note on `findings.md`
+
+`.kiro/specs/**/findings.md` files are **gitignored scratchpads** (`.gitignore`) — not durable.
+Anything worth keeping must be relocated into the spec docs: the passkey **F-002/F-003**
+findings now live in `PassKey/tasks.md` (§1.4a) and `sam/pretokengen/DEPLOY.md`, and the
+`infrastructure/cognito.tf` comments point there rather than at a findings file.
