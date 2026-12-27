@@ -9,8 +9,6 @@
 ## Supporting Files
 
 - **design-parameter-enhancements.md** — Design addendum for Phases 11–16 (Reqs 16–22)
-- **zzp ideas.md** — Original brainstorm (Dutch) covering all ZZP administration needs
-- **comments.md** — Review comments and open questions
 
 ## Status
 
