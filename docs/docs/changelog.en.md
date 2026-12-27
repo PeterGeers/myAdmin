@@ -2,6 +2,20 @@
 
 > Overview of changes per version.
 
+## December 2026
+
+### New
+
+- **Sign in with a passkey** — Signing in now uses a passkey (fingerprint, face or device PIN). Faster and safer than a password, and nothing to remember
+- **One-time code by email** — No passkey (yet), or on another device? Choose **"Email me a code"** to request a one-time login code; you can then create a passkey straight away
+
+### Improvements
+
+- **The password is retired** — Password sign-in and "forgot password" are gone. Your account is created by your administrator; you sign in with a passkey or a one-time email code
+- **Shorter sessions** — A session expires after 24 hours; you then sign in again with your passkey or an email code
+- **Public or shared device** — Tick this when signing in; the tab is logged out automatically when you close it
+- **Signing in on another device** — Choose **"Use a phone"** in the prompt to confirm the sign-in with your phone
+
 ## April 2026
 
 ### New
