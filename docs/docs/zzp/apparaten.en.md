@@ -46,8 +46,9 @@ itself, while you are logged in there.
 2. Open **ZZP → Rittenregistratie → Dit apparaat koppelen**.
 3. Choose **Revoke** for the lost device.
 
-The device stops working from that moment. You do not need to change your password: the pairing is
-separate from your credentials. If you suspect someone also knows your password, change it anyway.
+The device stops working from that moment. You do not need to change how you sign in: the pairing is
+separate from your credentials. If you suspect someone else has access to your account, choose
+**Log out everywhere** and revoke any passkeys you no longer trust via **Settings → Passkeys**.
 
 !!! warning "The key lives on the device"
     The access key is kept in the device's browser. Anyone who gets the device unlocked can read it.

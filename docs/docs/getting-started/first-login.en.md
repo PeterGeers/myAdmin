@@ -4,27 +4,42 @@
 
 ## Overview
 
-myAdmin uses AWS Cognito for authentication. You'll receive login credentials from your administrator and can get started right away.
+myAdmin uses AWS Cognito for authentication. Your account is created by your administrator. You sign in with a **passkey** (fingerprint, face or device PIN) or a **one-time code by email** — there is no password.
 
 ## What You'll Need
 
 - A modern web browser (Chrome, Firefox, Edge, or Safari)
-- Your username and password (received from your administrator)
+- The email address your account was created with
+- (Recommended) a device that supports passkeys: fingerprint, face or device PIN
 
 ## Step by Step
 
 ### 1. Open myAdmin
 
-Go to the URL provided by your administrator. You'll see the login screen.
+Go to the URL provided by your administrator. You'll see the login screen with an **email field** and the **"Sign in with Passkey"** button.
 
-![Login screen](../assets/images/getting-started/login.png){ width="400" }
+### 2. Sign in
 
-### 2. Log in
+Enter your **email address** and choose how to sign in.
 
-Enter your username and password and click **Log in**.
+**With a passkey (recommended)**
+
+Click **Sign in with Passkey** and confirm with your fingerprint, face or device PIN.
+
+**With a one-time code by email**
+
+No passkey (yet), or on another device? Choose the **"Email me a code"** link below the button. You'll receive a one-time code in your inbox; enter it on the **"Enter your code"** screen.
 
 !!! info
-On your first login, you may be asked to change your password. Choose a strong password you can remember.
+After signing in with a code, myAdmin asks: **"Add a passkey to this device?"** Choose **"Create passkey"** — from then on you sign in with your fingerprint, face or PIN. You can also add one later via **Settings → Passkeys**.
+
+**Public or shared device**
+
+Using a computer you share or that isn't yours? Tick **"Public or shared device"**. The tab is logged out automatically when you close it.
+
+**Signing in on another device**
+
+No passkey on this device? Choose **"Use a phone"** in the prompt and confirm the sign-in with your phone.
 
 ### 3. Navigation
 
@@ -68,12 +83,13 @@ Lost your device, or suspect someone else is signed in?
 Every session on all your devices is ended. Choose **This device** if you only want to sign out here.
 
 !!! warning "What automatic sign-out does not do"
-    Signing out ends your sessions, but it cannot undo a login token that has already been stolen. If you suspect your credentials were compromised, choose **Log out everywhere**, change your password and tell your administrator. The activity timestamp kept in your browser can be altered by anyone with access to that browser: it is a hygiene measure, not a security boundary.
+    Signing out ends your sessions, but it cannot undo a login token that has already been stolen. If you suspect someone else has access, choose **Log out everywhere**, revoke any passkeys you no longer trust via **Settings → Passkeys**, and tell your administrator. The activity timestamp kept in your browser can be altered by anyone with access to that browser: it is a hygiene measure, not a security boundary.
 
 ## Tips
 
 - Use the **search function** in the menu to quickly navigate to a module
 - Click the :material-help-circle: icon in the top-right of any page for contextual help
+- No passkey on this device? Choose **"Email me a code"** on the login screen, then create a passkey
 - After 60 minutes without activity you are signed out automatically — see [Automatic sign-out](#automatic-sign-out)
 
 ## Next step
@@ -82,9 +98,11 @@ Now that you're logged in, set up your modules: [Setting Up Modules](onboarding.
 
 ## Troubleshooting
 
-| Problem            | Cause                    | Solution                                               |
-| ------------------ | ------------------------ | ------------------------------------------------------ |
-| Can't log in       | Wrong password           | Use "Forgot password" or contact your administrator    |
-| Page won't load    | Network issue            | Check your internet connection and refresh the page    |
-| No modules visible | Insufficient permissions | Contact your administrator for the correct permissions |
-| Signed out unexpectedly | 60 minutes idle, or the session is older than 24 hours | Sign in again. A half-completed trip is cleared on sign-out, so enter it again |
+| Problem                  | Cause                    | Solution                                                                       |
+| ------------------------ | ------------------------ | ------------------------------------------------------------------------------ |
+| No passkey on this device | No passkey created here yet | Choose **"Email me a code"**, sign in, then choose **"Create passkey"**        |
+| Can't sign in            | Code expired or entered incorrectly | Request a new code; check your email address (and your spam folder)    |
+| Passkey sign-in failed   | The passkey belongs to another account or was revoked | Sign in with an email code and create a new passkey on this device |
+| Page won't load          | Network issue            | Check your internet connection and refresh the page                            |
+| No modules visible       | Insufficient permissions | Contact your administrator for the correct permissions                       |
+| Signed out unexpectedly  | 60 minutes idle, or the session is older than 24 hours | Sign in again. A half-completed trip is cleared on sign-out, so enter it again |

@@ -6,9 +6,9 @@
 
 ### Mijn sessie is verlopen, wat nu?
 
-Je wordt automatisch uitgelogd na **60 minuten zonder activiteit** (vijf minuten van tevoren zie je een melding) en zodra je sessie **ouder is dan 24 uur**. Log opnieuw in met je gebruikersnaam en wachtwoord: je opgeslagen gegevens blijven intact. Een half ingevulde rit wordt bij het uitloggen wel gewist, zodat er geen ritgegevens op een gedeelde computer achterblijven. Zie [Automatisch uitloggen](getting-started/first-login.md#automatisch-uitloggen).
+Je wordt automatisch uitgelogd na **60 minuten zonder activiteit** (vijf minuten van tevoren zie je een melding) en zodra je sessie **ouder is dan 24 uur**. Log opnieuw in met je passkey of een eenmalige e-mailcode: je opgeslagen gegevens blijven intact. Een half ingevulde rit wordt bij het uitloggen wel gewist, zodat er geen ritgegevens op een gedeelde computer achterblijven. Zie [Automatisch uitloggen](getting-started/first-login.md#automatisch-uitloggen).
 
-Verwachtte je dit niet, of vermoed je dat iemand anders is ingelogd? Kies **Logout → Overal uitloggen** en wijzig je wachtwoord.
+Verwachtte je dit niet, of vermoed je dat iemand anders is ingelogd? Kies **Logout → Overal uitloggen**, trek passkeys die je niet meer vertrouwt in via **Instellingen → Passkeys** en meld het bij je beheerder.
 
 ## Bankzaken
 

@@ -160,6 +160,12 @@ Per-task REQ mapping is in parentheses. Run commands from the repo root per stee
 - [x] 7.2 **Operator/user documentation added (2026-12-27).** New runbook `docs/runbooks/pool-a-sign-in.md`
       (sign-in factors, recovery, config map, troubleshooting); it points at the
       `Common/end-user-documentation/` spec for the broader manual effort.
+- [x] 7.2a **End-user docs updated for passwordless (2026-12-27).** `docs/docs/getting-started/first-login.md`
+      + `.en.md` rewritten (passkey + one-time email code, shared-device option, cross-device "use your phone",
+      passkey revocation via Settings → Passkeys, 24 h session); `changelog.md` + `.en.md` gained a
+      **December 2026** section; the contradicting "change your password" lines in `faq.md`/`.en.md` and
+      `zzp/apparaten.md`/`.en.md` were fixed. *Follow-up:* the `first-login` login **screenshot** (which still
+      showed the password field) was removed from the page and needs a fresh capture.
 - [x] 7.3 **Backlog changelog updated** — `myBacklog/session-hardening.md` v3.3→v3.22 records the posture
       revision + every phase (the backlog stays the single source).
 
