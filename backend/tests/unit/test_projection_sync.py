@@ -2422,7 +2422,7 @@ def test_delete_config_views_residue_is_tenant_scoped(sam_module):
 # ["Utrecht"] → the advance assertion FAILS (symptom-1 reproduced).
 # ═══════════════════════════════════════════════════════════════════════════════════════
 
-# The confirmed production coordinates (findings.md / bugfix.md "Confirmed evidence").
+# The confirmed production coordinates (bugfix.md "Confirmed evidence").
 _BUG1_TENANT = "h-dcn"
 _BUG1_USER = "peter@pgeers.nl"
 _BUG1_DIMENSION = "region"

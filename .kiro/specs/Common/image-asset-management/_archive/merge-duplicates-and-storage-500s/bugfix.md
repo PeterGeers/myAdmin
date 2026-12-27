@@ -6,7 +6,7 @@ Two independent endpoints in the tenant-administration / manage-assets area of t
 backend plane return `500 INTERNAL SERVER ERROR`. Both routes deliberately swallow the real
 exception through `routes.error_responses.error_response` (generic client message + `error_id`,
 full stack logged server-side), so the client sees only a generic message and the true cause is
-not visible in the response. The bug report (`.kiro/specs/myBacklog/findings.md`) captured two
+not visible in the response. The original bug report (a `myBacklog/findings.md` scratchpad, since removed) captured two
 `error_id`s but no server logs are available for them, so each underlying exception must be
 established by code inspection and, where useful, by reflecting on the resolved DB schema.
 

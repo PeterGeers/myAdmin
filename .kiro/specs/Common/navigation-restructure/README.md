@@ -14,7 +14,7 @@ Reorganize the FIN and ZZP module navigation from flat button lists into logical
 
 ## Related Documents
 
-- `.kiro/specs/myBacklog/findings.md` — Original discussion and design decisions
+- Original discussion and design decisions came from a `myBacklog/findings.md` scratchpad (gitignored, since removed); the durable record is this spec.
 - `frontend/src/App.tsx` — Current navigation rendering
 - `frontend/src/components/BankingProcessor.tsx` — Current tabs being split out
 

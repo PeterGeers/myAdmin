@@ -3,7 +3,7 @@
 **Location**: `.kiro/specs/Common/Frameworks/fallback-patterns/`
 **Status**: Complete
 **Origin**: Backlog item `myBacklog/fallback-pattern.md` → moved here; consolidation of fallbacks
-**Related**: `design.md`, `tasks.md`, `deliverable-1-audit-table.md`, `findings.md`, `fallback-pattern.md`
+**Related**: `design.md`, `tasks.md`, `deliverable-1-audit-table.md`, `fallback-pattern.md` (plus the local, gitignored `findings.md` scratchpad)
 
 ## Overview
 

@@ -222,7 +222,7 @@ def test_partial_groups_save_must_not_truncate_catalog(seeded_config_fields_tabl
 # from occurrence 3 is not a field-count drop but FIELD ORPHANING: when the partial GROUPS save
 # truncated the catalog (tripwire 1), every field whose `functional_group` pointed at a now-vanished
 # group was orphaned — the "most groups say they have no fields, labels gone" symptom in
-# `root-cause-analysis.md`/`findings.md`. Tripwire 2 asserts the field-grouping invariant (no field
+# `root-cause-analysis.md`. Tripwire 2 asserts the field-grouping invariant (no field
 # orphaned, every field's resolved group stays in the catalog) over the SAME partial-groups edit.
 # RED on the old path; GREEN under Phase 2's per-path write, which never truncates the catalog and
 # so never orphans a field.
