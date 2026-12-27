@@ -165,7 +165,7 @@ cd backend
 - [x] 3. Implement role extraction from `cognito:groups`
 - [x] 4. Create authentication decorator
 
-**Reference**: See `.kiro/specs/Common/Cognito/implementation-guide.md` section "Backend Implementation"
+**Reference**: See `.kiro/specs/Common/Cognito/_archive/implementation-guide.md` section "Backend Implementation"
 
 - [x] **Key Functions to Implement**:
 
@@ -344,7 +344,7 @@ const awsconfig = {
 3. Implement role extraction
 4. Create API service with authentication
 
-**Reference**: See `.kiro/specs/Common/Cognito/implementation-guide.md` section "Frontend Implementation"
+**Reference**: See `.kiro/specs/Common/Cognito/_archive/implementation-guide.md` section "Frontend Implementation"
 
 **Key Functions**:
 ```typescript

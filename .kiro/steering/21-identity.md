@@ -23,7 +23,8 @@ app or tenant.
     Plus → Essentials). **Plus is now optional** — for risk-based threat protection only.
   - Sign-in is **choice-based**: **passkey preferred**, **password a transitional fallback**,
     **email + code for bootstrap/recovery**; **MFA is `OFF`** (a passkey is itself the second
-    factor). Decision: **ADR 0012** / `.kiro/specs/Common/Cognito/cognito-token-hardening/`.
+    factor). Decision: **ADR 0012** / `.kiro/specs/Common/Cognito/_archive/cognito-token-hardening/`
+    (spec complete; archived 2026-12-27).
   - **"Pool A" is an audience-role label, not the pool's name.** It is the existing
     Cognito pool **named `myAdmin`** — pool id `eu-west-1_Hdp40eWmu` (see
     `23-aws-accounts.md` for pool + app-client identifiers), identity (personal)

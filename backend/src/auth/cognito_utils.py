@@ -11,7 +11,7 @@ live auth path; it falls back to the legacy single-pool env vars when the regist
 not declared. Falls back to base64 payload decoding only when no verifier can be
 configured (e.g., local development without Cognito access).
 
-Based on the implementation guide at .kiro/specs/Common/Cognito/implementation-guide.md
+Based on the implementation guide at .kiro/specs/Common/Cognito/_archive/implementation-guide.md
 """
 
 import functools

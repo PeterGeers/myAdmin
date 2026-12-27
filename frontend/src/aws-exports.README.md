@@ -87,4 +87,4 @@ After configuring Amplify:
 3. Create login page (`src/pages/Login.tsx`)
 4. Implement protected routes
 
-See `.kiro/specs/Common/Cognito/tasks.md` for the complete implementation plan.
+See `.kiro/specs/Common/Cognito/_archive/tasks.md` for the complete implementation plan.

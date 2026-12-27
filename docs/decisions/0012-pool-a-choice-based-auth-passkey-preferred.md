@@ -6,7 +6,7 @@
   `22-authentication.md` (verified-JWT-only — **unaffected**; ADR 0004 still governs every route). Originates
   from backlog issue **A2** (the persisted refresh token is a bearer secret) and **A4** (the "MFA/passkeys"
   item) in `.kiro/specs/myBacklog/_archive/session-hardening.md`; implemented by spec
-  `.kiro/specs/Common/Cognito/cognito-token-hardening/` (D0.1–D0.7). **Supersedes-in-part** the MFA decision
+  `.kiro/specs/Common/Cognito/_archive/cognito-token-hardening/` (D0.1–D0.7). **Supersedes-in-part** the MFA decision
   (Decision 1.1) of `.kiro/specs/Common/Cognito/PassKey/passkey-implementation.md` — MFA stays `OFF`, but the
   posture is now stated on the record and extended.
 
@@ -91,7 +91,7 @@ admin-created **temp-password / invitation** flow (`tenant_provisioning_admin_us
 - **PassKey spec Decision 1.1 is superseded-in-part** (cross-linked, not rewritten). MFA remains `OFF`.
 - **Steering `21-identity.md` is updated** (Pool A tier = Essentials; choice-based factor policy, this ADR).
   `22-authentication.md` needs **no change** — token *verification* is unaffected (ADR 0004 stands).
-- The **spec** `.kiro/specs/Common/Cognito/cognito-token-hardening/` carries the implementation (Terraform,
+- The **spec** `.kiro/specs/Common/Cognito/_archive/cognito-token-hardening/` carries the implementation (Terraform,
   login/enrolment UX, email-OTP bootstrap, borrowed/shared-device) with its CI/CD and promote tasks.
 - **Account creation/scoping is owned elsewhere** (onboarding/provisioning + `tenant_modules`); this ADR neither
   defines nor constrains it.
@@ -102,7 +102,7 @@ admin-created **temp-password / invitation** flow (`tenant_provisioning_admin_us
 
 ## Related
 
-- Specs: `.kiro/specs/Common/Cognito/cognito-token-hardening/` (this decision's implementation);
+- Specs: `.kiro/specs/Common/Cognito/_archive/cognito-token-hardening/` (this decision's implementation);
   `.kiro/specs/Common/Cognito/PassKey/` (superseded-in-part); `.kiro/specs/Common/_archive/app-session-idle/`
   (the idle control that is *not* a substitute); `.kiro/specs/myBacklog/_archive/session-hardening.md` (§B.1, A2/A4).
 - Steering: `21-identity.md` (pools + Pool A claims), `22-authentication.md` (surfaces/exceptions),
