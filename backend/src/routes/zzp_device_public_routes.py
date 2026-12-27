@@ -10,7 +10,7 @@ tenant and vehicle always come from the token, never from the body.
 Fail-closed and oracle-free: a missing, malformed, unknown, revoked or expired token all answer
 the same ``401`` body. Only ``token_prefix`` (as resolved from the row) is ever logged.
 
-Reference: .kiro/specs/ZZP/rittenregistratie-device-edge/{requirements,design}.md §2–§4, §10
+Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-edge/{requirements,design}.md §2–§4, §10
 """
 
 import functools

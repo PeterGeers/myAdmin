@@ -16,7 +16,7 @@ Rate limiting is deliberately **not** under test here (see `_edge_throttle_off`)
 shared limiter, not of the guard, and leaving it on would make these properties depend on how many other
 suites ran in the same process.
 
-Reference: .kiro/specs/ZZP/rittenregistratie-device-edge/design.md §7
+Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-edge/design.md §7
 """
 
 import json

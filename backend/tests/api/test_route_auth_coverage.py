@@ -73,7 +73,7 @@ PUBLIC_ENDPOINTS = {
     # Device edge (B4b): a paired phone has NO Cognito session by design — it authenticates with
     # `X-Device-Token` (hash-only credential, per-route scope, oracle-free 401). This is the second
     # deliberate exception to ADR 0004's verified-JWT-only rule; recorded in ADR 0011 and
-    # .kiro/specs/ZZP/rittenregistratie-device-edge (R1, §2). Same reason for B4b's create route.
+    # .kiro/specs/ZZP/_archive/rittenregistratie-device-edge (R1, §2). Same reason for B4b's create route.
     "zzp_device_public.device_trip_context": "device-token edge — X-Device-Token + scope check (ADR 0011)",
     "zzp_device_public.create_device_trip": "device-token edge — X-Device-Token + scope check (ADR 0011)",
     # OAuth redirect target for Google; only relays code to opener. The token

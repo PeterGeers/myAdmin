@@ -14,7 +14,7 @@ so the preflight was rejected and the device gate rendered "Geen verbinding" / "
 These tests exercise the REAL ``src.app`` CORS configuration (not a copy of it): the
 ``client`` fixture comes from ``backend/tests/api/conftest.py``, which imports ``src.app``.
 
-Reference: .kiro/specs/ZZP/rittenregistratie-device-edge/{requirements,design}.md §3, §4
+Reference: .kiro/specs/ZZP/_archive/rittenregistratie-device-edge/{requirements,design}.md §3, §4
 """
 
 # The production SPA origin (window.API_BASE_URL points at the Railway API). ALLOWED_ORIGINS
