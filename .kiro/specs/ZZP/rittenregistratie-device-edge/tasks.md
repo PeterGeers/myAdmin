@@ -206,7 +206,10 @@ rejected it: *it must be the same code, not two similar versions.* Corrected as 
       `apply_zzp_trip_device_columns_migration.py`: `uq_trip_client_uuid` added, audit ENUM now
       `[created, updated, cancelled, device_create]`, `source` default `app`, 188 existing rows untouched).
       **Smoke in production still to be done by the owner** (it needs a real pairing): pair → context →
-      create → replay (`200 duplicate`) → revoke → identical `401`.
+      create → replay (`200 duplicate`) → revoke → identical `401` — procedure with the exact calls:
+      `docs/runbooks/zzp-device-tokens.md` §6 *Post-promote smoke*. The same sequence passes against the
+      local Docker MySQL (`tests/integration/test_zzp_device_trip_flow.py`), so only the production
+      pairing itself is unproven.
 - [ ] 6.4 After that promote ships: mark this spec `Complete`, archive under `ZZP/_archive/`,
       `.config.kiro` `status: done`, update the ZZP README and session-hardening §B.0/§B.2. **Open** — the
       promote has shipped, so this is now the only remaining step of this spec.
