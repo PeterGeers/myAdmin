@@ -19,8 +19,11 @@ app or tenant.
   finance staff, webmaster. Small, high-privilege. Carries roles (`cognito:groups`) +
   tenant access (`custom:tenants`, a list) + projected entitlement. Present for every
   tenant.
-  - Tier: **Plus** (threat protection worthwhile for privileged users; tiny
-    population, cost negligible).
+  - Tier: **Essentials** (passkeys, email-OTP and MFA are all on Essentials; the pool was moved
+    Plus → Essentials). **Plus is now optional** — for risk-based threat protection only.
+  - Sign-in is **choice-based**: **passkey preferred**, **password a transitional fallback**,
+    **email + code for bootstrap/recovery**; **MFA is `OFF`** (a passkey is itself the second
+    factor). Decision: **ADR 0012** / `.kiro/specs/Common/Cognito/cognito-token-hardening/`.
   - **"Pool A" is an audience-role label, not the pool's name.** It is the existing
     Cognito pool **named `myAdmin`** — pool id `eu-west-1_Hdp40eWmu` (see
     `23-aws-accounts.md` for pool + app-client identifiers), identity (personal)

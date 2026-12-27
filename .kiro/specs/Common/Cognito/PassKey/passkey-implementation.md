@@ -6,6 +6,13 @@
 **Reference implementation:** `C:\Users\peter\aws\h-dcn`
 **Date:** March 19, 2026
 
+> **Superseded-in-part (2026-12-27):** Decision 1.1 below — "Disable MFA to enable passkeys" — is now recorded,
+> re-framed and extended by **ADR 0012**
+> (`docs/decisions/0012-pool-a-choice-based-auth-passkey-preferred.md`) and the spec
+> `.kiro/specs/Common/Cognito/cognito-token-hardening/`. MFA remains `OFF`; the choice-based factor policy
+> (passkey preferred · password transitional · email+code bootstrap/recovery) is added. The decision text below
+> is kept for history.
+
 ## Summary
 
 Add passkey authentication to myAdmin so users can sign in with Face ID, Touch ID, Windows Hello, or device PIN instead of (or alongside) email/password.

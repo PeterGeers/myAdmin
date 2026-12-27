@@ -2,8 +2,12 @@
 /**
  * Login Page Component
  *
- * Custom authentication form supporting both email/password
- * and passkey (WebAuthn) sign-in via AWS Cognito.
+ * Passwordless sign-in (AWS Cognito). Controls:
+ *   - "Sign in with a passkey" (primary; task 2.6)
+ *   - "Email me a code" — passwordless email OTP; offers passkey creation right
+ *     after the code (tasks 5.1/5.2)
+ * The email/password fallback was retired (task 2.7 / D0.5).
+ * (spec Common/cognito-token-hardening)
  */
 
 import React, { useState } from 'react';
@@ -16,29 +20,24 @@ import {
   Text,
   useToast,
   Container,
-  Divider,
   HStack,
   Link,
-  Alert,
-  AlertIcon,
-  AlertDescription,
+  Checkbox,
   Input,
-  InputGroup,
-  InputRightElement,
-  IconButton,
   FormControl,
   FormLabel,
 } from '@chakra-ui/react';
 import { useTranslation } from 'react-i18next';
-import { LockIcon, ViewIcon, ViewOffIcon } from '@chakra-ui/icons';
-import { confirmSignIn } from 'aws-amplify/auth';
+import { LockIcon } from '@chakra-ui/icons';
 import {
-  signInWithPassword,
   signInWithPasskey,
   isPasskeySupported,
+  signInWithEmailCode,
+  confirmEmailCode,
+  registerPasskey,
 } from '../services/authService';
-import { authenticatedPost } from '../services/apiService';
 import EnvironmentIndicator from '../components/EnvironmentIndicator';
+import { isSharedDevice, setSharedDevice } from '../config/sharedDevice';
 
 interface LoginProps {
   onLoginSuccess?: () => void;
@@ -49,118 +48,23 @@ export default function Login({ onLoginSuccess }: LoginProps) {
   const toast = useToast();
 
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [isPasswordLoading, setIsPasswordLoading] = useState(false);
   const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
 
-  // Forgot password flow state
-  type ViewType = 'login' | 'forgotPassword' | 'resetPassword' | 'newPasswordRequired';
+  // Email-code (passwordless) flow state — spec tasks 5.1/5.2.
+  const [emailCode, setEmailCode] = useState('');
+  const [isEmailCodeLoading, setIsEmailCodeLoading] = useState(false);
+  const [isPasskeyOfferLoading, setIsPasskeyOfferLoading] = useState(false);
+
+  // Shared-device mode (task 4.1) — per-tab; when set, tokens go to sessionStorage.
+  const [sharedDevice, setSharedDeviceChecked] = useState(isSharedDevice());
+
+  type ViewType = 'login' | 'emailCode' | 'offerPasskey';
   const [view, setView] = useState<ViewType>('login');
-  const [resetCode, setResetCode] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [isResetLoading, setIsResetLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
-  const isLoading = isPasswordLoading || isPasskeyLoading;
+  const isLoading = isPasskeyLoading || isEmailCodeLoading;
 
   /**
-   * Handle forgot password — send reset code via Cognito
-   */
-  const handleForgotPassword = async () => {
-    if (!email) {
-      toast({ title: t('auth:login.emailLabel') + ' is required.', status: 'warning', duration: 3000 });
-      return;
-    }
-    try {
-      setIsResetLoading(true);
-      const response = await authenticatedPost('/api/auth/forgot-password', { email }, { skipAuth: true });
-      const data = await response.json();
-      if (data.success) {
-        toast({ title: t('auth:forgotPassword.codeSent'), status: 'success', duration: 5000, isClosable: true });
-        setView('resetPassword');
-      } else {
-        toast({ title: t('auth:forgotPassword.sendFailed'), description: data.error || '', status: 'error', duration: 5000, isClosable: true });
-      }
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : '';
-      toast({ title: t('auth:forgotPassword.sendFailed'), description: message, status: 'error', duration: 5000, isClosable: true });
-    } finally {
-      setIsResetLoading(false);
-    }
-  };
-
-  /**
-   * Handle confirm reset — verify code and set new password
-   */
-  const handleConfirmReset = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email || !resetCode || !newPassword) return;
-    try {
-      setIsResetLoading(true);
-      const response = await authenticatedPost(
-        '/api/auth/confirm-reset',
-        { email, code: resetCode, new_password: newPassword },
-        { skipAuth: true },
-      );
-      const data = await response.json();
-      if (data.success) {
-        toast({ title: t('auth:forgotPassword.resetSuccess'), status: 'success', duration: 5000, isClosable: true });
-        setView('login');
-        setResetCode('');
-        setNewPassword('');
-      } else {
-        toast({ title: t('auth:forgotPassword.resetFailed'), description: data.error || '', status: 'error', duration: 5000, isClosable: true });
-      }
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : '';
-      toast({ title: t('auth:forgotPassword.resetFailed'), description: message, status: 'error', duration: 5000, isClosable: true });
-    } finally {
-      setIsResetLoading(false);
-    }
-  };
-
-  /**
-   * Handle email/password sign-in
-   */
-  const handlePasswordLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email || !password) return;
-
-    try {
-      setIsPasswordLoading(true);
-      const result = await signInWithPassword(email, password);
-
-      if (result.isSignedIn) {
-        onLoginSuccess?.();
-      } else if (result.nextStep?.signInStep === 'CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED') {
-        // First-time login with temporary password — user must set a new password
-        setView('newPasswordRequired');
-        setNewPassword('');
-        setConfirmNewPassword('');
-      }
-    } catch (error: unknown) {
-      const code = (error instanceof Error && 'name' in error) ? error.name : '';
-      let description = t('auth:login.loginFailedDescription');
-
-      if (code === 'NotAuthorizedException' || code === 'UserNotFoundException') {
-        description = t('auth:login.loginFailedDescription');
-      }
-
-      toast({
-        title: t('auth:login.loginFailed'),
-        description,
-        status: 'error',
-        duration: 5000,
-        isClosable: true,
-      });
-    } finally {
-      setIsPasswordLoading(false);
-    }
-  };
-
-  /**
-   * Handle passkey (WebAuthn) sign-in
+   * Handle passkey (WebAuthn) sign-in.
    */
   const handlePasskeyLogin = async () => {
     if (!email) {
@@ -205,47 +109,80 @@ export default function Login({ onLoginSuccess }: LoginProps) {
   };
 
   /**
-   * Handle new password required challenge — first-time login
+   * Start passwordless sign-in — Cognito emails a one-time code (tasks 5.1/5.2).
    */
-  const handleNewPasswordSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newPassword || !confirmNewPassword) return;
-
-    if (newPassword !== confirmNewPassword) {
-      toast({
-        title: t('auth:newPassword.mismatch'),
-        status: 'error',
-        duration: 4000,
-        isClosable: true,
-      });
+  const handleEmailCodeLogin = async () => {
+    if (!email) {
+      toast({ title: t('auth:login.emailLabel') + ' is required.', status: 'warning', duration: 3000 });
       return;
     }
-
     try {
-      setIsResetLoading(true);
-      const result = await confirmSignIn({ challengeResponse: newPassword });
+      setIsEmailCodeLoading(true);
+      await signInWithEmailCode(email);
+      toast({ title: t('auth:login.emailCodeSent'), status: 'success', duration: 5000, isClosable: true });
+      setEmailCode('');
+      setView('emailCode');
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : '';
+      toast({ title: t('auth:login.emailCodeSendFailed'), description: message, status: 'error', duration: 5000, isClosable: true });
+    } finally {
+      setIsEmailCodeLoading(false);
+    }
+  };
 
+  /**
+   * Verify the emailed one-time code; on success offer passkey creation (task 5.2).
+   */
+  const handleConfirmEmailCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!emailCode) return;
+    try {
+      setIsEmailCodeLoading(true);
+      const result = await confirmEmailCode(emailCode);
       if (result.isSignedIn) {
-        toast({
-          title: t('auth:newPassword.success'),
-          status: 'success',
-          duration: 3000,
-          isClosable: true,
-        });
-        onLoginSuccess?.();
+        setEmailCode('');
+        // Offer passkey creation right after a code sign-in (D0.5 / task 5.2) — only
+        // when the browser supports passkeys; otherwise finish the login.
+        if (isPasskeySupported()) {
+          setView('offerPasskey');
+        } else {
+          onLoginSuccess?.();
+        }
       }
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : '';
-      toast({
-        title: t('auth:newPassword.failed'),
-        description: message,
-        status: 'error',
-        duration: 5000,
-        isClosable: true,
-      });
+      toast({ title: t('auth:login.emailCodeFailed'), description: message, status: 'error', duration: 5000, isClosable: true });
     } finally {
-      setIsResetLoading(false);
+      setIsEmailCodeLoading(false);
     }
+  };
+
+  /**
+   * Create a passkey for this device, offered right after the email-code sign-in.
+   * A failure is non-fatal — the user is already signed in.
+   */
+  const handleOfferPasskey = async () => {
+    try {
+      setIsPasskeyOfferLoading(true);
+      await registerPasskey();
+      toast({ title: t('auth:login.passkeyCreated'), status: 'success', duration: 3000, isClosable: true });
+      onLoginSuccess?.();
+    } catch {
+      toast({ title: t('auth:login.passkeyCreateFailed'), status: 'warning', duration: 5000, isClosable: true });
+      onLoginSuccess?.();
+    } finally {
+      setIsPasskeyOfferLoading(false);
+    }
+  };
+
+  const handleSkipPasskeyOffer = () => {
+    onLoginSuccess?.();
+  };
+
+  /** Toggle shared-device mode for this tab (task 4.1). */
+  const handleSharedDeviceChange = (enabled: boolean) => {
+    setSharedDeviceChecked(enabled);
+    setSharedDevice(enabled);
   };
 
   // Shared wrapper for all views
@@ -263,138 +200,64 @@ export default function Login({ onLoginSuccess }: LoginProps) {
     </Box>
   );
 
-  // Forgot password view — enter email to receive code
-  if (view === 'forgotPassword') {
+  // Email-code view — enter the one-time code Cognito emailed (tasks 5.1/5.2)
+  if (view === 'emailCode') {
     return renderWrapper(
       <>
         <VStack spacing={2}>
-          <Heading color="orange.400" size="lg">{t('auth:forgotPassword.title')}</Heading>
-          <Text color="gray.300" fontSize="sm" textAlign="center">{t('auth:forgotPassword.subtitle')}</Text>
+          <Heading color="orange.400" size="lg">{t('auth:login.emailCodeTitle')}</Heading>
+          <Text color="gray.300" fontSize="sm" textAlign="center">{t('auth:login.emailCodeSubtitle')}</Text>
+        </VStack>
+        <Box as="form" w="full" onSubmit={handleConfirmEmailCode}>
+          <VStack spacing={4}>
+            <FormControl isRequired>
+              <FormLabel color="gray.300">{t('auth:login.emailCodeLabel')}</FormLabel>
+              <Input value={emailCode} onChange={(e) => setEmailCode(e.target.value)} placeholder="123456"
+                inputMode="numeric" autoComplete="one-time-code"
+                bg="gray.700" color="white" borderColor="gray.600" _hover={{ borderColor: 'gray.500' }}
+                _focus={{ borderColor: 'orange.400', boxShadow: '0 0 0 1px var(--chakra-colors-orange-400)' }} disabled={isEmailCodeLoading} />
+            </FormControl>
+            <Button type="submit" size="lg" w="full" colorScheme="orange" isLoading={isEmailCodeLoading}
+              loadingText={t('auth:login.signingIn')}>{t('auth:login.emailCodeVerify')}</Button>
+            <HStack spacing={2} w="full" justify="space-between">
+              <Link color="orange.400" fontSize="sm" onClick={handleEmailCodeLogin} cursor="pointer" _hover={{ textDecoration: 'underline' }}>
+                {t('auth:login.emailCodeResend')}
+              </Link>
+              <Link color="orange.400" fontSize="sm" onClick={() => setView('login')} cursor="pointer" _hover={{ textDecoration: 'underline' }}>
+                ← {t('auth:login.backToLogin')}
+              </Link>
+            </HStack>
+          </VStack>
+        </Box>
+      </>
+    );
+  }
+
+  // Offer passkey creation right after the email-code sign-in (task 5.2 / D0.5)
+  if (view === 'offerPasskey') {
+    return renderWrapper(
+      <>
+        <VStack spacing={2}>
+          <Heading color="orange.400" size="lg">{t('auth:login.offerPasskeyTitle')}</Heading>
+          <Text color="gray.300" fontSize="sm" textAlign="center">{t('auth:login.offerPasskeySubtitle')}</Text>
         </VStack>
         <VStack spacing={4} w="full">
-          <FormControl isRequired>
-            <FormLabel color="gray.300">{t('auth:login.emailLabel')}</FormLabel>
-            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="user@example.com"
-              bg="gray.700" color="white" borderColor="gray.600" _hover={{ borderColor: 'gray.500' }}
-              _focus={{ borderColor: 'orange.400', boxShadow: '0 0 0 1px var(--chakra-colors-orange-400)' }} disabled={isResetLoading} />
-          </FormControl>
-          <Button size="lg" w="full" colorScheme="orange" onClick={handleForgotPassword} isLoading={isResetLoading}
-            loadingText={t('auth:forgotPassword.sending')}>{t('auth:forgotPassword.sendCode')}</Button>
-          <Link color="orange.400" fontSize="sm" onClick={() => setView('login')} cursor="pointer">
-            ← {t('auth:forgotPassword.backToLogin')}
-          </Link>
+          <Button size="lg" w="full" colorScheme="orange" leftIcon={<LockIcon />}
+            onClick={handleOfferPasskey} isLoading={isPasskeyOfferLoading} loadingText={t('auth:login.signingIn')}>
+            {t('auth:login.offerPasskeyCreate')}
+          </Button>
+          <Button size="lg" w="full" variant="ghost" color="gray.300" onClick={handleSkipPasskeyOffer}
+            isDisabled={isPasskeyOfferLoading}>
+            {t('auth:login.offerPasskeySkip')}
+          </Button>
         </VStack>
       </>
     );
   }
 
-  // Reset password view — enter code + new password
-  if (view === 'resetPassword') {
-    return renderWrapper(
-      <>
-        <VStack spacing={2}>
-          <Heading color="orange.400" size="lg">{t('auth:forgotPassword.resetTitle')}</Heading>
-          <Text color="gray.300" fontSize="sm" textAlign="center">{t('auth:forgotPassword.resetSubtitle')}</Text>
-        </VStack>
-        <Box as="form" w="full" onSubmit={handleConfirmReset}>
-          <VStack spacing={4}>
-            <FormControl isRequired>
-              <FormLabel color="gray.300">{t('auth:forgotPassword.codeLabel')}</FormLabel>
-              <Input value={resetCode} onChange={(e) => setResetCode(e.target.value)} placeholder="123456"
-                bg="gray.700" color="white" borderColor="gray.600" _hover={{ borderColor: 'gray.500' }}
-                _focus={{ borderColor: 'orange.400', boxShadow: '0 0 0 1px var(--chakra-colors-orange-400)' }} disabled={isResetLoading} />
-            </FormControl>
-            <FormControl isRequired>
-              <FormLabel color="gray.300">{t('auth:forgotPassword.newPasswordLabel')}</FormLabel>
-              <InputGroup>
-                <Input type={showPassword ? 'text' : 'password'} value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
-                  bg="gray.700" color="white" borderColor="gray.600" _hover={{ borderColor: 'gray.500' }}
-                  _focus={{ borderColor: 'orange.400', boxShadow: '0 0 0 1px var(--chakra-colors-orange-400)' }} disabled={isResetLoading} />
-                <InputRightElement>
-                  <IconButton
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    icon={showPassword ? <ViewOffIcon /> : <ViewIcon />}
-                    onClick={() => setShowPassword(!showPassword)}
-                    variant="ghost"
-                    color="gray.400"
-                    _hover={{ color: 'orange.400' }}
-                    size="sm"
-                  />
-                </InputRightElement>
-              </InputGroup>
-            </FormControl>
-            <Button type="submit" size="lg" w="full" colorScheme="orange" isLoading={isResetLoading}
-              loadingText={t('auth:forgotPassword.resetting')}>{t('auth:forgotPassword.resetButton')}</Button>
-            <Link color="orange.400" fontSize="sm" onClick={() => setView('login')} cursor="pointer">
-              ← {t('auth:forgotPassword.backToLogin')}
-            </Link>
-          </VStack>
-        </Box>
-      </>
-    );
-  }
+  // Default: login view — passkey-first, passwordless (task 2.7)
+  const passkeyAvailable = isPasskeySupported();
 
-  // New password required view — first-time login with temporary password
-  if (view === 'newPasswordRequired') {
-    return renderWrapper(
-      <>
-        <VStack spacing={2}>
-          <Heading color="orange.400" size="lg">{t('auth:newPassword.title')}</Heading>
-          <Text color="gray.300" fontSize="sm" textAlign="center">{t('auth:newPassword.subtitle')}</Text>
-        </VStack>
-        <Box as="form" w="full" onSubmit={handleNewPasswordSubmit}>
-          <VStack spacing={4}>
-            <FormControl isRequired>
-              <FormLabel color="gray.300">{t('auth:newPassword.newPasswordLabel')}</FormLabel>
-              <InputGroup>
-                <Input type={showPassword ? 'text' : 'password'} value={newPassword} onChange={(e) => setNewPassword(e.target.value)}
-                  bg="gray.700" color="white" borderColor="gray.600" _hover={{ borderColor: 'gray.500' }}
-                  _focus={{ borderColor: 'orange.400', boxShadow: '0 0 0 1px var(--chakra-colors-orange-400)' }} disabled={isResetLoading} />
-                <InputRightElement>
-                  <IconButton
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    icon={showPassword ? <ViewOffIcon /> : <ViewIcon />}
-                    onClick={() => setShowPassword(!showPassword)}
-                    variant="ghost"
-                    color="gray.400"
-                    _hover={{ color: 'orange.400' }}
-                    size="sm"
-                  />
-                </InputRightElement>
-              </InputGroup>
-            </FormControl>
-            <FormControl isRequired>
-              <FormLabel color="gray.300">{t('auth:newPassword.confirmPasswordLabel')}</FormLabel>
-              <InputGroup>
-                <Input type={showPassword ? 'text' : 'password'} value={confirmNewPassword} onChange={(e) => setConfirmNewPassword(e.target.value)}
-                  bg="gray.700" color="white" borderColor="gray.600" _hover={{ borderColor: 'gray.500' }}
-                  _focus={{ borderColor: 'orange.400', boxShadow: '0 0 0 1px var(--chakra-colors-orange-400)' }} disabled={isResetLoading} />
-                <InputRightElement>
-                  <IconButton
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    icon={showPassword ? <ViewOffIcon /> : <ViewIcon />}
-                    onClick={() => setShowPassword(!showPassword)}
-                    variant="ghost"
-                    color="gray.400"
-                    _hover={{ color: 'orange.400' }}
-                    size="sm"
-                  />
-                </InputRightElement>
-              </InputGroup>
-            </FormControl>
-            <Alert status="info" borderRadius="md" bg="blue.900" borderColor="blue.500" borderWidth="1px">
-              <AlertIcon color="blue.400" />
-              <AlertDescription color="gray.200" fontSize="sm">{t('auth:newPassword.requirements')}</AlertDescription>
-            </Alert>
-            <Button type="submit" size="lg" w="full" colorScheme="orange" isLoading={isResetLoading}
-              loadingText={t('auth:newPassword.saving')}>{t('auth:newPassword.saveButton')}</Button>
-          </VStack>
-        </Box>
-      </>
-    );
-  }
-
-  // Default: login view
   return renderWrapper(
     <>
       {/* Title */}
@@ -403,69 +266,54 @@ export default function Login({ onLoginSuccess }: LoginProps) {
         <Text color="gray.300" fontSize="md" textAlign="center">{t('auth:login.subtitle')}</Text>
       </VStack>
 
-      {/* Email / Password Form */}
-      <Box as="form" w="full" onSubmit={handlePasswordLogin}>
+      {/* Sign-in controls */}
+      <Box as="form" w="full" onSubmit={(e: React.FormEvent) => e.preventDefault()}>
         <VStack spacing={4}>
           <FormControl isRequired>
             <FormLabel color="gray.300">{t('auth:login.emailLabel')}</FormLabel>
-            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="user@example.com"
+            <Input type="email" autoComplete="username webauthn" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="user@example.com"
               bg="gray.700" color="white" borderColor="gray.600" _hover={{ borderColor: 'gray.500' }}
               _focus={{ borderColor: 'orange.400', boxShadow: '0 0 0 1px var(--chakra-colors-orange-400)' }} disabled={isLoading} />
           </FormControl>
-          <FormControl isRequired>
-            <FormLabel color="gray.300">{t('auth:login.passwordLabel')}</FormLabel>
-            <InputGroup>
-              <Input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)}
-                bg="gray.700" color="white" borderColor="gray.600" _hover={{ borderColor: 'gray.500' }}
-                _focus={{ borderColor: 'orange.400', boxShadow: '0 0 0 1px var(--chakra-colors-orange-400)' }} disabled={isLoading} />
-              <InputRightElement>
-                <IconButton
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  icon={showPassword ? <ViewOffIcon /> : <ViewIcon />}
-                  onClick={() => setShowPassword(!showPassword)}
-                  variant="ghost"
-                  color="gray.400"
-                  _hover={{ color: 'orange.400' }}
-                  size="sm"
-                />
-              </InputRightElement>
-            </InputGroup>
-          </FormControl>
-          <Button type="submit" size="lg" w="full" colorScheme="orange" isLoading={isPasswordLoading}
-            loadingText={t('auth:login.signingIn')} isDisabled={isPasskeyLoading}>
-            {t('auth:login.signInButton')}
-          </Button>
+
+          {passkeyAvailable && (
+            <>
+              <Button type="button" size="lg" w="full" colorScheme="orange" leftIcon={<LockIcon />}
+                onClick={handlePasskeyLogin} isLoading={isPasskeyLoading} loadingText={t('auth:login.signingIn')} isDisabled={isEmailCodeLoading}>
+                {t('auth:login.signInWithPasskey')}
+              </Button>
+              <Text color="gray.400" fontSize="xs" textAlign="center">{t('auth:login.passkeyStronger')}</Text>
+              <Text color="gray.400" fontSize="xs" textAlign="center">{t('auth:login.passkeyUsePhone')}</Text>
+              <Text color="gray.400" fontSize="sm" textAlign="center">
+                {t('auth:login.emailCodeHint')}{' '}
+                <Link color="orange.400" onClick={handleEmailCodeLogin} cursor="pointer" _hover={{ textDecoration: 'underline' }}>
+                  {t('auth:login.emailCodeAction')}
+                </Link>
+              </Text>
+            </>
+          )}
+
+          {!passkeyAvailable && (
+            <>
+              <Button type="button" size="lg" w="full" colorScheme="orange"
+                onClick={handleEmailCodeLogin} isLoading={isEmailCodeLoading} loadingText={t('auth:login.signingIn')}
+                isDisabled={isPasskeyLoading}>
+                {t('auth:login.emailCodeButton')}
+              </Button>
+              <Text color="gray.400" fontSize="xs" textAlign="center">{t('auth:login.passkeyUnsupported')}</Text>
+            </>
+          )}
+
+          <Checkbox
+            isChecked={sharedDevice}
+            onChange={(e) => handleSharedDeviceChange(e.target.checked)}
+            color="gray.400"
+            size="sm"
+          >
+            {t('auth:login.sharedDeviceLabel')}
+          </Checkbox>
         </VStack>
       </Box>
-
-      {/* Passkey section */}
-      {isPasskeySupported() && (
-        <>
-          <HStack w="full" spacing={4}>
-            <Divider borderColor="gray.600" />
-            <Text color="gray.400" fontSize="sm" whiteSpace="nowrap">{t('auth:login.or')}</Text>
-            <Divider borderColor="gray.600" />
-          </HStack>
-          <Button size="lg" w="full" variant="outline" colorScheme="orange" leftIcon={<LockIcon />}
-            onClick={handlePasskeyLogin} isLoading={isPasskeyLoading} loadingText={t('auth:login.signingIn')} isDisabled={isPasswordLoading}>
-            {t('auth:login.signInWithPasskey')}
-          </Button>
-        </>
-      )}
-
-      {/* Forgot Password Link */}
-      <HStack spacing={2}>
-        <Text color="gray.400" fontSize="sm">{t('auth:login.forgotPassword')}</Text>
-        <Link color="orange.400" fontSize="sm" onClick={() => setView('forgotPassword')} cursor="pointer" _hover={{ textDecoration: 'underline' }}>
-          {t('auth:login.resetPassword')}
-        </Link>
-      </HStack>
-
-      {/* Info Alert */}
-      <Alert status="info" borderRadius="md" bg="blue.900" borderColor="blue.500" borderWidth="1px">
-        <AlertIcon color="blue.400" />
-        <AlertDescription color="gray.200" fontSize="sm">{t('auth:login.secureLoginInfo')}</AlertDescription>
-      </Alert>
     </>
   );
 }

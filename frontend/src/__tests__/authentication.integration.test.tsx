@@ -51,6 +51,9 @@ vi.mock('../services/authService', () => ({
   validateRoleCombinations: vi.fn(),
   signInWithPassword: vi.fn(),
   signInWithPasskey: vi.fn(),
+  signInWithEmailCode: vi.fn(),
+  confirmEmailCode: vi.fn(),
+  registerPasskey: vi.fn(),
   isPasskeySupported: vi.fn().mockReturnValue(true),
   RoleDivergenceError: class RoleDivergenceError extends Error {},
 }));
@@ -172,7 +175,7 @@ describe('Authentication Integration Tests', () => {
   });
 
   describe('Login Flow', () => {
-    it('should show login page with email and password fields', async () => {
+    it('should show the passkey-first login page (email + passkey button)', async () => {
       setupUnauthenticatedMocks();
 
       renderWithProviders(<Login />);
@@ -180,7 +183,10 @@ describe('Authentication Integration Tests', () => {
       await waitFor(() => {
         expect(screen.getByText('auth:login.title')).toBeInTheDocument();
         expect(screen.getByPlaceholderText('user@example.com')).toBeInTheDocument();
-        expect(screen.getByText('auth:login.signInButton')).toBeInTheDocument();
+        // Passkey-first (task 2.6): the passkey button is primary and the password
+        // form is hidden while WebAuthn is supported.
+        expect(screen.getByText('auth:login.signInWithPasskey')).toBeInTheDocument();
+        expect(screen.queryByText('auth:login.signInButton')).not.toBeInTheDocument();
       });
     });
 
@@ -191,26 +197,6 @@ describe('Authentication Integration Tests', () => {
 
       await waitFor(() => {
         expect(screen.getByText('auth:login.signInWithPasskey')).toBeInTheDocument();
-      });
-    });
-
-    it('should call signInWithPassword on form submit', async () => {
-      setupUnauthenticatedMocks();
-      vi.mocked(authService.signInWithPassword).mockResolvedValue({ isSignedIn: true } as any);
-
-      renderWithProviders(<Login onLoginSuccess={vi.fn()} />);
-
-      const emailInput = screen.getByPlaceholderText('user@example.com');
-      await userEvent.type(emailInput, 'test@example.com');
-
-      const passwordInput = document.querySelector('input[type="password"]') as HTMLInputElement;
-      await userEvent.type(passwordInput, 'password123');
-
-      const signInButton = screen.getByText('auth:login.signInButton');
-      await userEvent.click(signInButton);
-
-      await waitFor(() => {
-        expect(authService.signInWithPassword).toHaveBeenCalledWith('test@example.com', 'password123');
       });
     });
 
@@ -231,26 +217,6 @@ describe('Authentication Integration Tests', () => {
       });
     });
 
-    it('should handle password login errors gracefully', async () => {
-      setupUnauthenticatedMocks();
-      vi.mocked(authService.signInWithPassword).mockRejectedValue({ name: 'NotAuthorizedException' });
-
-      renderWithProviders(<Login />);
-
-      const emailInput = screen.getByPlaceholderText('user@example.com');
-      await userEvent.type(emailInput, 'test@example.com');
-
-      const passwordInput = document.querySelector('input[type="password"]') as HTMLInputElement;
-      await userEvent.type(passwordInput, 'wrongpassword');
-
-      const signInButton = screen.getByText('auth:login.signInButton');
-      await userEvent.click(signInButton);
-
-      await waitFor(() => {
-        expect(authService.signInWithPassword).toHaveBeenCalled();
-      });
-    });
-
     it('should handle passkey login errors gracefully', async () => {
       setupUnauthenticatedMocks();
       vi.mocked(authService.signInWithPasskey).mockRejectedValue({ name: 'NotAuthorizedException' });
@@ -265,20 +231,6 @@ describe('Authentication Integration Tests', () => {
 
       await waitFor(() => {
         expect(authService.signInWithPasskey).toHaveBeenCalled();
-      });
-    });
-
-    it('should show forgot password view when link clicked', async () => {
-      setupUnauthenticatedMocks();
-
-      renderWithProviders(<Login />);
-
-      const resetLink = screen.getByText('auth:login.resetPassword');
-      await userEvent.click(resetLink);
-
-      await waitFor(() => {
-        expect(screen.getByText('auth:forgotPassword.title')).toBeInTheDocument();
-        expect(screen.getByText('auth:forgotPassword.sendCode')).toBeInTheDocument();
       });
     });
   });
@@ -557,17 +509,6 @@ describe('Authentication Integration Tests', () => {
 
       await waitFor(() => {
         expect(screen.getByText('viewer@test.com')).toBeInTheDocument();
-      });
-    });
-
-    it('should show forgot password link on login page', async () => {
-      setupUnauthenticatedMocks();
-
-      renderWithProviders(<Login />);
-
-      await waitFor(() => {
-        expect(screen.getByText('auth:login.forgotPassword')).toBeInTheDocument();
-        expect(screen.getByText('auth:login.resetPassword')).toBeInTheDocument();
       });
     });
 

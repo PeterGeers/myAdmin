@@ -21,6 +21,26 @@ import {
   type RoleValidation,
   RoleDivergenceError
 } from '../services/authService';
+import { authenticatedPost } from '../services/apiService';
+
+/**
+ * Logout hygiene (spec `Common/cognito-token-hardening` task 4.2 / R6.2): ask the
+ * backend to emit `Clear-Site-Data` so the browser purges caches and client-side
+ * storage for this origin when a session ends (OWASP *Session Management*).
+ * Best-effort — a failed purge must never block the sign-out. Routed through
+ * `apiService` (not a raw `fetch`) per the frontend API-call convention.
+ */
+async function clearClientStorage(): Promise<void> {
+  try {
+    await authenticatedPost(
+      '/api/auth/clear-site-data',
+      {},
+      { skipAuth: true, headers: { 'X-Clear-Site-Data': '1' } },
+    );
+  } catch {
+    /* best-effort */
+  }
+}
 
 /**
  * User information from Cognito
@@ -195,6 +215,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     } catch (error) {
       console.error('Failed to logout:', error);
     } finally {
+      // Logout hygiene (task 4.2): purge client storage for this origin.
+      await clearClientStorage();
       clearSessionState();
       setUser(null);
     }
@@ -210,6 +232,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     } catch (error) {
       console.error('Failed to log out everywhere:', error);
     } finally {
+      // Logout hygiene (task 4.2): purge client storage for this origin.
+      await clearClientStorage();
       clearSessionState();
       setUser(null);
     }
