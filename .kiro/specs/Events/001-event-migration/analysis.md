@@ -239,8 +239,12 @@ is a last resort.**
 
 - For Events, aim for the same low-Rung-3 footprint. Map h-dcn's hardcoded constants and per-tenant
   policies (event taxonomy, regions, fees, email templates, register settings) down the ladder;
-  watch for any concept that is genuinely **data-model** (like the Members "household" gap) and
-  decide it up front rather than as a hook.
+  watch for any concept that is genuinely **data-model** (needs a new entity/relationship that
+  config/rule/hook cannot express) and decide it up front rather than as a hook. Note: the Members
+  "household" candidate — the pilot's only *candidate* data-model gap — was **resolved to config**
+  (family = a membership type `gezins_lid`, **no household entity**; `Members/_archive/50 -
+  memberships` R6), so default to a type/rule/hook unless a new entity/relationship is genuinely
+  required.
 
 ### 3.7 Migration mechanics + transition discipline
 
@@ -551,8 +555,10 @@ remainder to close before/within Phase 0–1:
 - **Which dates/events the cutover must avoid.**
 - **Does Events need the live Pool A PreTokenGen trigger,** or does the authoritative fallback
   suffice (same conditional as S5 Step 7)?
-- **Is any Events concept genuinely data-model** (a Members-"household"-class gap) rather than
-  config/rule/hook?
+- **Is any Events concept genuinely data-model** — needs a new entity/relationship that
+  config/rule/hook cannot express — rather than config/rule/hook? (Members' "household"
+  candidate resolved to a **membership type, no entity**: `Members/_archive/50 - memberships`
+  R6 — so the bar is a genuinely-required new entity/relationship, not a family/group *label*.)
 
 ---
 

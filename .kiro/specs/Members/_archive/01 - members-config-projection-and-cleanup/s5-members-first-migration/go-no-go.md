@@ -181,22 +181,24 @@ the generic model, assessed against what's already built:
 - **Per-type fees:** fit at **Rung 3.** The `calculate_fee` named hook **already exists**
   (unused by h-dcn) — a second club plugs its fee-by-type logic into that point without
   touching the core.
-- **Family / household membership:** the **one open gap.** This is a
-  member-relationship / grouping concept that is **data-model, not just config** — a
-  household is an entity linking members, which the current record shape does not model. It
-  is flagged as an **open design decision** (promote a generic household entity vs. a Rung-3
-  relationship hook) to decide **with evidence** when a real second club arrives.
+- **Family / household membership — ✅ RESOLVED as a membership type, no entity.**
+  Decided in `Members/_archive/50 - memberships` R6: family = a membership type (`gezins_lid`),
+  **no household/group entity** — a member references one type code. *(Pilot-era framing, kept for
+  history: this was the **one candidate gap** — a member-relationship/grouping concept that looked
+  **data-model, not just config** (a household is an entity linking members); flagged as an open
+  decision (generic household entity vs. a Rung-3 relationship hook).)*
 
 **Verdict:** a soccer/hockey club **mostly fits** the generic model at Rung 1–3 (teams +
-season as config; per-type fees via the existing hook). **Household is the design-now-or-later
-flag** — the single concept that may need a data-model decision rather than configuration.
+season as config; per-type fees via the existing hook). **Household** was the design-now-or-later
+flag — since **resolved as a membership type** (no entity; R6).
 
 ## Lessons learned (fill in)
 
 - **What the platform tooling was missing / needed changing:**
-  - The **household / member-relationship** concept for a future multi-member/family club —
-    the only second-club dimension that isn't already config-or-hook. Decide the shape (generic
-    household entity vs. relationship hook) when a real second club provides the evidence.
+  - The **household / member-relationship** concept — ✅ resolved as a membership type, no
+    entity (`Members/_archive/50 - memberships` R6). Pilot-era note: the only second-club
+    dimension that wasn't already config-or-hook; shape (generic household entity vs. relationship
+    hook) to be decided with evidence.
   - The conditional **Pool A live-token trigger** (Step 7) is built-but-unvalidated against
     live login — validate on the test pool first, detach-to-rollback.
   - The **live look & feel / UX walkthrough** — the one thing the automated harness cannot
@@ -205,7 +207,8 @@ flag** — the single concept that may need a data-model decision rather than co
   auth+entitlement once, key everything by `tenant_id`, express differences up the ladder
   (config → declarative rule → hook), and keep steps additive + reversible with a single
   reversible pilot-route flip. Expect the same low Rung-3 footprint; watch for any concept
-  (like household) that is genuinely data-model and decide it up front.
+  that is genuinely data-model (an entity/relationship, not just a label — household, the one
+  candidate, resolved to a type) and decide it up front.
 - **Any principle to add to steering / a new ADR:** record the pattern in an ADR (task 8.0):
   the generic membership model, the multi-dimension scope generalization, the fixed/variable
   field model, the Lidmaatschap Beheer catalog coupling, and the **ladder discipline** (a
@@ -219,8 +222,8 @@ flag** — the single concept that may need a data-model decision rather than co
 - **Conditional-Go → (this pilot's recommendation).** Proceed to Events / Webshop **after**:
   (1) the human **live look & feel / UX walkthrough** confirms frontend parity (the MANUAL
   item), and (2) **if** live-token entitlement is required, the **Step 7 Pool A** trigger is
-  wired + test-pool-validated with detach-to-rollback. Open the **household / relationship**
-  design decision to be resolved when a real second club arrives (does not block Events /
-  Webshop, which have no household concept). Then update the roadmap.
+  wired + test-pool-validated with detach-to-rollback. (**Household / relationship** — since
+  resolved as a membership type, no entity: `Members/_archive/50 - memberships` R6.) Then update
+  the roadmap.
 - **No-Go →** not recommended on the evidence — record why + what would change the decision;
   revise the roadmap accordingly.
