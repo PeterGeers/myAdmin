@@ -37,7 +37,16 @@ are gated on it.
   payments, claims, products, members); record query + time + account. → §Volumes.
 - [ ] **T0.10** **Boundary confirmation (D1–D4) + ladder sweep (D9)** — reconcile against the settled
   boundary; record any contradiction or new data-model need as a **finding**. → §Boundary + findings.
-- [ ] **T0.11** **Compile `inventory.md`** — assemble T0.1–T0.10 into one `inventory.md`, evidence on
+- [ ] **T0.13** **Frontend business-logic audit (R10)** — enumerate the logic done in the h-dcn
+  events frontend (`frontend/src/modules/events`, `frontend/src/modules/eventBooking`):
+  aggregations/totals (`AnalyticsDashboard`), price/total calc (`priceCalculator`), access
+  (`accessControl`), version/optimistic-lock (`versionCheck`), file validation
+  (`eventPosterUpload`), client-only derived fields — and note any backend counterpart
+  (`shared/event_validation.py`). → §Frontend logic.
+- [ ] **T0.14** **Classify FE logic + owner/target (R10)** — for each: presentation-only /
+  must-become-server-authoritative (Phase 3) / duplicated; note owning module (D1–D4) and target
+  API shape. → §Frontend logic.
+- [ ] **T0.11** **Compile `inventory.md`** — assemble T0.1–T0.14 into one `inventory.md`, evidence on
   every entry; verify (routes vs handlers/template, keys/GSI vs `describe-table`, counts
   reproducible).
 - [ ] **T0.12** **Owner review & agreement** — owner reviews `inventory.md` and signs off (phase

@@ -479,7 +479,7 @@ over until the frontend + backend + data are all ready (Phase 6).
 
 | Phase | Work | Exit criterion |
 | --- | --- | --- |
-| 0. Inventory | List routes, entities, roles, integrations, secrets, hardcoded constants, data volumes; **confirm the Events↔Members↔Webshop boundary (D1–D4)**; decide the data-model-vs-hook items | Inventory reviewed and agreed |
+| 0. Inventory | List routes, entities, roles, integrations, secrets, hardcoded constants, data volumes, **frontend-held business logic (R10)**; **confirm the Events↔Members↔Webshop boundary (D1–D4)**; decide the data-model-vs-hook items | Inventory reviewed and agreed |
 | 1. Design | Key schema, table choice, module registration, permission/capability map, scope dimension | Design signed off |
 | 2. Tenancy layer | Register + entitle `events` (`MODULE_REGISTRY` `backing.kind=sam`; `tenant_modules`; projection carries `events` + roles); **wire the live Pool A PreTokenGen trigger (D8)**; data-access module + repository (tenant-pinned, no `.scan()`); verified-identity + tenant-context at the edge; leakage tests | All leakage tests pass |
 | 3. Backend port | Re-implement endpoints on the tenant-aware layer — READ first (dashboard, lists, reports/CSV; cross-module totals via the Webshop API), then WRITE/lifecycle (create/update/delete/clone, config Change-Op, lock/unlock, claims, access); re-home the EventBridge status scheduler tenant-aware | Feature parity on staging |
@@ -541,6 +541,7 @@ read-only for one full event cycle** before decommissioning — **avoid cutover 
 | **Data loss / mismatch in migration** | Idempotent converter + ledger, dry run, reconciliation, old table kept intact (steering 39 / migration framework) |
 | **Reader/writer contract drift during transition** | **Expand → migrate → contract**; the C7 `choices→options` PROD incident is the cautionary case |
 | **Hidden hardcoded behaviour** | Phase 0 inventory of every constant; push down the Rung ladder |
+| **Frontend-held business logic ported as-is** | Phase 0 **R10** audit — classify FE logic; authoritative rules move server-side (Lambda) per steering 35 rule 1, same spec / all-planes (steering 40) |
 | **Hot partitions** | Entity id in the sort key; load test before cutover |
 | **Cutover during a live event** | **D7: current state has no live events at risk** — cutover can proceed; still avoid a live event if one is scheduled at cutover time; keep the old stack read-only + rollback path |
 | **Unverified-auth migration gap** | Replace `extract_user_credentials` with `sam/shared` verified identity from the first handler; fail-safe |

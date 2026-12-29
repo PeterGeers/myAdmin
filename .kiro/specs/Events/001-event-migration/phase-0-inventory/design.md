@@ -40,6 +40,9 @@ is one `inventory.md` in this folder, organised to mirror requirements R1–R8, 
   count); record the query + time.
 - **R8 boundary + ladder sweep** — reconcile against D1–D4 / D9; record any contradiction as a
   finding.
+- **R10 frontend logic** — read `frontend/src/modules/events` + `frontend/src/modules/eventBooking`
+  (components + utils); grep for calculations/aggregations, validation, access, version checks; note
+  any backend counterpart (e.g. `backend/layers/auth-layer/python/shared/event_validation.py`).
 
 ## 4. Output format — `inventory.md`
 
@@ -53,7 +56,9 @@ Ordered sections, each a small table with an evidence column:
 6. **Secrets / env** (names only).
 7. **Hardcoded constants → ladder.**
 8. **Data volumes.**
-9. **Boundary confirmation + findings** (D1–D4, D9).
+9. **Frontend logic** — logic in the h-dcn events frontend, classified (presentation-only /
+   must-become-server-authoritative / duplicated) + owning module (D1–D4) + backend counterpart.
+10. **Boundary confirmation + findings** (D1–D4, D9).
 
 ## 5. Verification
 

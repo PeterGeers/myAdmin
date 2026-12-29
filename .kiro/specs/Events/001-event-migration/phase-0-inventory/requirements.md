@@ -155,10 +155,34 @@ Acceptance criteria:
 
 Acceptance criteria:
 
-1. A single `inventory.md` is produced in this folder containing R1–R8, each entry with evidence
+1. A single `inventory.md` is produced in this folder containing R1–R10, each entry with evidence
    (file:line or command output).
 2. The owner **reviews and agrees** (the phase-0 exit criterion) — recorded in `tasks.md`.
 3. The inventory is consistent with `../analysis.md`; any new finding is surfaced for the analysis.
+
+### R10 — Frontend business-logic inventory
+
+**User story:** As the migration owner, I want the logic currently done in the h-dcn events frontend
+enumerated and classified, so the authoritative server-side behaviour is decided rather than silently
+ported as-is.
+
+Acceptance criteria:
+
+1. Enumerate the logic currently in the h-dcn events frontend (`frontend/src/modules/events`,
+   `frontend/src/modules/eventBooking`) — e.g. aggregations/derived numbers (`AnalyticsDashboard`:
+   `totalRevenue`/`totalCosts`/`totalProfit`/`avgAttendance`/`profitMargin`), price/total
+   calculation (`priceCalculator`: `calculateTotal`, `calculateTotalFromProducts`,
+   `calculateOutstanding`), access decisions (`accessControl`: `checkEventAccess`), optimistic-lock /
+   version checks (`versionCheck`), file validation (`eventPosterUpload`), client-only derived fields.
+2. Classify each: **presentation-only** (stays in React) · **must become authoritative server-side**
+   (moves to Lambda in Phase 3 — steering 35 rule 1) · **duplicated** (React feedback + server
+   authoritative).
+3. For each "must become server-side": note the owning module per D1–D4 (price/total/payment-related
+   → Order/Payment (Webshop); event aggregates / claims / access → Events) and the target API shape
+   (e.g. the dashboard reads server-computed totals).
+4. Note where a backend counterpart already exists (e.g.
+   `backend/layers/auth-layer/python/shared/event_validation.py`: `validate_submission`,
+   `validate_purchase_rules`, `validate_item_fields`) and where the logic is frontend-only.
 
 ## Non-functional requirements
 
@@ -176,7 +200,7 @@ Acceptance criteria:
 
 ## Success criteria
 
-- [ ] `inventory.md` covers R1–R8 with evidence.
+- [ ] `inventory.md` covers R1–R10 with evidence.
 - [ ] Owner has reviewed and agreed the inventory (exit criterion).
 
 ## Dependencies
