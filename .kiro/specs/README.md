@@ -17,6 +17,7 @@ Each area's `README.md` is its own at-a-glance index (one-line status + link per
 | FIN | Financial transaction processing, reporting, tax declarations. | [FIN/README.md](FIN/README.md) |
 | STR | Short-term-rental bookings, revenue/pricing, tourist tax. | [STR/README.md](STR/README.md) |
 | Members | Membership config, application forms, member analytics. | [Members/README.md](Members/README.md) |
+| Events | Multi-tenant event administration (SAM-backed module migrated from h-dcn). | [Events/README.md](Events/README.md) |
 | Commerce | Public landing pages and custom domains. | [Commerce/README.md](Commerce/README.md) |
 | ZZP | Sole-trader invoicing, debtors, trip registration. | [ZZP/README.md](ZZP/README.md) |
 | WEBSITE | SaaS marketing/website surface. | [WEBSITE/README.md](WEBSITE/README.md) |

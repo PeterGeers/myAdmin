@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledenadministratie — Introductiehandleiding — leden bekijken, analyseren en exporteren</title>
+<style>
+:root {
+  --hk-orange: #ff6b0a;
+  --ink: #1d1d1f;
+  --muted: #6b6b6b;
+  --line: #e2e2e2;
+  --soft: #faf7f4;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, "Segoe UI", Arial, Helvetica, sans-serif;
+  color: var(--ink);
+  font-size: 11pt;
+  line-height: 1.55;
+  background: #fff;
+}
+.page { max-width: 820px; margin: 0 auto; padding: 30px 30px 46px; }
+header.doc { border-bottom: 4px solid var(--hk-orange); padding-bottom: 16px; margin-bottom: 18px; }
+header.doc table { border: 0; margin: 0; width: 100%; }
+header.doc td { border: 0; padding: 0; vertical-align: middle; }
+header.doc td.logo-cell { width: 108px; }
+header.doc img.logo { width: 96px; height: auto; display: block; }
+.kicker { font-size: 8.5pt; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+h1 { font-size: 21pt; line-height: 1.18; margin: 4px 0 4px; }
+.subtitle { font-size: 12pt; color: #3d3d3d; margin: 0; }
+.meta { margin-top: 12px; font-size: 9.5pt; color: var(--muted); }
+.meta span { display: inline-block; margin-right: 14px; }
+.badge { display: inline-block; background: var(--hk-orange); color: #fff; padding: 1px 8px; border-radius: 3px; font-weight: 700; font-size: 9.5pt; }
+h2 { font-size: 15pt; margin: 26px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 12pt; margin: 18px 0 6px; }
+p { margin: 6px 0; }
+ul, ol { margin: 6px 0 8px 22px; padding: 0; }
+li { margin: 3px 0; }
+table { border-collapse: collapse; width: 100%; margin: 10px 0 14px; font-size: 9.8pt; }
+th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: var(--soft); font-weight: 700; }
+code { background: #f3f3f3; padding: 1px 4px; border-radius: 3px; font-size: 9.5pt; }
+a { color: #a84200; text-decoration: none; }
+a:hover { text-decoration: underline; }
+blockquote { margin: 10px 0; padding: 8px 12px; border-left: 4px solid var(--hk-orange); background: #fff7f1; }
+blockquote p { margin: 2px 0; }
+.toc { border: 1px solid var(--line); background: #fbfbfb; padding: 10px 16px; margin: 14px 0 4px; }
+.toc-title { font-weight: 700; font-size: 11pt; margin-bottom: 2px; }
+.toc ul { list-style: none; margin: 0; padding: 0; }
+.toc ul ul { margin-left: 16px; }
+.toc a { color: var(--ink); }
+.toc a:hover { color: var(--hk-orange); }
+footer.doc { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 8.8pt; color: var(--muted); }
+footer.doc p { margin: 2px 0; }
+@media print {
+  .page { max-width: none; padding: 0; }
+  body { font-size: 10pt; line-height: 1.45; }
+  h1 { font-size: 18pt; }
+  .subtitle { font-size: 11pt; }
+  h2 { font-size: 13.5pt; margin: 18px 0 6px; padding-top: 6px; }
+  h3 { font-size: 11pt; margin: 12px 0 4px; }
+  p { margin: 4px 0; }
+  ul, ol { margin: 4px 0 6px 20px; }
+  li { margin: 2px 0; }
+  table { font-size: 8.8pt; margin: 8px 0 10px; }
+  th, td { padding: 4px 6px; }
+  blockquote { padding: 6px 10px; margin: 8px 0; }
+  .toc { font-size: 9.2pt; padding: 8px 12px; }
+  a { color: inherit; }
+  h2 { break-after: avoid; }
+  h3 { break-after: avoid; }
+  table { break-inside: avoid; }
+  blockquote { break-inside: avoid; }
+}
+@page { size: A4; margin: 14mm 13mm; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="doc">
+  <table role="presentation">
+    <tr>
+      <td class="logo-cell"><img class="logo" src="data:image/png;base64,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" alt="H-DCN — Harley-Davidson Club Nederland"></td>
+      <td>
+        <div class="kicker">H-DCN Ledenadministratie</div>
+        <h1>Ledenadministratie</h1>
+        <p class="subtitle">Introductiehandleiding — leden bekijken, analyseren en exporteren</p>
+      </td>
+    </tr>
+  </table>
+  <div class="meta"><span><strong>Tenant:</strong> H-DCN</span> <span><strong>Rol:</strong> <span class="badge">Members_Export</span></span> <span><strong>Bereik:</strong> Eén regio (regionaal bereik)</span> <span><strong>Versie:</strong> 1.0 · december 2026</span></div>
+</header>
+
+<main>
+<div class="toc" aria-label="Inhoud"><div class="toc-title">Inhoud</div><ul>
+<li><a href="#in-een-oogopslag">In één oogopslag</a></li>
+<li><a href="#1-aanmelden-en-navigeren">1. Aanmelden en navigeren</a></li>
+<li><a href="#2-jouw-bereik-een-regio">2. Jouw bereik: één regio</a></li>
+<li><a href="#3-leden-bekijken-in-het-leden-overzicht">3. Leden bekijken in het Leden Overzicht</a></li>
+<li><a href="#4-analyse-overzicht-en-verdelingen">4. Analyse: overzicht en verdelingen</a><ul>
+<li><a href="#hoe-de-cijfers-tot-stand-komen-onderliggende-functies">Hoe de cijfers tot stand komen (onderliggende functies)</a></li>
+<li><a href="#overzicht">Overzicht</a></li>
+<li><a href="#verdelingen">Verdelingen</a></li>
+</ul>
+</li>
+<li><a href="#5-draaitabellen-uitvoeren-en-zelf-bouwen">5. Draaitabellen: uitvoeren en zelf bouwen</a><ul>
+<li><a href="#een-bestaande-set-uitvoeren">Een bestaande set uitvoeren</a></li>
+<li><a href="#een-eigen-set-bouwen">Een eigen set bouwen</a></li>
+<li><a href="#metingen-wat-ze-precies-doen">Metingen: wat ze precies doen</a></li>
+<li><a href="#filters-de-operatoren">Filters: de operatoren</a></li>
+<li><a href="#voorbeeldsets-voor-een-regio">Voorbeeldsets voor een regio</a></li>
+</ul>
+</li>
+<li><a href="#6-exporteren-naar-csv">6. Exporteren naar CSV</a><ul>
+<li><a href="#stap-voor-stap">Stap voor stap</a></li>
+<li><a href="#wat-staat-er-in-het-bestand">Wat staat er in het bestand?</a></li>
+</ul>
+</li>
+<li><a href="#7-mailen-etiketten-en-verzendstatus">7. Mailen, etiketten en verzendstatus</a><ul>
+<li><a href="#mailen">Mailen</a></li>
+<li><a href="#adresetiketten-pdf">Adresetiketten (PDF)</a></li>
+<li><a href="#bezorging-en-verzendstatus">Bezorging en verzendstatus</a></li>
+</ul>
+</li>
+<li><a href="#8-rechten-en-grenzen">8. Rechten en grenzen</a></li>
+<li><a href="#9-problemen-oplossen">9. Problemen oplossen</a></li>
+<li><a href="#meer-weten">Meer weten</a></li>
+</ul></div>
+
+<h2 id="in-een-oogopslag">In één oogopslag</h2>
+<table>
+<thead>
+<tr>
+<th>Onderwerp</th>
+<th>Wat het voor jou betekent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Rol</strong></td>
+<td><code>Members_Export</code> — leden <strong>bekijken</strong>, <strong>analyseren</strong> en resultaten <strong>exporteren</strong> (CSV, mail, adresetiketten).</td>
+</tr>
+<tr>
+<td><strong>Bereik</strong></td>
+<td><strong>Eén regio.</strong> Je ziet uitsluitend de leden van de regio die je Tenant Admin aan jou heeft toegewezen.</td>
+</tr>
+<tr>
+<td><strong>Nodig</strong></td>
+<td>Een account in de tenant <strong>H-DCN</strong> met de rollen <strong><code>Members_Read</code></strong> (lezen — opent de ledensectie) en <strong><code>Members_Export</code></strong> (exporteren), met een bereik van één regio. Je Tenant Admin wijst die twee rollen samen toe.</td>
+</tr>
+<tr>
+<td><strong>Niet in deze handleiding</strong></td>
+<td>Leden toevoegen, bewerken of verwijderen en statusovergangen — dat is voorbehouden aan <code>Members_CRUD</code>.</td>
+</tr>
+<tr>
+<td><strong>Online documentatie</strong></td>
+<td><a href="https://petergeers.github.io/myAdmin/docs/members/">Ledenadministratie</a> is de volledige, actuele documentatie. Deze handleiding is een introductie.</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Kort gezegd:</strong> je werkt binnen <strong>jouw regio</strong> en gebruikt <strong>Analyse → Draaitabellen</strong> om tellingen en lijsten te maken en te exporteren. Je bereik wordt aan de <strong>serverkant</strong> afgedwongen: in het overzicht, in de analyse, in elke export en in elke mail. Je kunt binnen je regio inzoomen, maar nooit leden van een andere regio zien of exporteren.</p>
+</blockquote>
+<h2 id="1-aanmelden-en-navigeren">1. Aanmelden en navigeren</h2>
+<ol>
+<li>Open myAdmin en meld je aan met je H-DCN-account.</li>
+<li>Kies de tenant <strong>H-DCN</strong> in de tenantkeuze.</li>
+<li>In het menu vind je de ledensectie <strong>Leden</strong> met twee pagina's:</li>
+</ol>
+<table>
+<thead>
+<tr>
+<th>Menu-item</th>
+<th>Wat het is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Overzicht</strong></td>
+<td>Het <strong>Leden Overzicht</strong>: de ledentabel (voor jou alleen-lezen).</td>
+</tr>
+<tr>
+<td><strong>Analyse</strong></td>
+<td>De analysepagina: overzicht, verdelingen en <strong>draaitabellen</strong>. Hiermee maak je je rapportages en exports.</td>
+</tr>
+</tbody>
+</table>
+<p>Je account heeft de rollen <strong><code>Members_Read</code></strong> (lezen) en <strong><code>Members_Export</code></strong> (exporteren). Beide zijn nodig: <code>Members_Export</code> levert het exportrecht, <code>Members_Read</code> opent de ledensectie. Zonder een Members-rol is de ledensectie niet zichtbaar; neem dan contact op met je Tenant Admin.</p>
+<h2 id="2-jouw-bereik-een-regio">2. Jouw bereik: één regio</h2>
+<p>H-DCN heeft één bereikdimensie: <strong>Regio</strong>. Je bereik is <strong>één waarde</strong> uit deze lijst:</p>
+<table>
+<thead>
+<tr>
+<th>Regio</th>
+<th>Regio</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Brabant/Zeeland</td>
+<td>Groningen/Drenthe</td>
+</tr>
+<tr>
+<td>Duitsland</td>
+<td>Limburg</td>
+</tr>
+<tr>
+<td>Friesland</td>
+<td>Noord Holland</td>
+</tr>
+<tr>
+<td>Geen</td>
+<td>Oost</td>
+</tr>
+<tr>
+<td>Utrecht</td>
+<td>Zuid Holland</td>
+</tr>
+</tbody>
+</table>
+<p>Wat dat concreet betekent:</p>
+<ul>
+<li>Het <strong>Leden Overzicht</strong> toont alleen de leden van jouw regio; de teller <strong>Totaal</strong> is het aantal leden in jouw regio.</li>
+<li><strong>Analyse</strong> haalt zelf alleen jouw regio op. De filterbalk kan die set <strong>inperken</strong> (bijvoorbeeld op status of lidmaatschapstype), nooit verbreden.</li>
+<li><strong>Exports, mails en etiketten</strong> bevatten uitsluitend leden uit jouw regio — ook als je geen filter gebruikt.</li>
+<li>Je kunt je bereik <strong>niet zelf wijzigen</strong>. Een andere of ruimere regio nodig? Vraag je <strong>Tenant Admin</strong> (Tenant Beheer → Gebruikers → (gebruiker) → Ledenbereik).</li>
+</ul>
+<blockquote>
+<p><strong>Let op:</strong> je regio is een <strong>harde grens</strong>, geen filter. Een lid dat (nog) geen regio heeft, valt buiten elk regionaal bereik en zie je dus niet. Zie je een lid niet dat je verwacht, vraag dan je Tenant Admin diens <strong>Regio</strong> te controleren.</p>
+</blockquote>
+<h2 id="3-leden-bekijken-in-het-leden-overzicht">3. Leden bekijken in het Leden Overzicht</h2>
+<p>Het Leden Overzicht is voor jou <strong>alleen-lezen</strong>: je bekijkt, zoekt en filtert, maar wijzigt niets.</p>
+<table>
+<thead>
+<tr>
+<th>Element</th>
+<th>Werking</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Zoeken</strong></td>
+<td>Eén zoekveld over <strong>alle</strong> velden van een lid — ook velden die niet als kolom zichtbaar zijn.</td>
+</tr>
+<tr>
+<td><strong>Kolommen</strong></td>
+<td>Kies zelf welke velden als kolom verschijnen. Je keuze wordt <strong>per gebruiker</strong> onthouden.</td>
+</tr>
+<tr>
+<td><strong>Weergave</strong></td>
+<td>Kant-en-klare kolommensets met een standaardsortering, als H-DCN die heeft ingericht.</td>
+</tr>
+<tr>
+<td><strong>Exporteren</strong></td>
+<td>Volledige CSV-dump van de ledentabel — <strong>niet</strong> beschikbaar voor deze rol (zie §6).</td>
+</tr>
+</tbody>
+</table>
+<p>Boven de tabel staan vier live-tellers: <strong>Totaal</strong> (alle leden in jouw regio), <strong>Gefilterd</strong> (de nu getoonde rijen), <strong>Actief</strong> (leden met status Actief) en <strong>Regio's</strong> (aantal verschillende regio's in de getoonde rijen — voor jou dus maximaal 1).</p>
+<ul>
+<li>Klik op een rij om het lid in een <strong>alleen-lezen venster</strong> te bekijken.</li>
+<li>Filter per kolom (typ in het filterveld in de kolomkop) en sorteer door op een kolomkop te klikken. Zoekopdracht en filters gelden tegelijk.</li>
+<li>De kolom <strong>Lidnummer</strong> staat altijd vooraan. Geïmporteerde leden hebben een nummer als <code>M00001</code>; contacten zonder lidnummer beginnen met <code>C_</code> (bijvoorbeeld <code>C_Jansen</code>).</li>
+</ul>
+<blockquote>
+<p><strong>Waarom zie ik geen Nieuw lid / Bewerken / Verwijderen / Status wijzigen?</strong> Die acties horen bij <code>Members_CRUD</code>. Met <code>Members_Export</code> beheer je geen leden; je rapporteert en exporteert. Klopt je rol niet, vraag dan je Tenant Admin.</p>
+</blockquote>
+<h2 id="4-analyse-overzicht-en-verdelingen">4. Analyse: overzicht en verdelingen</h2>
+<p><strong>Analyse</strong> is een aparte, <strong>alleen-lezen</strong> pagina. Je bereikt hem via <strong>Analyse</strong> onder Leden. Bovenaan staan een <strong>filterbalk</strong> (lidnummer, naam, e-mail, status, lidmaatschapstype en regio) en een live <strong>teller</strong> van het aantal leden dat na filteren overblijft.</p>
+<p>Het paneel heeft drie onderdelen, waartussen je wisselt met de knoppen bovenaan:</p>
+<table>
+<thead>
+<tr>
+<th>Onderdeel</th>
+<th>Waarvoor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Overzicht</strong></td>
+<td>Kerncijfers: aantallen, gemiddelden en de verdeling per lidmaatschapstype.</td>
+</tr>
+<tr>
+<td><strong>Verdelingen</strong></td>
+<td>Viooldiagrammen van leeftijd en lidjaren, optioneel gegroepeerd.</td>
+</tr>
+<tr>
+<td><strong>Draaitabellen</strong></td>
+<td>Tellingen en lijsten die je uitvoert, bewaart en exporteert (zie §5).</td>
+</tr>
+</tbody>
+</table>
+<p>Alle drie werken op dezelfde dataset: <strong>de leden van jouw regio</strong>, verder ingeperkt door de filterbalk. Wijzig je een filter, dan bewegen cijfers en grafieken direct mee. De pagina kan je regio nooit verbreden.</p>
+<blockquote>
+<p><strong>Bij een (zeer) grote ledenset</strong> waarschuwt de pagina dat resultaten onvolledig kunnen zijn; boven de technische limiet meldt hij dat de set te groot is om te analyseren. Perk in dat geval eerst in met de filterbalk. Voor één H-DCN-regio speelt dit normaal gesproken niet.</p>
+</blockquote>
+<h3 id="hoe-de-cijfers-tot-stand-komen-onderliggende-functies">Hoe de cijfers tot stand komen (onderliggende functies)</h3>
+<p>De analyse rekent op <strong>berekende velden</strong> die de ledenadministratie aan de <strong>serverkant</strong> afleidt uit de ledengegevens. Ze worden als tekst opgeslagen en in de app alleen-lezen getoond. Dit is belangrijk als je een cijfer in een rapport moet uitleggen.</p>
+<table>
+<thead>
+<tr>
+<th>Berekend veld</th>
+<th>Berekening</th>
+<th>Bijzonderheid</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Leeftijd</strong> (<code>age</code>)</td>
+<td>Gehele jaren tussen geboortedatum en vandaag.</td>
+<td>Geen of ongeldige geboortedatum → geen waarde (nooit 0).</td>
+</tr>
+<tr>
+<td><strong>Lidjaren</strong> (<code>years_member</code>)</td>
+<td>Eerder opgegeven lidjaren (<code>previous_years</code>) + verstreken jaren sinds de inschrijfdatum.</td>
+<td>Is het lidmaatschap gesloten (<em>Verlopen</em>/<em>Uitgeschreven</em>), dan wordt gerekend tot de vertrekdatum, zodat de looptijd bevriest.</td>
+</tr>
+<tr>
+<td><strong>Verjaardag</strong> (<code>birthday</code>)</td>
+<td>Dag en maand van de geboortedatum (<code>MM-DD</code>).</td>
+<td>Jaartalonafhankelijk; voor verjaardagslijsten.</td>
+</tr>
+<tr>
+<td><strong>Geboortemaand</strong> (<code>birth_month</code>)</td>
+<td>Maand van de geboortedatum (<code>01</code>–<code>12</code>).</td>
+<td>Nul-gevuld, zodat filteren eenduidig is.</td>
+</tr>
+<tr>
+<td><strong>Weergavenaam</strong> (<code>display_name</code>)</td>
+<td>Voornaam + tussenvoegsel + achternaam.</td>
+<td>Voor mails, lijsten en etiketten.</td>
+</tr>
+<tr>
+<td><strong>Lidmaatschapsbijdrage</strong> (<code>membership_fee</code>)</td>
+<td>Uit de tariefcatalogus van H-DCN, op basis van het lidmaatschapstype.</td>
+<td>Alleen als H-DCN die catalogus heeft ingericht.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Gemiddelden</strong> worden berekend over de leden met een <strong>geldige</strong> waarde. Leden zonder geldige waarde tellen niet mee als nul, maar worden overgeslagen; de pagina meldt dan bijvoorbeeld <em>"3 van 120 rijen uitgesloten (ontbrekende of ongeldige waarde)"</em>. Ontbreekt een berekend veld, dan verdwijnt dat ene cijfer netjes en blijft de rest staan.</p>
+<blockquote>
+<p><strong>Let op bij H-DCN:</strong> bij de ledenimport is de <strong>geboortedatum bewust niet meegekomen</strong> (privacykeuze). Zolang dat veld leeg is, tonen <strong>leeftijd</strong> en op geboortedatum gebaseerde weergaven <em>"onvoldoende gegevens"</em>. <strong>Lidjaren werken wel</strong>, omdat de inschrijfdatum is gevuld.</p>
+</blockquote>
+<h3 id="overzicht">Overzicht</h3>
+<p>Kerncijfers over de gefilterde leden: <strong>Aantal leden</strong>, <strong>Gemiddelde leeftijd</strong>, <strong>Gemiddeld aantal lidjaren</strong>, <strong>Actieve leden</strong> en <strong>Topregio's</strong> (binnen jouw bereik dus één regio), met daaronder de <strong>verdeling per lidmaatschapstype</strong>.</p>
+<h3 id="verdelingen">Verdelingen</h3>
+<p>Twee <strong>viooldiagrammen</strong>: één voor <strong>leeftijd</strong> en één voor <strong>lidjaren</strong>, met kerncijfers (minimum, mediaan, gemiddelde, maximum en spreiding).</p>
+<ul>
+<li>Met <strong>Groeperen op</strong> splits je een grafiek in meerdere violen: <strong>Regio</strong>, <strong>Lidmaatschapstype</strong> of <strong>Geslacht</strong> — alleen als H-DCN dat veld heeft. Binnen jouw bereik levert groeperen op regio één viool op.</li>
+<li>Onder de drempel van <strong>5 geldige punten</strong> toont de grafiek <em>"onvoldoende gegevens"</em> in plaats van een misleidend diagram.</li>
+</ul>
+<h2 id="5-draaitabellen-uitvoeren-en-zelf-bouwen">5. Draaitabellen: uitvoeren en zelf bouwen</h2>
+<p>Een <strong>draaitabel</strong> (in de software een <strong>set</strong> genoemd) is een opgeslagen definitie van een <strong>telling</strong> of een <strong>lijst</strong>. Er zijn geen vooraf ingebouwde weergaven: elke weergave is een set die iemand heeft gebouwd en bewaard. En er wordt <strong>niets automatisch</strong> berekend — je kiest zelf wanneer een set draait.</p>
+<h3 id="een-bestaande-set-uitvoeren">Een bestaande set uitvoeren</h3>
+<ol>
+<li>Ga naar <strong>Analyse → Draaitabellen</strong>.</li>
+<li>Kies een set in de keuzelijst. Die toont <strong>jouw voorkeurslijst</strong> (persoonlijke shortlist).</li>
+<li>Klik op <strong>Uitvoeren</strong>. Het resultaat verschijnt als tabel onder de knop.</li>
+<li>Sorteer of filter in de resultaattabel om de subset te kiezen die je wilt exporteren.</li>
+</ol>
+<p>Met <strong>Alle sets</strong> open je de volledige bibliotheek met alle opgeslagen sets van H-DCN. Daar kun je een set <strong>direct uitvoeren</strong>, hem <strong>toevoegen aan of verwijderen uit</strong> je voorkeurslijst en de volgorde aanpassen.</p>
+<p>Een set rekent over <strong>jouw regio</strong>, verder ingeperkt door de filterbalk van de pagina, plus de <strong>eigen vaste filters</strong> van de set. De set kan je bereik nooit verbreden.</p>
+<h3 id="een-eigen-set-bouwen">Een eigen set bouwen</h3>
+<p>Je mag als <code>Members_Export</code> <strong>je eigen sets maken en bijwerken</strong>: boven het resultaat staan <strong>Nieuwe set</strong>, <strong>Opslaan als</strong> en <strong>Bijwerken</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Onderdeel</th>
+<th>Wat je opgeeft</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Naam</strong></td>
+<td>Verplicht. De naam waaronder de set in de bibliotheek verschijnt.</td>
+</tr>
+<tr>
+<td><strong>Groeperen op</strong></td>
+<td>Nul of meer velden om op te groeperen. <strong>Geen groepering = een lijst</strong> (één rij per lid).</td>
+</tr>
+<tr>
+<td><strong>Lijstkolommen</strong></td>
+<td>Alleen bij een lijst: welke kolommen de lijst toont.</td>
+</tr>
+<tr>
+<td><strong>Metingen</strong></td>
+<td>Nul of meer berekeningen: <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code> of <code>MAX</code> over een veld (of <code>COUNT</code> van alle rijen).</td>
+</tr>
+<tr>
+<td><strong>Filters</strong></td>
+<td>Optionele <strong>vaste filters</strong> (veld, operator, waarde) die bij de set horen en bij elke uitvoering gelden.</td>
+</tr>
+</tbody>
+</table>
+<p>Sets zijn <strong>gedeeld binnen H-DCN</strong>: iedereen met toegang ziet ze in de bibliotheek. De <strong>live filterbalk</strong> van de pagina wordt nooit in een set opgeslagen — een set bevat alleen zijn eigen definitie en vaste filters.</p>
+<blockquote>
+<p><strong>Wat kan ik niet met sets?</strong> Een set <strong>definitief verwijderen</strong> en een bezorging <strong>inplannen</strong> zijn voorbehouden aan een <strong>Tenant Admin</strong> of een gebruiker met <strong>tenant-brede toegang én <code>Members_CRUD</code></strong>. Je kunt wel sets maken en bijwerken; vraag je Tenant Admin om een set op te ruimen.</p>
+</blockquote>
+<h3 id="metingen-wat-ze-precies-doen">Metingen: wat ze precies doen</h3>
+<table>
+<thead>
+<tr>
+<th>Functie</th>
+<th>Rekent</th>
+<th>Details</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>COUNT</code></td>
+<td>Aantal rijen</td>
+<td><code>COUNT</code> van <strong>alle rijen</strong> telt elke rij in de groep. <code>COUNT</code> van een <strong>kolom</strong> telt alleen rijen waarin die kolom een waarde heeft (lege waarden tellen niet mee, net als in SQL).</td>
+</tr>
+<tr>
+<td><code>SUM</code></td>
+<td>Som</td>
+<td>Alleen <strong>geldige getallen</strong> tellen mee; lege of niet-numerieke waarden worden overgeslagen. Zijn er geen geldige waarden, dan is de som <code>0</code>.</td>
+</tr>
+<tr>
+<td><code>AVG</code></td>
+<td>Gemiddelde</td>
+<td>Alleen geldige getallen; geen geldige waarden → <strong>leeg</strong> (geen misleidende 0).</td>
+</tr>
+<tr>
+<td><code>MIN</code> / <code>MAX</code></td>
+<td>Minimum / maximum</td>
+<td>Alleen geldige getallen; geen geldige waarden → <strong>leeg</strong>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="filters-de-operatoren">Filters: de operatoren</h3>
+<table>
+<thead>
+<tr>
+<th>Operator</th>
+<th>Betekenis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>is gelijk aan</strong> (<code>eq</code>)</td>
+<td>Waarde is gelijk (hoofdletterongevoelig; spaties rond de waarde tellen niet).</td>
+</tr>
+<tr>
+<td><strong>is niet gelijk aan</strong> (<code>ne</code>)</td>
+<td>Waarde is niet gelijk.</td>
+</tr>
+<tr>
+<td><strong>groter dan</strong> / <strong>groter dan of gelijk aan</strong> (<code>gt</code> / <code>gte</code>)</td>
+<td>Getallen en datums vergelijken op waarde; tekst vergelijkt als tekst.</td>
+</tr>
+<tr>
+<td><strong>kleiner dan</strong> / <strong>kleiner dan of gelijk aan</strong> (<code>lt</code> / <code>lte</code>)</td>
+<td>Idem, omgekeerd.</td>
+</tr>
+<tr>
+<td><strong>bevat</strong> / <strong>bevat niet</strong> (<code>contains</code> / <code>notContains</code>)</td>
+<td>Tekst bevat (of bevat niet) het stukje tekst, hoofdletterongevoelig.</td>
+</tr>
+<tr>
+<td><strong>komt overeen met patroon</strong> / <strong>komt niet overeen met patroon</strong> (<code>regex</code> / <code>notRegex</code>)</td>
+<td>Patroonherkenning (reguliere expressie), hoofdletterongevoelig.</td>
+</tr>
+<tr>
+<td><strong>is leeg</strong> / <strong>is niet leeg</strong> (<code>empty</code> / <code>notEmpty</code>)</td>
+<td>Het veld heeft geen (ingevulde) waarde / heeft wél een waarde.</td>
+</tr>
+</tbody>
+</table>
+<p>Hoe filters werken:</p>
+<ul>
+<li>Alle actieve filters gelden <strong>tegelijk</strong> (EN).</li>
+<li>Een <strong>lege waarde</strong> bij een vergelijkingsoperator betekent: <em>filter uit</em> (hij perkt niets in).</li>
+<li>Een <strong>leeg veld</strong> bij een lid voldoet nooit aan een waardefilter — ook niet aan <em>bevat niet</em> of <em>komt niet overeen met</em>.</li>
+<li>Een <strong>ongeldig patroon</strong> bij een patroonfilter levert <strong>geen treffers</strong> op (en laat de pagina niet crashen).</li>
+</ul>
+<h3 id="voorbeeldsets-voor-een-regio">Voorbeeldsets voor een regio</h3>
+<table>
+<thead>
+<tr>
+<th>Doel</th>
+<th>Soort</th>
+<th>Instellingen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Leden per lidmaatschapstype</td>
+<td>Telling</td>
+<td>Groeperen op <strong>Lidmaatschapstype</strong>; meting <code>COUNT</code> van alle rijen.</td>
+</tr>
+<tr>
+<td>Adreslijst van mijn regio</td>
+<td>Lijst</td>
+<td>Geen vaste regiofilter nodig (je bereik is al één regio); lijstkolommen naam, straat, postcode, plaats, land.</td>
+</tr>
+<tr>
+<td>Clubblad op papier</td>
+<td>Lijst</td>
+<td>Filter <strong>Clubblad</strong> <em>is gelijk aan</em> <code>ja</code>; lijstkolommen lidnummer, naam, straat, postcode, plaats.</td>
+</tr>
+<tr>
+<td>Jubilea (25 jaar of langer lid)</td>
+<td>Lijst</td>
+<td>Filter <strong>Lidjaren</strong> <em>groter dan of gelijk aan</em> <code>25</code>; sorteer op lidjaren.</td>
+</tr>
+<tr>
+<td>Nieuwe leden sinds een datum</td>
+<td>Lijst</td>
+<td>Filter <strong>Inschrijfdatum</strong> <em>groter dan of gelijk aan</em> <code>2026-01-01</code>; lijstkolommen lidnummer, naam, e-mail.</td>
+</tr>
+<tr>
+<td>Opzeggingen dit jaar</td>
+<td>Lijst</td>
+<td>Filter <strong>Opzeg-/einddatum</strong> <em>is niet leeg</em>; lijstkolommen lidnummer, naam.</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>Tip:</strong> laat de regio weg uit je setdefinitie. Je bereik beperkt de set al tot jouw regio; zo blijft de set bruikbaar als je ooit een andere regio krijgt toegewezen.</p>
+</blockquote>
+<h2 id="6-exporteren-naar-csv">6. Exporteren naar CSV</h2>
+<p>De exportknop in het <strong>Leden Overzicht</strong> is alleen voor Tenant Admin/SysAdmin. Als <code>Members_Export</code> exporteer je via <strong>Analyse → Draaitabellen</strong>. Dat is juist sterker: je exporteert een <strong>telling</strong> of een <strong>gekozen lijst</strong> in plaats van de ruwe ledentabel.</p>
+<h3 id="stap-voor-stap">Stap voor stap</h3>
+<ol>
+<li>Ga naar <strong>Analyse → Draaitabellen</strong>.</li>
+<li>Kies een set en klik op <strong>Uitvoeren</strong> (of bouw eerst je eigen set — zie §5).</li>
+<li>Verfijn indien nodig met de <strong>filterbalk</strong> boven de pagina en met de filters/sortering <strong>in de resultaattabel</strong>.</li>
+<li>Klik onder het resultaat op <strong>Exporteren naar CSV</strong>.</li>
+<li>Je browser downloadt <code>member-analytics.csv</code>.</li>
+</ol>
+<h3 id="wat-staat-er-in-het-bestand">Wat staat er in het bestand?</h3>
+<ul>
+<li><strong>Precies de rijen die je op dat moment ziet</strong> in de resultaattabel. Filter of sorteer je het resultaat, dan exporteer je exact die subset.</li>
+<li>Eén kolom per veld van de set (bij een lijst: de gekozen lijstkolommen; bij een telling: de groepeerkolommen en de metingen).</li>
+<li>Kolomkoppen zijn de <strong>labels</strong> uit de veldconfiguratie van H-DCN.</li>
+<li>Het interne technische lid-id en systeemtijdstempels worden <strong>niet</strong> geëxporteerd.</li>
+<li>Alleen leden uit <strong>jouw regio</strong> — de server-side bereikbeperking geldt ook voor de export.</li>
+</ul>
+<blockquote>
+<p><strong>Tip — vaste rapportage:</strong> bewaar de set (bijvoorbeeld <em>"Adreslijst Noord Holland"</em>) en voeg hem toe aan je voorkeurslijst. Dan is een maandelijkse export drie klikken: set kiezen → Uitvoeren → Exporteren naar CSV.</p>
+<p><strong>Tip — controleren:</strong> vergelijk het aantal rijen in je CSV met de teller boven de resultaattabel. Wijkt het af, controleer dan of er in de resultaattabel nog een filter of sortering actief is.</p>
+</blockquote>
+<h2 id="7-mailen-etiketten-en-verzendstatus">7. Mailen, etiketten en verzendstatus</h2>
+<p>Onder een resultaat verschijnen — afhankelijk van de inrichting van H-DCN — deze acties:</p>
+<table>
+<thead>
+<tr>
+<th>Actie</th>
+<th>Wat het doet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Mailen</strong></td>
+<td>Opent het mailvenster (alleen als H-DCN is vrijgegeven om te verzenden).</td>
+</tr>
+<tr>
+<td><strong>Labels genereren</strong></td>
+<td>Maakt een PDF met adresetiketten (alleen met een labelsjabloon).</td>
+</tr>
+<tr>
+<td><strong>Bezorging</strong></td>
+<td>Bewaart op een set wat er met het resultaat moet gebeuren (mailen naar leden of naar een vaste adreslijst).</td>
+</tr>
+<tr>
+<td><strong>Nu versturen</strong></td>
+<td>Verstuurt het resultaat van een set met een bezorging naar een <strong>vaste adreslijst</strong> direct.</td>
+</tr>
+<tr>
+<td><strong>Inplannen</strong></td>
+<td>Laat een bezorging automatisch terugkeren — alleen voor een Tenant Admin of tenant-brede beheerder.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="mailen">Mailen</h3>
+<p>In het mailvenster kies je eerst <strong>Verzenden aan</strong>:</p>
+<ul>
+<li><strong>Elk lid apart (persoonlijk)</strong> — één mail per geselecteerd lid, met de gegevens van dat lid ingevuld. Ontvangers zien elkaars adres niet.</li>
+<li><strong>Eén bericht naar adressen</strong> — één mail naar de adressen die je bij <strong>Externe ontvangers</strong> typt (bijvoorbeeld een drukker of een bestuurslid dat het overzicht ter info krijgt).</li>
+</ul>
+<p>Selecteer je in de resultaattabel specifieke leden (selectievakjes), dan mail je <strong>alleen die leden</strong>; selecteer je niets, dan mail je de hele (gefilterde) resultaatset. Alleen leden uit <strong>jouw regio</strong> komen in aanmerking.</p>
+<p><strong>Cc (kopie).</strong> Je kunt in het veld <strong>Cc</strong> vaste adressen opgeven, of <code>{{scope_slug}}</code> gebruiken — bijvoorbeeld <code>secretaris.{{scope_slug}}@h-dcn.nl</code>. Dan krijgt de <strong>regiosecretaris van elk lid</strong> de kopie van dát lid; <code>Noord Holland</code> wordt <code>noord-holland</code> en <code>Groningen/Drenthe</code> wordt <code>groningen-drenthe</code>. Een Cc mag nooit een ledenveld bevatten (privacy).</p>
+<blockquote>
+<p><strong>Let op:</strong> Cc in een 1-op-1-verzending betekent één kopie <strong>per lid</strong>. Stuur je naar 60 leden met een vaste Cc <code>office@…</code>, dan ontvangt <code>office@…</code> 60 kopieën. Per bericht geldt de limiet van 50 ontvangers voor <strong>Aan + Cc</strong> samen; dubbele Cc-adressen worden automatisch verwijderd.</p>
+</blockquote>
+<p><strong>Bijlagen:</strong> het <strong>CSV-bestand</strong> van het resultaat en, als H-DCN de adresvelden heeft gekoppeld, <strong>PDF-adresetiketten</strong>. Een <strong>sjabloon</strong> vult onderwerp en tekst alvast in (met samenvoegvelden per ontvanger); je kunt het daarna nog aanpassen.</p>
+<h3 id="adresetiketten-pdf">Adresetiketten (PDF)</h3>
+<p><strong>Labels genereren</strong> vereist je exportrecht <strong>en</strong> minstens één opgeslagen <strong>labelsjabloon</strong>. Je kiest het sjabloon, het <strong>labelformaat</strong> (Avery L7160, L7163, L7162, L7161 of groot custom), een <strong>sorteervolgorde</strong> (naam, postcode of regio), een <strong>startpositie</strong> (voor een half gebruikte sheet), <strong>uitlijning</strong>, <strong>lettergrootte</strong>, <strong>rand</strong> en of het <strong>land</strong> wordt getoond. Etiketten met een onvolledig adres worden <strong>overgeslagen</strong> en geteld. Je kunt de PDF <strong>downloaden</strong> of <strong>afdrukken</strong>.</p>
+<h3 id="bezorging-en-verzendstatus">Bezorging en verzendstatus</h3>
+<p>Op een <strong>opgeslagen set</strong> kun je een <strong>bezorging</strong> instellen: de set onthoudt wat er met zijn resultaat moet gebeuren.</p>
+<ul>
+<li><strong>Elk lid afzonderlijk e-mailen</strong> — mailt elk lid apart met de samenvoegvelden van een gekozen sjabloon; adressen komen uit de gegevens en worden niet opgeslagen.</li>
+<li><strong>Naar een vaste adreslijst sturen</strong> — stuurt het resultaat als bijlage naar de opgegeven adressen. <strong>Nu versturen</strong> kan alleen in deze modus, en pas nadat je de set hebt <strong>uitgevoerd</strong>.</li>
+<li><strong>Inplannen</strong> (maandelijks op de 1e of wekelijks op maandag) is voorbehouden aan een <strong>Tenant Admin</strong> of een gebruiker met <strong>tenant-brede toegang én <code>Members_CRUD</code></strong>. Je ziet de knop dan ook niet.</li>
+</ul>
+<p><strong>Verzendstatus</strong> (naast <strong>Alle sets</strong>) toont per verzending: <strong>In wachtrij</strong>, <strong>Bezig met verzenden</strong> of <strong>Voltooid</strong>, met het aantal ontvangers, verzonden en mislukt. Je ziet <strong>je eigen</strong> verzendingen; een Tenant Admin ziet alle verzendingen van H-DCN. Bij een mislukking zie je per adres de uitkomst (<strong>Mislukt</strong>, <strong>Teruggestuurd</strong> of <strong>Klacht</strong>) en de reden.</p>
+<blockquote>
+<p><em>"Verzonden"</em> betekent: <strong>geaccepteerd door de mailservice</strong>, niet: bevestigd afgeleverd in de inbox. Een bericht kan later alsnog terugkomen (bounce) of als klacht worden gemarkeerd. Verzendrecords worden standaard na 90 dagen automatisch opgeruimd.</p>
+</blockquote>
+<h2 id="8-rechten-en-grenzen">8. Rechten en grenzen</h2>
+<table>
+<thead>
+<tr>
+<th>Actie</th>
+<th>Kan ik dat?</th>
+<th>Toelichting</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Leden bekijken, zoeken, filteren</td>
+<td>✅</td>
+<td>Alleen binnen jouw regio.</td>
+</tr>
+<tr>
+<td>Lid toevoegen, bewerken, verwijderen</td>
+<td>❌</td>
+<td>Voorbehouden aan <code>Members_CRUD</code>.</td>
+</tr>
+<tr>
+<td>Status wijzigen (één of bulk)</td>
+<td>❌</td>
+<td>Voorbehouden aan <code>Members_CRUD</code>.</td>
+</tr>
+<tr>
+<td>Lidmaatschapstypen beheren</td>
+<td>❌</td>
+<td>Voorbehouden aan <code>Members_CRUD</code>.</td>
+</tr>
+<tr>
+<td>Analyse openen en draaien</td>
+<td>✅</td>
+<td>Alleen-lezen op de leden van jouw regio.</td>
+</tr>
+<tr>
+<td>Sets maken, opslaan als, bijwerken</td>
+<td>✅</td>
+<td>Sets zijn gedeeld binnen H-DCN.</td>
+</tr>
+<tr>
+<td>Een set definitief verwijderen</td>
+<td>❌</td>
+<td>Alleen Tenant Admin of tenant-brede toegang én <code>Members_CRUD</code>.</td>
+</tr>
+<tr>
+<td>Resultaat exporteren naar CSV</td>
+<td>✅</td>
+<td><code>member-analytics.csv</code>, precies de zichtbare rijen.</td>
+</tr>
+<tr>
+<td>Volledige ledentabel exporteren (knop in Overzicht)</td>
+<td>❌</td>
+<td>Alleen Tenant Admin / SysAdmin.</td>
+</tr>
+<tr>
+<td>Mailen vanaf een resultaat</td>
+<td>✅</td>
+<td>Mits H-DCN is vrijgegeven om te verzenden.</td>
+</tr>
+<tr>
+<td>Adresetiketten (PDF)</td>
+<td>✅</td>
+<td>Mits er een labelsjabloon bestaat.</td>
+</tr>
+<tr>
+<td>Bezorging instellen / Nu versturen</td>
+<td>✅</td>
+<td><em>Nu versturen</em> alleen bij een vaste adreslijst, ná uitvoeren.</td>
+</tr>
+<tr>
+<td>Een bezorging inplannen</td>
+<td>❌</td>
+<td>Alleen Tenant Admin of tenant-brede toegang én <code>Members_CRUD</code>.</td>
+</tr>
+<tr>
+<td>Een ander of ruimer regiobereik</td>
+<td>❌</td>
+<td>Wijzigt je Tenant Admin (Ledenbereik).</td>
+</tr>
+<tr>
+<td>Veldconfiguratie of analyse-configuratie wijzigen</td>
+<td>❌</td>
+<td>Dat doet je Tenant Admin (Ledenconfiguratie).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="9-problemen-oplossen">9. Problemen oplossen</h2>
+<table>
+<thead>
+<tr>
+<th>Probleem</th>
+<th>Oorzaak</th>
+<th>Oplossing</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ik zie de ledensectie <strong>Leden</strong> niet in het menu</td>
+<td>Je mist <code>Members_Read</code> (of een Members-rol)</td>
+<td>Vraag je Tenant Admin <code>Members_Read</code> + <code>Members_Export</code> toe te wijzen.</td>
+</tr>
+<tr>
+<td>Ik zie maar één regio in het overzicht</td>
+<td>Dat is je bereik</td>
+<td>Dit is correct. Een andere regio nodig? Vraag je Tenant Admin.</td>
+</tr>
+<tr>
+<td>Een verwacht lid ontbreekt</td>
+<td>Het lid heeft een andere regio of geen regio</td>
+<td>Laat je Tenant Admin de <strong>Regio</strong> van dat lid controleren.</td>
+</tr>
+<tr>
+<td><strong>Nieuw lid</strong> / <strong>Bewerken</strong> ontbreekt</td>
+<td>Je rol is <code>Members_Export</code> (lezen + exporteren)</td>
+<td>Vraag <code>Members_CRUD</code> als je leden moet beheren.</td>
+</tr>
+<tr>
+<td><strong>Exporteren</strong> ontbreekt in het Leden Overzicht</td>
+<td>Die knop is alleen voor Tenant Admin / SysAdmin</td>
+<td>Gebruik <strong>Analyse → Draaitabellen → Exporteren naar CSV</strong>.</td>
+</tr>
+<tr>
+<td>Geen export-/mailknoppen onder een resultaat</td>
+<td>Je mist <code>Members_Export</code>, of H-DCN is niet vrijgegeven om te mailen</td>
+<td>Vraag exportrecht of laat de afzender verifiëren.</td>
+</tr>
+<tr>
+<td>Geen <strong>Labels genereren</strong></td>
+<td>Geen labelsjabloon (of geen exportrecht)</td>
+<td>Laat een labelsjabloon aanmaken (soort <em>Label</em>).</td>
+</tr>
+<tr>
+<td>Een gemiddelde (leeftijd) ontbreekt</td>
+<td>Geboortedatum is niet geïmporteerd bij H-DCN</td>
+<td>Dit is correct; lidjaren werken wel.</td>
+</tr>
+<tr>
+<td>Een verdeling toont <em>"onvoldoende gegevens"</em></td>
+<td>Minder dan 5 geldige punten</td>
+<td>Verruim de filterbalk; onder het minimum toont de grafiek geen diagram.</td>
+</tr>
+<tr>
+<td>CSV bevat minder rijen dan verwacht</td>
+<td>Er staat nog een filter of sortering in de resultaattabel</td>
+<td>Maak het resultaat leeg/ververs en exporteer opnieuw.</td>
+</tr>
+<tr>
+<td>De keuzelijst toont weinig sets</td>
+<td>De keuzelijst toont alleen <strong>jouw voorkeurslijst</strong></td>
+<td>Open <strong>Alle sets</strong> en voeg de gewenste set toe aan je lijst.</td>
+</tr>
+<tr>
+<td><em>"Gegevensset te groot"</em></td>
+<td>De ledenset overschrijdt de analyselimiet</td>
+<td>Perk eerst in met de filterbalk.</td>
+</tr>
+<tr>
+<td>Een mail is niet aangekomen</td>
+<td><em>Verzonden</em> betekent alleen: geaccepteerd door de mailservice</td>
+<td>Open <strong>Verzendstatus</strong> en bekijk het mislukte adres en de reden.</td>
+</tr>
+<tr>
+<td>Ik kan een set niet verwijderen of inplannen</td>
+<td>Verwijderen/inplannen is voorbehouden aan beheerders</td>
+<td>Vraag je Tenant Admin.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="meer-weten">Meer weten</h2>
+<p>De volledige, actuele documentatie staat online (mkdocs). Deze handleiding verwijst daar bewust naar in plaats van alles te herhalen:</p>
+<ul>
+<li><a href="https://petergeers.github.io/myAdmin/docs/members/">Ledenadministratie — overzicht</a></li>
+<li><a href="https://petergeers.github.io/myAdmin/docs/members/filters-and-views/">Filteren &amp; weergave</a></li>
+<li><a href="https://petergeers.github.io/myAdmin/docs/members/analytics/">Analyse</a></li>
+<li><a href="https://petergeers.github.io/myAdmin/docs/members/delivery/">Verzenden &amp; bezorging</a></li>
+<li><a href="https://petergeers.github.io/myAdmin/docs/members/mail-status/">Mailstatus</a></li>
+<li><a href="https://petergeers.github.io/myAdmin/docs/tenant-admin/user-management/">Gebruikersbeheer (rollen en bereik)</a></li>
+</ul>
+<blockquote>
+<p>Deze handleiding is een <strong>introductie</strong> voor de rol <code>Members_Export</code> binnen tenant H-DCN. Je bereik (één regio) wordt door het systeem afgedwongen; wijzigingen daarin vraag je aan je <strong>Tenant Admin</strong>. Bij een storing: noteer tijdstip, scherm en lidnummer en meld het bij de beheerder.</p>
+</blockquote>
+</main>
+
+<footer class="doc">
+  <p><strong>H-DCN Ledenadministratie</strong> · introductiehandleiding voor de rol <strong>Members_Export</strong> · tenant H-DCN.</p>
+  <p>Deze handleiding is een introductie. De volledige, actuele online documentatie staat op
+     <a href="https://petergeers.github.io/myAdmin/docs/members/">petergeers.github.io/myAdmin/docs/members/</a>.</p>
+  <p>Gegenereerd op 2026-12-09 uit <code>members-export-handleiding.md</code> — bewerk de Markdown-bron en bouw opnieuw; pas de HTML/PDF niet met de hand aan.</p>
+</footer>
+
+</div>
+</body>
+</html>

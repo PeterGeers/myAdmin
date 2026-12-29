@@ -8,26 +8,54 @@ inclusion: auto
 > (`second_thoughts.md`, `migration_plan.md`, `environments_and_testing.md`). Decision of record: ADR
 > 0003. Phase/status: `00-index.md`.
 
-The platform spans two AWS accounts plus Railway.
-
 ## Account model
 
-- **Identity account (personal, `344561557829`)** — home of the Cognito pools; profile `personal`
-  (Cognito/identity admin only).
-  - **Pool A (admins):** the existing pool **named `myAdmin`** — id `eu-west-1_Hdp40eWmu`, app client
-    `myAdmin-client` (`66tp0087h9tfbstggonnu5aghp`), Plus tier, PRODUCTION, kept in place. ("Pool A" is
-    the audience label; `myAdmin` is its name.)
-  - **Pool B (end-users):** a NEW Essentials pool — deferred (`00-index.md`), addable config-only via
-    the S2 issuer registry.
-  - **Standing test pool `myAdmin-test`** — id `eu-west-1_xyrlzfqbl`, client `myAdmin-test-client`
-    (`43s15cm8qcgg8an85udt0e087u`): Essentials, mirrors Pool A's client config/claim shapes/groups and
-    has **no Pre-Token-Generation trigger** (Pool A's `LambdaConfig` is empty, so nothing to mirror).
-    Seeded with throwaway users (one per role/claim shape + an empty-groups case). **All identity work
-    is validated here first**; Pool A changes only after gated validation. Permanent (10k MAU free).
-    `iss` / `jwks_uri`: `https://cognito-idp.eu-west-1.amazonaws.com/eu-west-1_xyrlzfqbl[/.well-known/jwks.json]`.
-- **Infrastructure & data account (nonprofit, `506221081911`)** — DynamoDB, S3, SES, SNS, Secrets
-  Manager, SSM, CloudFront, API Gateway, Lambda. No pool of record (triggers attach cross-account).
-  Profile `nonprofit-deploy`.
+The platform spans two AWS accounts plus Railway. The **settled target**: identity in the
+`personal` account; all generic infrastructure + data in the `nonprofit` account; Railway/MySQL
+untouched. **That target is only partly met today** — myAdmin's *own* generic services still sit in
+`personal`, and closing that gap is roadmap **S6** ("Move myAdmin's AWS footprint to the nonprofit
+account", `migration_plan.md`), still **⏳ not started** per `00-index.md`. Cognito is the one
+**deliberate** cross-account exception that stays in `personal`.
+
+> **Verified live 2026-12-29** (read-only). The split below is what is *actually deployed*, not the
+> target. Re-verify with `aws s3api list-buckets` / `aws dynamodb list-tables` / `aws sns list-topics`
+> / `aws cognito-idp list-user-pools --max-results 60` / `aws route53 list-hosted-zones`, run against
+> both `--profile personal` and `--profile nonprofit-deploy` (the deploy role cannot list
+> Route53/Secrets in nonprofit — expect `AccessDenied` there).
+
+- **Identity account (personal, `344561557829`)** — profile `personal`. Tenant-neutral. Holds identity
+  **and** (until S6) myAdmin's legacy generic services — it is **not** identity-only today.
+  - **Cognito pools (the identity layer):**
+    - **Pool A (admins):** the existing pool **named `myAdmin`** — id `eu-west-1_Hdp40eWmu`, app client
+      `myAdmin-client` (`66tp0087h9tfbstggonnu5aghp`), Plus tier, PRODUCTION, kept in place. ("Pool A" is
+      the audience label; `myAdmin` is its name.)
+    - **Pool B (end-users):** a NEW Essentials pool — deferred (`00-index.md`), addable config-only via
+      the S2 issuer registry.
+    - **Standing test pool `myAdmin-test`** — id `eu-west-1_xyrlzfqbl`, client `myAdmin-test-client`
+      (`43s15cm8qcgg8an85udt0e087u`): Essentials; mirrors Pool A's client config/claim shapes/groups;
+      **no Pre-Token-Generation trigger** (Pool A's `LambdaConfig` is empty). Seeded with throwaway
+      users (one per role/claim shape + an empty-groups case). **All identity work is validated here
+      first**; Pool A changes only after gated validation. Permanent (10k MAU free).
+      `iss` / `jwks_uri`: `https://cognito-idp.eu-west-1.amazonaws.com/eu-west-1_xyrlzfqbl[/.well-known/jwks.json]`.
+  - **myAdmin generic services still here — the S6 backlog** (authored by `infrastructure/*.tf`, whose
+    Terraform state bucket is `myadmin-terraform-state-eu-west-1`): **S3** `myadmin-shared-production`;
+    **DynamoDB** `myadmin-landing-pages`, `Parameters`; **SNS** `myadmin-notifications`,
+    `myAdmin-notifications`, `myadmin-ses-delivery`, `news`; **Route53** hosted zone `jabaki.nl`; one
+    **CloudFront** distribution. (Also holds app-shaped legacy tables `Members`/`Events`/`Orders`/… that
+    predate the nonprofit deployment.)
+- **Infrastructure & data account (nonprofit, `506221081911`)** — profile `nonprofit-deploy`. No pool
+  of record (Cognito triggers attach cross-account). Holds the **module/data plane** and the **H-DCN
+  app**:
+  - **DynamoDB:** `governance_projection` (+ `test_`), `sam-members` (+ `test_`), `Counters`,
+    `StockMovements`, and the H-DCN per-app tables `Members`/`Events`/`Orders`/`Payments`/`Producten`/
+    `Memberships`/`Carts` (+ `-Test`).
+  - **S3:** the `myadmin-*` nonprofit buckets (`myadmin-shared`, `myadmin-shared-test`,
+    `myadmin-shared-backup-20261128`, `myadmin-public-pages-nonprofit-506221081911`,
+    `myadmin-tfstate-nonprofit-506221081911`) **and** all `h-dcn-*` buckets (`h-dcn-data-506221081911`,
+    reports, templates, frontends, dynamodb-imports).
+  - **SNS** `members-mail-feedback` (+ `test_`); **CloudFront** `portal.h-dcn.nl`,
+    `testportal.h-dcn.nl`, `*.jabaki.nl`; **Cognito** the H-DCN pool `eu-west-1_fcUkvwjH5`; plus the
+    `sam-*` API Gateway/Lambda.
 - **Railway (external)** — the Flask backend + MySQL; stays as-is and is the tenant system of record.
   Only its AWS resources move to nonprofit (roadmap S6, `migration_plan.md`).
 

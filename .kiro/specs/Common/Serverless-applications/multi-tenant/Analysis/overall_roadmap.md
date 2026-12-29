@@ -289,10 +289,24 @@ S10 (decommission)     ── last, needs S6 stable
 > the approach — it is not a prerequisite for the migration. Sequenced with S6 below.
 
 ### S6 — Move myAdmin's AWS footprint to the nonprofit account
-- **What:** the existing detailed plan — recreate SNS/S3/DynamoDB in nonprofit, copy
-  data, handle Cognito, repoint Railway `.env`. Railway/MySQL stay put.
+- **What:** relocate myAdmin's *own* generic AWS services into the nonprofit account — recreate
+  **SNS + S3 + DynamoDB** there, copy data, repoint Railway `.env`. **Cognito does NOT move** — it is
+  the deliberate cross-account exception (Pool A `eu-west-1_Hdp40eWmu` stays in the identity account;
+  `migration_plan.md` Phase 4). Railway/MySQL stay put.
 
-  **EXTRA.** The landing page function in myadmin reads/writes direct (no-SAM API) records in a personal account dynamo table.  ANd it pushes static html landing pages to cloudfront 
+  **State today (verified live 2026-12-29 — the move is NOT done).** myAdmin's core generic services
+  still sit in the **personal** account: S3 `myadmin-shared-production`; DynamoDB
+  `myadmin-landing-pages` + `Parameters`; SNS `myadmin-notifications` / `myadmin-ses-delivery` /
+  `news`; TF state `myadmin-terraform-state-eu-west-1`; Route53 `jabaki.nl`. The nonprofit account
+  already holds *partial* `myadmin-*` resources (`myadmin-shared`, `myadmin-shared-test`,
+  `myadmin-public-pages-nonprofit-506221081911`, `myadmin-tfstate-nonprofit-506221081911`) plus the
+  module plane (`sam-members`, `governance_projection`). **Full remaining-item inventory + evidence →
+  `.kiro/specs/myBacklog/s6-move-myadmin-aws-footprint-to-nonprofit.md`;** current split → steering
+  `23-aws-accounts.md`.
+
+  **EXTRA (landing pages):** the landing-page function reads/writes the `myadmin-landing-pages`
+  DynamoDB table, which is still in **personal**; its static HTML is served from CloudFront off the
+  **nonprofit** `myadmin-public-pages-nonprofit-506221081911` bucket. Reconcile both in S6.
 
 - **Why independent:** infra relocation; once repointed, myAdmin runs unchanged from
   nonprofit resources.

@@ -19,6 +19,7 @@ Full runbook: **`ONBOARDING.md`** (ordered, runnable protocol + decisions log).
 | `members_config_loader.py` | Loads `members_config.json`; builds the region canonicalizer. Read by the seeds + the backfill. |
 | `members_mapping_loader.py` | Parses + validates `members_source_mapping.csv` (drift + orphan guards against the config). |
 | `docs/hdcn-sam-members-field-mapping.md` | The h-dcn field-mapping reference: fixed (`personal.*` / `membership.*`) + calculated + overlay fields, Dutch/English labels, functional groups, the CSV mapping, and the DynamoDB keys/queries. |
+| `User-manuals/` | **Introductiehandleidingen voor de ledenadministratie**: één voor `Members_CRUD` (bereik: alle regio's) en één voor `Members_Export` (bereik: één regio). Markdown-bron + Google Drive-ready, self-contained HTML en PDF, met het H-DCN-merklogo. Zie `User-manuals/README.md`. |
 
 ## Mail templates (`html_templates/`)
 

@@ -22,6 +22,8 @@
 			}
 		],
 		"typescript.autoClosingTags": false,
-		"python.analysis.excludeLibraryDiagnostics": true
+		"python.analysis.excludeLibraryDiagnostics": true,
+		"files.defaultLanguage": "typescript",
+		"typescript.preferences.includePackageJsonAutoImports": "auto"
 	}
 }
