@@ -1,6 +1,6 @@
 # Tasks Document — Events Phase 0: Inventory (Events 001 / Phase 0)
 
-**Status:** Draft — Phase 0. Not started. Checkbox markers: `- [ ]` not started, `- [x]` done,
+**Status:** In Progress — inventory survey complete (T0.1–T0.11, T0.13, T0.14 done); **owner review (T0.12) pending**. Checkbox markers: `- [ ]` not started, `- [x]` done,
 `- ❌` blocked.
 
 Plane legend: **FL** = Flask/MySQL, **SAM** = module plane, **FE** = React frontend, **OPS** =
@@ -11,42 +11,42 @@ are gated on it.
 
 ## Phase 0 — Inventory (read-only survey)
 
-- [ ] **T0.1** **Admin route inventory** — enumerate the auth'd admin endpoints (events CRUD, clone,
+- [x] **T0.1** **Admin route inventory** — enumerate the auth'd admin endpoints (events CRUD, clone,
   `/admin/events/{id}/access`, lock/unlock, dashboard/reports/PDF, claims) with method(s), path,
   handler, required role(s). → `inventory.md` §Routes (admin).
-- [ ] **T0.2** **Public/fenced route inventory** — `GET /events-public`,
+- [x] **T0.2** **Public/fenced route inventory** — `GET /events-public`,
   `GET /events/public/{slug}`, `POST /events/{event_id}/verify-password` (throttled 10/10),
   `GET /events/{event_id}/registry`, `POST /events/{event_id}/onboard`,
   `POST /events/{event_id}/registry-logo` — auth model + fenced status. → `inventory.md` §Routes
   (public).
-- [ ] **T0.3** **Event entity fields** — enumerate the `Events` record fields, required-vs-optional,
+- [x] **T0.3** **Event entity fields** — enumerate the `Events` record fields, required-vs-optional,
   and the status enum (`draft|open|closed|archived`). → §Entities.
-- [ ] **T0.4** **Shared-table ownership** — `Orders` (key, GSI `event-member-index`), `Products`,
+- [x] **T0.4** **Shared-table ownership** — `Orders` (key, GSI `event-member-index`), `Products`,
   `Members`, `Payments` — key/GSI/fields + classify owner per D1–D4. → §Entities (ownership).
-- [ ] **T0.5** **Roles → capabilities + region scope** — list the `cognito:groups` gating Events and
+- [x] **T0.5** **Roles → capabilities + region scope** — list the `cognito:groups` gating Events and
   map to `events_read/write/financial/export/full` + the `region` scope dimension. → §Roles.
-- [ ] **T0.6** **Integrations** — Mollie (`mollie_webhook`), S3 (`h-dcn-data-506221081911`,
+- [x] **T0.6** **Integrations** — Mollie (`mollie_webhook`), S3 (`h-dcn-data-506221081911`,
   `events/*`), Google Calendar (`sync_google_calendar`), EventBridge hourly rule →
   `event_status_scheduler`. → §Integrations.
-- [ ] **T0.7** **Secrets / env** — list the env vars/secrets the Events handlers use (names only),
+- [x] **T0.7** **Secrets / env** — list the env vars/secrets the Events handlers use (names only),
   their source, and target. → §Secrets.
-- [ ] **T0.8** **Hardcoded constants → ladder** — taxonomy, participation, order_flow, regions,
+- [x] **T0.8** **Hardcoded constants → ladder** — taxonomy, participation, order_flow, regions,
   fees, email templates, register settings — classify config/rule/hook (per steering 38).
   → §Constants.
-- [ ] **T0.9** **Data volumes** — read-only counts per entity (events, registrations/orders,
+- [x] **T0.9** **Data volumes** — read-only counts per entity (events, registrations/orders,
   payments, claims, products, members); record query + time + account. → §Volumes.
-- [ ] **T0.10** **Boundary confirmation (D1–D4) + ladder sweep (D9)** — reconcile against the settled
+- [x] **T0.10** **Boundary confirmation (D1–D4) + ladder sweep (D9)** — reconcile against the settled
   boundary; record any contradiction or new data-model need as a **finding**. → §Boundary + findings.
-- [ ] **T0.13** **Frontend business-logic audit (R10)** — enumerate the logic done in the h-dcn
+- [x] **T0.13** **Frontend business-logic audit (R10)** — enumerate the logic done in the h-dcn
   events frontend (`frontend/src/modules/events`, `frontend/src/modules/eventBooking`):
   aggregations/totals (`AnalyticsDashboard`), price/total calc (`priceCalculator`), access
   (`accessControl`), version/optimistic-lock (`versionCheck`), file validation
   (`eventPosterUpload`), client-only derived fields — and note any backend counterpart
   (`shared/event_validation.py`). → §Frontend logic.
-- [ ] **T0.14** **Classify FE logic + owner/target (R10)** — for each: presentation-only /
+- [x] **T0.14** **Classify FE logic + owner/target (R10)** — for each: presentation-only /
   must-become-server-authoritative (Phase 3) / duplicated; note owning module (D1–D4) and target
   API shape. → §Frontend logic.
-- [ ] **T0.11** **Compile `inventory.md`** — assemble T0.1–T0.14 into one `inventory.md`, evidence on
+- [x] **T0.11** **Compile `inventory.md`** — assemble T0.1–T0.14 into one `inventory.md`, evidence on
   every entry; verify (routes vs handlers/template, keys/GSI vs `describe-table`, counts
   reproducible).
 - [ ] **T0.12** **Owner review & agreement** — owner reviews `inventory.md` and signs off (phase
@@ -57,3 +57,5 @@ are gated on it.
 - Read-only throughout: no h-dcn code/data change, no myAdmin code/infra change, no secrets printed.
 - Any finding from T0.10 that changes the boundary/data model is surfaced to `../analysis.md`
   (owner decision), not decided in this phase.
+
+- Result 2026-12-29: `inventory.md` produced (sections 1–10). Open findings for owner review: **F1** status vocabulary (`published` vs `VALID_STATUSES`), **F2** `events_crud`/`system_crud` permission strings not in the map, **F3** `JWT_SECRET_BASE` hardcoded default, **F4** poster validation frontend-only. T0.12 awaits owner agreement.

@@ -1,6 +1,6 @@
 # Requirements Document — Events Phase 0: Inventory (Events 001 / Phase 0)
 
-**Status:** Draft — Phase 0 (Inventory). Not started.
+**Status:** In Progress — `inventory.md` produced (T0.1–T0.11, T0.13–T0.14); **owner review (T0.12) pending**.
 
 **Derived from:** `../analysis.md` §10 Phase 0 — the first phase-spec of the Events migration
 (`001-event-migration`; area [`Events`](../../README.md)).
@@ -200,7 +200,7 @@ Acceptance criteria:
 
 ## Success criteria
 
-- [ ] `inventory.md` covers R1–R10 with evidence.
+- [x] `inventory.md` covers R1–R10 with evidence.
 - [ ] Owner has reviewed and agreed the inventory (exit criterion).
 
 ## Dependencies
