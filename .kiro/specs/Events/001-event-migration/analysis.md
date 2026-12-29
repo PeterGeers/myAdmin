@@ -239,8 +239,12 @@ is a last resort.**
 
 - For Events, aim for the same low-Rung-3 footprint. Map h-dcn's hardcoded constants and per-tenant
   policies (event taxonomy, regions, fees, email templates, register settings) down the ladder;
-  watch for any concept that is genuinely **data-model** (like the Members "household" gap) and
-  decide it up front rather than as a hook.
+  watch for any concept that is genuinely **data-model** (needs a new entity/relationship that
+  config/rule/hook cannot express) and decide it up front rather than as a hook. Note: the Members
+  "household" candidate — the pilot's only *candidate* data-model gap — was **resolved to config**
+  (family = a membership type `gezins_lid`, **no household entity**; `Members/_archive/50 -
+  memberships` R6), so default to a type/rule/hook unless a new entity/relationship is genuinely
+  required.
 
 ### 3.7 Migration mechanics + transition discipline
 
@@ -406,9 +410,10 @@ reuses another plane's store). The shared-event/order question is **settled by D
 - Orders/Products/Payments are **not** in an Events table (D1/D4) — they live in the **Webshop
   module's** table and are read through the Webshop module's API (cross-plane/module call passing
   the token) — **never** by reaching into a sibling's table.
-- Events keeps its own table(s), managed **outside CloudFormation with `DeletionPolicy: Retain`**
-  (h-dcn `aws-dynamodb.md`: a past CFN-managed table deletion lost production data). `test_`-prefixed
-  per env, pinned in `sam/events/samconfig.toml`.
+- Events keeps its own table — **settled (D6): `sam-events` / `test_sam-events`** — managed
+  **outside CloudFormation with `DeletionPolicy: Retain`** (h-dcn `aws-dynamodb.md`: a past
+  CFN-managed table deletion lost production data), `test_`-prefixed per env, pinned in
+  `sam/events/samconfig.toml`.
 
 ---
 
@@ -476,7 +481,7 @@ over until the frontend + backend + data are all ready (Phase 6).
 | --- | --- | --- |
 | 0. Inventory | List routes, entities, roles, integrations, secrets, hardcoded constants, data volumes; **confirm the Events↔Members↔Webshop boundary (D1–D4)**; decide the data-model-vs-hook items | Inventory reviewed and agreed |
 | 1. Design | Key schema, table choice, module registration, permission/capability map, scope dimension | Design signed off |
-| 2. Tenancy layer | Register + entitle `events` (`MODULE_REGISTRY` `backing.kind=sam`; `tenant_modules`; projection carries `events` + roles); data-access module + repository (tenant-pinned, no `.scan()`); verified-identity + tenant-context at the edge; leakage tests | All leakage tests pass |
+| 2. Tenancy layer | Register + entitle `events` (`MODULE_REGISTRY` `backing.kind=sam`; `tenant_modules`; projection carries `events` + roles); **wire the live Pool A PreTokenGen trigger (D8)**; data-access module + repository (tenant-pinned, no `.scan()`); verified-identity + tenant-context at the edge; leakage tests | All leakage tests pass |
 | 3. Backend port | Re-implement endpoints on the tenant-aware layer — READ first (dashboard, lists, reports/CSV; cross-module totals via the Webshop API), then WRITE/lifecycle (create/update/delete/clone, config Change-Op, lock/unlock, claims, access); re-home the EventBridge status scheduler tenant-aware | Feature parity on staging |
 | 4. Frontend port | Move the event screens into the myAdmin SPA feature module (React, steering 32), behind a feature flag | Screens usable end to end |
 | 5. Data migration | Idempotent converter + ledger, dry run, staging run | Reconciliation matches source |
@@ -485,7 +490,8 @@ over until the frontend + backend + data are all ready (Phase 6).
 
 **Sub-steps** (work *inside* the phases above, kept from the source candidate — not extra phases):
 Phase 2 splits into *register + entitle* then *tenancy layer (read)*; Phase 3 splits into
-*backend port — read*, *backend port — write*, and *scheduled job*.
+*backend port — read*, *backend port — write*, and *scheduled job*. **Phase 2 also wires the live
+Pool A PreTokenGen trigger (D8 — test-pool-validated, detach-to-rollback).**
 
 **Gate:** Phase 0 depends on the S5 Members **Go** decision (roadmap: further app migrations are
 gated on it).
@@ -533,26 +539,34 @@ read-only for one full event cycle** before decommissioning — **avoid cutover 
 | **Reader/writer contract drift during transition** | **Expand → migrate → contract**; the C7 `choices→options` PROD incident is the cautionary case |
 | **Hidden hardcoded behaviour** | Phase 0 inventory of every constant; push down the Rung ladder |
 | **Hot partitions** | Entity id in the sort key; load test before cutover |
-| **Cutover during a live event** | Avoid cutover near active events; keep the old stack read-only + rollback path |
+| **Cutover during a live event** | **D7: current state has no live events at risk** — cutover can proceed; still avoid a live event if one is scheduled at cutover time; keep the old stack read-only + rollback path |
 | **Unverified-auth migration gap** | Replace `extract_user_credentials` with `sam/shared` verified identity from the first handler; fail-safe |
 | **Scheduled job without tenant context** | Re-home the EventBridge status scheduler as tenant-aware; never a global `.scan()` |
 
 ---
 
-## 14. Open questions / remaining decisions
+## 14. Decisions settled (formerly open questions)
 
-The first decision (the cross-module boundary) is **settled — see section 2 (D1–D4)**. The
-remainder to close before/within Phase 0–1:
+The cross-module boundary is settled — section 2 (D1–D4). The five residual questions were
+closed **2026-12-29** (owner decision) as **D5–D9**:
 
-- **Payments / ticket PDFs storage:** S3 or DynamoDB-only, and which module owns each artefact
-  (the *aggregate* owner is settled by D4; the *file* location is not).
-- **Table choice:** dedicated Events table(s) vs a shared serverless table (recommendation:
-  per-module own table, steering 35 rule 5a).
-- **Which dates/events the cutover must avoid.**
-- **Does Events need the live Pool A PreTokenGen trigger,** or does the authoritative fallback
-  suffice (same conditional as S5 Step 7)?
-- **Is any Events concept genuinely data-model** (a Members-"household"-class gap) rather than
-  config/rule/hook?
+- **D5 — Ticket/invoice PDFs are owned by Order/Payment.** Ticket/invoice PDFs belong to the
+  Order/Payment (Webshop) module (consistent with D4); their storage medium (S3 pointer vs
+  DynamoDB item) is that module's concern, not Events'. Events keeps its own artefacts (event
+  admin/preparation PDFs, posters/logos).
+- **D6 — Table choice: dedicated Events table `sam-events`.** Per steering 35 rule 5a, Events keeps
+  its OWN DynamoDB table — name **`sam-events`** (test: `test_sam-events`), pinned in
+  `sam/events/samconfig.toml`, IAM scoped to the exact ARN, `DeletionPolicy: Retain` / outside CFN.
+- **D7 — Cutover: no blackout needed (current state).** Based on the current state there are no
+  live events at risk, so the cutover can proceed; keep the "avoid a live event" guard if an event
+  is scheduled at cutover time.
+- **D8 — Events needs the live Pool A PreTokenGen trigger.** Events authorization (capabilities +
+  regional scope) must be enforced in-Lambda **from the token** → wire the cross-account Pool A
+  PreTokenGen trigger (same conditional as S5 Step 7: test-pool-validated first,
+  detach-to-rollback, and widen the S3 projection to carry ordinary Pool A tenants).
+- **D9 — No new data-model entity/relationship ("no household-class gap").** No joins expected —
+  every Events concept fits config/rule/hook (Rung 1–3); there is no analog of the Members
+  "household" gap (which itself resolved to a membership type, no entity: `50 - memberships` R6).
 
 ---
 

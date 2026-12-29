@@ -161,11 +161,12 @@ club-#2 rewrite:
    region; most sports clubs are not. → The scope model is therefore designed as a **list
    of dimensions, each optionally `multi_valued`** (`scope-dimension-design.md`), not a
    scalar. **Decision: build the multi-capable shape, wire h-dcn as the single/simple case.**
-2. **Household / family membership** (one family, several linked members, one payer/contact).
-   Very common in soccer/hockey/tennis; effectively a **member-relationship / grouping**
-   concept, which is *data-model*, not just config. → **Open decision:** promote a generic
-   "household/group of members with a designated contact" into the fixed domain, or handle
-   as a Rung-3 relationship hook. Flagged for the pilot to decide with evidence.
+2. **Household / family membership — ✅ RESOLVED: membership type, no entity.** Decided in
+   `Members/_archive/50 - memberships` R6: family = a membership **type** code (h-dcn
+   `gezins_lid`), **no household/group entity**; a member references one type code. *(Pilot-era
+   note kept: a household would be a member-relationship/grouping concept — one family, several
+   linked members, one payer/contact — which is data-model rather than just config; the open
+   question was promote a generic household entity vs. a Rung-3 relationship hook.)*
 3. **Season / period model** (soccer/hockey run Aug–Jun; teams + fees season-scoped; tennis
    calendar-year; gyms rolling). → Likely a **second scope dimension** (`key:"season"`) or a
    lifecycle-period config. **h-dcn (a federation) may not exercise this**, so the Members
