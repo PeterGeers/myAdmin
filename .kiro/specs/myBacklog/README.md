@@ -21,14 +21,18 @@ becomes a spec, so history is preserved.
 - `google-drive-oauth-rotation.md`
 - `media-asset-merge-breaks-direct-key-references.md`
 - `members_labels_keys.md`
-- `passkeys-registration-failure.md`
 - `pitr-backup-dynamodb.md`
 - `s3-object-management-sam.md`
+- `s6-move-myadmin-aws-footprint-to-nonprofit.md`
 - `sam-data-migration-framework.md`
 - `sqs-analysis.md`
 - `tenant-branding-logo-single-source.md`
-- `001 sam-events-basic-principles.md`
-- `001 plan of approach to migrate events` (extensionless)
+
+> **Graduated:** the two Events candidates `001 sam-events-basic-principles.md` and
+> `001 plan of approach to migrate events` (extensionless) were **consumed** into the new spec
+> `Events/001-event-migration/analysis.md` on 2026-12-29 and moved to
+> [`../Events/_archive/`](../Events/_archive/) (steering 40: a candidate graduates into its area
+> when work starts).
 
 ## Archived
 

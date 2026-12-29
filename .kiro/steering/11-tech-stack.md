@@ -59,8 +59,9 @@ versioned `custom:entitlements` claim, reading the S3 DynamoDB projection (not M
 
 **Containerization**: Docker with docker-compose (MySQL 9.4, Backend, DynamoDB Local)
 
-**Cloud Services**: AWS Cognito (auth, identity account), AWS SNS (notifications), AWS
-Lambda + API Gateway + DynamoDB (module plane, data account), Google Drive (storage).
+**Cloud Services**: AWS Cognito (auth, identity account), AWS SNS (notifications — myAdmin's legacy
+topics still live in the personal account), AWS Lambda + API Gateway + DynamoDB (module plane, data
+account), Google Drive (storage). The two-account split is mid-migration (roadmap S6).
 Accounts + guardrails: `23-aws-accounts.md`.
 
 **IaC**: Terraform
