@@ -67,6 +67,9 @@ later command. New AWS profile → `aws configure set cli_pager "" --profile <na
 
 - Cognito/identity: profile `personal`, account `344561557829`, `eu-west-1`.
 - Infra/data (DynamoDB/API GW/Lambda): profile `nonprofit-deploy`, account `506221081911`.
+- **The split is not clean yet:** myAdmin's *own* legacy generic services (S3 `myadmin-shared-production`,
+  DynamoDB `myadmin-landing-pages`/`Parameters`, the SNS notification topics, Route53 `jabaki.nl`) still
+  live in `personal`; moving them is roadmap **S6**. Full verified inventory → `23-aws-accounts.md`.
 - Since the 2026-10-12 `load_dotenv` bugfix, committed env files carry **no** AWS keys — they keep
   `AWS_REGION` (and `backend/.env` keeps `AWS_ENDPOINT_URL_DYNAMODB` for the local emulator).
   Credentials resolve from profiles / Railway. **Caveat:** boto3 ranks static env keys ABOVE

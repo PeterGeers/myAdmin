@@ -78,6 +78,7 @@ Exactly **one module** exists so far: `members/`.
 | `verify-hdcn-members.py` | Read-only table-vs-source verification (counts, duplicates, drift). |
 | `cognito-users.sample.json` | Sample input for `../_generic/load-cognito-users.py`. |
 | `docs/hdcn-sam-members-field-mapping.md` | The h-dcn field-mapping table (fixed / calculated / overlay fields, labels, CSV mapping, DynamoDB keys). |
+| `User-manuals/` | Two short introduction manuals (NL) for the tenant's members staff — `Members_CRUD` (regio-all) and `Members_Export` (one region) — as Markdown source plus Google Drive-ready self-contained HTML/PDF with the H-DCN logo. See `User-manuals/README.md`. |
 | `html_templates/aanmeldingbevestiging.html` | NL membership-confirmation email ("Welkom bij H-DCN"). |
 | `html_templates/referrals-for-hdcn.html` | Reusable social/website footer block (Facebook · Website · Instagram) for h-dcn mails. |
 
