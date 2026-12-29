@@ -496,6 +496,9 @@ Pool A PreTokenGen trigger (D8 — test-pool-validated, detach-to-rollback).**
 **Gate:** Phase 0 depends on the S5 Members **Go** decision (roadmap: further app migrations are
 gated on it).
 
+**Phase specs:** Phase 0 → [`phase-0-inventory/`](phase-0-inventory/) (requirements · design ·
+tasks). Later phases follow the same pattern.
+
 ---
 
 ## 11. Data migration method
