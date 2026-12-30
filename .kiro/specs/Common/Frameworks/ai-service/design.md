@@ -78,6 +78,28 @@ Rules: every `chain` id MUST exist in `models`; every `overrides` key MUST be in
 `chain` id MUST be in `allowed_models`; `cost_tier` ≤ `max_cost_tier`; `cost_tier="free"` requires
 a `:free` id or membership of `free_routers`.
 
+### Load timing, caching and override precedence
+
+- **Packaged, not fetched.** The manifest is a file inside the deployment artifact (the Flask image;
+  the `MembersLayer` for SAM) — it ships with the normal pipeline (`test` → deploy / `main` →
+  deploy). No build-time code generation and no runtime remote read.
+- **Loaded once per process, at import.** Flask: at app/worker start (import of
+  `services/ai/manifest.py`). SAM: at **Lambda cold start** of each function that imports
+  `sam/shared/ai/` (each function has its own container). The parsed, validated registry is cached
+  in module globals for warm invocations — the same shape as today's `ai_model_registry`
+  (`MODELS`/`PROFILES`/`resolver` built at import) and `ai_improve` (module-level constants).
+- **Not per request.** `complete()` resolves a profile from the in-memory registry; the file is
+  never re-read. Changing a model or a chain = a code change + a deploy (the Phase-A intent:
+  versioned and PR-reviewed). Phase B moves the *choice* to `parameters`/the projection, read at
+  request time; the manifest stays the code-level catalogue.
+- **Fail-fast.** An invalid manifest raises at import → Flask fails to boot / the Lambda fails at
+  init. The CI parity + validation tests catch it before merge.
+- **Env-override precedence.** Where a consumer still has a model env var (`MEMBERS_AI_MODEL`, and
+  an Events equivalent later), the env value overrides the profile's chain head **and is validated
+  against `profile.allowed_models` fail-closed** (today's `resolve_model()` semantics). Unset → the
+  manifest chain order applies. The env value is itself fixed per deploy (CFN parameter → Lambda
+  env), so in Phase A both paths only change on a deploy.
+
 ## 5. Adapter contract (same shape, both planes)
 
 ```python

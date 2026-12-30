@@ -87,6 +87,9 @@ change and nothing is hardcoded in a consumer.
    adapter SHALL raise a disallowed-model error **before** reading the API key or making a network
    call.
 8. THE resolved chain SHALL preserve the manifest's order exactly.
+9. THE manifest SHALL be read from the deployment artifact **at import time** (Flask app/worker
+   start; Lambda cold start) and cached in process for warm invocations; it SHALL NOT be fetched
+   remotely or re-read per request. A manifest change therefore requires a deploy.
 
 ### Requirement 2 — One adapter contract, implemented per plane
 

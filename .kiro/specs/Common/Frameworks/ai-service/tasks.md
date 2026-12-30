@@ -24,6 +24,9 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
       implementation (no cross-plane import).
 - [ ] T1.5 Parity + validation tests: `backend/tests/unit/test_ai_manifest_parity.py` (copies
       equal), loader failure cases, free-evidence rule (R4.1).
+- [ ] T1.6 Confirm the manifest ships in both artifacts (Flask image includes
+      `backend/src/services/ai_models.json`; `MembersLayer` includes `sam/shared/ai/ai_models.json`)
+      and that a cold start loads + validates it once at import (smoke test) — R1.9.
 
 ## Phase 2 — Flask adapter and consumer migration
 
