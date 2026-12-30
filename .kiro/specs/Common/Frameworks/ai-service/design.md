@@ -1,6 +1,7 @@
 # Design — AI Service (Phase A: unify)
 
-**Status:** Draft (stub). Companions: `requirements.md`, `tasks.md`.
+**Status:** Ready for Implementation (D1–D13 settled; Q1 open — retired model ids). Companions:
+`requirements.md`, `tasks.md`.
 
 **Relationship to `.kiro/specs/Common/ai-model-registry/`:** that spec owns the Flask registry's
 contract and its property tests; **this spec extends it** — the registry becomes a *manifest* (data)
@@ -33,6 +34,13 @@ quota, no hosted gateway.
 | Adapter (h-dcn) | `handler/analyze_poster/app.py` | third copy; arrives with Events migration (D14) |
 | Tests (Flask registry) | `backend/tests/...` (`Common/ai-model-registry` property tests) | must stay green |
 | Tests (SAM) | `sam/tests/test_ai_improve_adapter.py`, `test_ai_improve_upstream_502.py` | must stay green |
+
+**Catalogue check (2026-12-30, `GET https://openrouter.ai/api/v1/models`):** of the **10** ids
+registered in `ai_model_registry.py` only `deepseek/deepseek-chat` and `openai/gpt-4o-mini` are still
+offered (`openrouter/free` — the SAM `template_improve` model — is live too); **8 ids are retired**
+(they 404 and the chain moves on). Consequences today: `recommendation` has **no live model** and
+`template_assistance` only reaches a live model at its 3rd entry. Phase A records this
+(`retired: true`, `catalogue_verified_at`) without touching the chains — refreshing is **Q1** (§9).
 
 ## 3. Design decisions
 
@@ -80,6 +88,9 @@ Rules: every `chain` id MUST exist in `models`; every `overrides` key MUST be in
 `chain` id MUST be in `allowed_models`; `cost_tier` ≤ `max_cost_tier`; `cost_tier="free"` requires
 a `:free` id or membership of `free_routers`. `policy` (`quality` | `cost`) is **informational** in
 Phase A (documents *why* the chain is ordered as it is — decision D9); it changes no behaviour.
+Model entries also carry `price_per_mtok`, `catalogue_verified_at` (date of the last
+`GET /api/v1/models` check) and `retired` (bool — the id is no longer offered by OpenRouter; see §2
+catalogue check and Q1 in §9).
 
 ### Load timing, caching and override precedence
 
@@ -191,7 +202,7 @@ byte-identical; a parity test (`backend/tests/unit/test_ai_manifest_parity.py`) 
 | The `MembersLayer` build misses `sam/shared/ai/` → import error in prod | task T3.1 verifies the layer build; a smoke test imports the module from the layer path |
 | A JSON manifest breaks the registry's import-time typing/validation guarantee | the loader validates eagerly and raises `RegistryError` at import (same guarantee) |
 | A hidden hardcoded model id in a consumer or test fixture | "no model id outside the manifest" grep is a task exit-criterion **and** a test |
-| Re-tiering `google/gemini-flash-1.5` changes ledger costs (not outputs) | expected and documented; no extraction behaviour change |
+| Retired model ids stay in the chains → a dead fallback costs one failed round-trip (latency), never money | recorded `retired: true`; removing/refreshing them is Q1 (its own change) |
 | SAM text-sanitisation port drifts from Flask's | both planes tested against the same fixture case list (a parity test on cases, not on code) |
 
 ## 9. Decisions (former OD1–OD4 — settled 2026-12-30)
@@ -228,6 +239,19 @@ byte-identical; a parity test (`backend/tests/unit/test_ai_manifest_parity.py`) 
   Events equivalent later) overrides the profile's chain head and is validated fail-closed against
   `allowed_models` (today's `resolve_model()` semantics); it is replaced by the Phase-B
   tenant/system parameter. The manifest stays the single catalogue (see §4 "Load timing…").
+
+### Q1 — refresh the retired model ids? (**open**, not blocking Phase A)
+
+8 of the 10 registered ids are no longer offered (catalogue check 2026-12-30, §2). Phase A keeps the
+chains **exactly** (R7/D9) and marks those ids `retired: true` + `catalogue_verified_at`. Options:
+
+- **(a) leave them** — retired ids are dead fallbacks: they 404 and the chain moves on, cost nothing.
+  Recommended for Phase A (a behaviour-preserving refactor must not swap models).
+- **(b) prune** the retired ids — cleaner manifest, same outcomes, **except** `recommendation`
+  (both entries retired) which would then have an empty chain and must be removed or kept ≥ 1 entry.
+- **(c) refresh** each retired id to a live equivalent — revives `recommendation` and shortens
+  `template_assistance`, but it is a **behaviour change** (new models, new prices) and belongs in its
+  own small change, not in the Phase-A refactor.
 
 ## 10. Rollout, CI/CD and registration
 

@@ -1,13 +1,14 @@
 # Requirements — AI Service (shared AI capability: model registry + adapter)
 
-**Status:** Draft — **Phase A (unify)** scope only. Phase B (SysAdmin/Tenant governance config) and
-Phase C (hosted AI gateway) are deliberately out of scope here (see §Out of scope).
+**Status:** Ready for Implementation — **Phase A (unify)** scope only. Decisions D1–D13 settled
+(`design.md` §3, §9); one open question remains (Q1, retired model ids — see Introduction + design
+§9). Phase B (SysAdmin/Tenant governance config) and Phase C (hosted AI gateway) are deliberately
+out of scope here (see §Out of scope).
 
 **Related:** `.kiro/specs/Common/ai-model-registry/` (the Flask registry contract this extends),
-`.kiro/specs/Events/001-event-migration/analysis.md` §4.1 + the proposed **D14** (AI poster analysis —
-owner + model regime; to be recorded in the Events analysis; input settled here as **D11**),
-`.kiro/specs/FIN/fin-budget/design.md:624`, steering `37-shared-building-blocks.md`,
-`36-config-and-parameters.md`.
+Events **D14** (`.kiro/specs/Events/001-event-migration/analysis.md` — AI poster analysis; recorded
+there on PR #411; its input is settled here as **D11**), `.kiro/specs/FIN/fin-budget/design.md:624`,
+steering `37-shared-building-blocks.md`, `36-config-and-parameters.md`.
 
 ## Introduction
 
@@ -31,6 +32,19 @@ Known drift (all verified in code):
 - Only the **text** path runs `AISanitizer` (`ai_extractor.py`); the vision path
   (`image_ai_processor._try_ai_vision`) and h-dcn's `analyze_poster` send user-supplied imagery with
   no sanitation/validation step.
+- **Model catalogue check (2026-12-30, `GET https://openrouter.ai/api/v1/models`):** of the **10**
+  ids registered in `ai_model_registry.py` only **2 are still offered** —
+  `deepseek/deepseek-chat` and `openai/gpt-4o-mini`. The other **8**
+  (`meta-llama/llama-3.2-3b-instruct:free`, `moonshotai/kimi-k2:free`, `google/gemini-flash-1.5`,
+  `microsoft/phi-3-mini-128k-instruct:free`, `openai/gpt-3.5-turbo`,
+  `google/gemini-2.0-flash-exp:free`, `anthropic/claude-3-haiku`, `anthropic/claude-3.5-sonnet`)
+  are **retired** — a retired id is a dead fallback (it 404s and the chain moves on). Consequences
+  today: `recommendation` has **no live model** (always "AI service unavailable");
+  `template_assistance` only works via its 3rd entry (`deepseek/deepseek-chat`);
+  `structured_extraction`, `vision` and `text_generation` work via their head; the SAM
+  `template_improve` profile uses `openrouter/free`, which **is** live. `google/gemini-flash-1.5`
+  therefore cannot be "re-tiered" — it is marked **retired**; whether to refresh the chains to live
+  ids is open question **Q1** (design §9).
 
 **This spec (Phase A) unifies the vocabulary, the adapter and the usage record — without changing
 behaviour, without a new service, and without a new runtime.** It is the building block that the
@@ -148,9 +162,10 @@ so that the cost policy is auditable and no "free" label is wrong.
 
 1. EVERY `cost_tier="free"` entry SHALL be justified by evidence: a `:free` suffix **or** an entry
    in an explicit router list (`openrouter/free`), verified against the OpenRouter catalogue
-   (`GET https://openrouter.ai/api/v1/models`) — asserted by a test.
-2. `google/gemini-flash-1.5` SHALL be re-tiered to its real tier in the manifest and the
-   `MODEL_PRICING` table SHALL follow it.
+   (`GET https://openrouter.ai/api/v1/models`) — asserted by a test. **Retired** entries are exempt
+   (they are marked `retired: true` and carry no price).
+2. `google/gemini-flash-1.5` SHALL be marked `retired: true` (the id is no longer offered — this is
+   not a tier question) and the `MODEL_PRICING` table SHALL follow the manifest.
 3. THE fallback order retained per profile SHALL be the **actual** current order (no reordering in
    Phase A — behaviour preservation, R7; decision D9); the manifest SHALL record the order as an
    informational per-profile `policy` field (`quality` | `cost`). Re-ordering is a Phase-B decision
@@ -160,6 +175,9 @@ so that the cost policy is auditable and no "free" label is wrong.
 5. THE policy fields (`allowed_models`, `max_cost_tier`) SHALL be data, so a profile can be
    free-only (`template_improve`, `poster_analysis`) or tiered (`structured_extraction`, `vision`,
    …) without a code change.
+6. EVERY model entry SHALL carry `catalogue_verified_at` (date) and `retired` (bool). A retired
+   model SHALL stay in its chain in Phase A (behaviour preservation, R7/D9) and cost nothing;
+   refreshing retired ids to live models is open question **Q1** (design §9).
 
 ### Requirement 5 — Secrets and configuration unchanged
 
