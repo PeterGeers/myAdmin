@@ -136,7 +136,7 @@ event.registry_config.s3_path → S3 registry file (invitee_registry.json)
 
 ### 3.2 Regional scope (`determine_regional_access`, auth_utils ~L240)
 
-- `System_CRUD` / `System_User_Management` → all (admin)
+- `System_CRUD` / `System_User_Management` → all (admin) *(h-dcn only — in the platform `System_CRUD` is a global role, not tenant-data access; see §3.3)*
 - `Regio_All` → all (national)
 - `Regio_<region>` → subset (regional)
 - else none
@@ -147,16 +147,55 @@ Limburg, Groningen/Drenthe, Brabant/Zeeland, Duitsland, Overig.
 Event-level regional scoping: `linked_regio` on the event; only `rlv` / `regio_rit` require it
 (`REGIO_LINKED_EVENT_TYPES`).
 
-### 3.3 Proposed capability mapping (for design)
+**Platform model** (`sam/members/domain/scope_dimensions.py`, Members): a tenant-configurable
+**scope dimension** — for h-dcn: **`region`** (`values` = the 10 regions, `enabled`, `required_for`
+lists the capabilities that require a scope grant). A user's grant is either **all** (`*`) or
+**specific** value(s) (`Regio_<region>`); stored as `scopegrant#<email>#<dimension>` and resolved by
+`resolve_scope_access`; a `required_for` capability held with **no** grant → **deny**.
+(In the platform `System_CRUD`/`SysAdmin`/`Administrators` are *global* roles — not the h-dcn
+`System_User_Management` admin shortcut — see §3.3.)
 
-| planned capability | h-dcn source |
-| --- | --- |
-| `events_read` | Events_Read / Events_CRUD / Events_Export (read part); hdcnLeden / event_participant for reads |
-| `events_write` | Events_CRUD (create/update/delete) |
-| `events_financial` | National_Treasurer / Regional_Treasurer_* (analysis §4.5) |
-| `events_export` | Events_Export |
-| `events_full` | System_CRUD / System_User_Management / Webmaster / Tour_Commissioner |
-| regional scope | `Regio_All` → all; `Regio_<region>` → subset (the Members `region` scope dimension pattern) |
+### 3.3 Current → planned mapping (to settle in Phase 1)
+
+**Platform convention** (from Members — `backend/src/auth/cognito_roles.py`,
+`sam/members/handler/_routes_spec.py`, `MODULE_REGISTRY`):
+
+- module **roles** follow `<Module>_<Action>`: `Members_CRUD` / `Members_Read` / `Members_Export`
+  (the module's `required_roles`); for Events: **`Events_CRUD` / `Events_Read` / `Events_Export`**.
+- module **capabilities** are colon-namespaced: `members:read`, `members:write`,
+  `members:export`, `members:admin` → for Events: **`events:read`, `events:write`,
+  `events:export`, `events:admin`**.
+- `ROLE_PERMISSIONS` expands: `_Read` → read; `_Export` → read + export; `_CRUD` → read + write +
+  export + **admin**.
+
+| h-dcn today | platform role | platform capability |
+| --- | --- | --- |
+| `Events_Read` | `Events_Read` | `events:read` |
+| `Events_CRUD` | `Events_CRUD` | `events:read`, `events:write`, `events:export`, **`events:admin`** |
+| `Events_Export` | `Events_Export` | `events:read`, `events:export` |
+| h-dcn `System_User_Management` (Toegangsbeheer) / `Webmaster` / `Tour_Commissioner` | **tenant administrator** | **`events:admin`** (the tenant-admin capability — the Members `members:admin` pattern) |
+| `National_Treasurer` / `Regional_Treasurer_*` (financial) | — | **Phase-1 decision** — no `events_financial` capability in the Members convention (fold into `events:export`/`events:write` or define one) |
+| `Regio_All` / `Regio_<region>` / `Regional_Chairman_*` / `Regional_Secretary_*` | — | **not a capability** — a **scope grant** on the **`region`** dimension (§3.2) |
+
+**Corrections to the earlier draft mapping** (owner review, 2026-12-29):
+
+- **`System_CRUD` is NOT a tenant-data role.** `System_CRUD` / `SysAdmin` / `Administrators` are
+  *global* roles (`cognito:groups`; `entitlement_resolver.GLOBAL_ROLES`) — they are **not** module
+  `required_roles` and do **not** grant per-tenant module capabilities (`events:*`). Their remit is
+  **system + tenant/module management** (e.g. `Tenant_Admin`'s `tenant_admin` / `tenant_config` /
+  `tenant_users` / `tenant_modules`), **not** tenant-specific Events data.
+- **Tenant administrator for Events** = the **`events:admin`** capability (tenant-admin level;
+  mirrors Members' `members:admin`).
+- **No `events_financial` / `events_full` capability names** — align to the Members vocabulary
+  (`events:read`, `events:write`, `events:export`, `events:admin`).
+
+**Scope applies to these capabilities** — tenant h-dcn scope == **`region`** (same as Members):
+
+- a capability is scope-gated when listed in the `region` dimension's **`required_for`**;
+- the grant is **all** (`*`, e.g. `Regio_All`) or **specific** (`Regio_<region>` → subset);
+- a scoped capability held with **no** matching grant → **deny**;
+- so `Regional_*` = `events:*` capability + a **scope grant** for their region; `Regio_All` /
+  tenant-wide = capability + `*`.
 
 ## 4. Integrations (R4)
 
