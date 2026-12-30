@@ -299,7 +299,8 @@ Source: `/home/peter/projects/h-dcn` (`backend/`, `frontend/src/modules/events`,
 - **Integrations:** **Mollie** (online payment via `mollie_webhook`), **S3**
   (`h-dcn-data-506221081911`, `events/*` posters/logos/registry files), **Google Calendar**
   (`sync_google_calendar`), **OpenRouter** (`analyze_poster`, `POST /analyze-poster` — **public, no
-  auth**). The same Lambda also uploads posters to **Google Photos** (museum) — **out of scope,
+  auth**; model regime settled in **D14** — free-only via the AI-Service building block). The same
+  Lambda also uploads posters to **Google Photos** (museum) — **out of scope,
   D11**. In the target, the Calendar sync is an **optional function** the tenant administrator
   activates — with its parameters (D13).
 
@@ -667,6 +668,16 @@ triggers), **D11** (no Google Photos museum), **D12** (no financial role in Even
   `events_google_calendar`, `default_enabled: false`). The tenant administrator activates it per
   tenant, incl. **all relevant parameters** (calendar target/id, credential/auth, timezone, event
   mapping) held as tenant parameters. When off → no calendar sync.
+- **D14 — AI poster analysis: Events owns the consumer; model regime is free-only (h-dcn parity).**
+  `POST /analyze-poster` (public, no auth) is ported as an Events consumer that calls the platform
+  **AI-Service building block** (`.kiro/specs/Common/Frameworks/ai-service/` — decision **D11** there):
+  this migration adds the profile `poster_analysis` to the shared manifest (vision, `json_out`,
+  timeout 30, temperature 0.2, `chain`/`allowed_models = ["openrouter/free"]`, `max_cost_tier = "free"`,
+  `policy = "cost"`) → **h-dcn parity** (`openrouter/free` — a zero-price, modality-filtered router).
+  Widening to a paid vision model is a Phase-B tenant/system decision (data, not code). The migration
+  also owns: including `sam/shared/ai/` in the Events layer, the public-endpoint **throttle**
+  (steering 44) and the image payload validation (size/type) via the AI-Service minimal sanitiser
+  (its D12) — today's h-dcn handler has no sanitation at all.
 
 ---
 
