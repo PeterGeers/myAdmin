@@ -265,3 +265,25 @@ def test_missing_manifest_raises(tmp_path):
 def test_invalid_json_raises(tmp_path):
     with pytest.raises(RegistryError):
         load_manifest(_write(tmp_path, raw="{not json"))
+
+
+# ---------------------------------------------------------------------------
+# T2.5 — no model id outside the manifest (single catalogue)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.unit
+def test_no_model_id_outside_the_manifest_in_backend_src():
+    backend_src = REPO_ROOT / "backend" / "src"
+    offenders = []
+    for path in backend_src.rglob("*.py"):
+        if "__pycache__" in path.parts:
+            continue
+        text = path.read_text(encoding="utf-8")
+        for model_id in MODELS:
+            if model_id in text:
+                offenders.append(f"{path.relative_to(REPO_ROOT)}: {model_id}")
+    assert offenders == [], (
+        "Model ids must live only in the manifest (ai-service T2.5): "
+        + "; ".join(offenders)
+    )
