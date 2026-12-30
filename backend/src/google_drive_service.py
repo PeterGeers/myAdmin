@@ -178,7 +178,21 @@ class GoogleDriveService:
             )
             raise
 
-    def list_subfolders(self):
+    def list_subfolders(self, raise_on_error: bool = False):
+        """List the sub-folders of the tenant's Facturen folder.
+
+        Args:
+            raise_on_error: When ``True``, a Drive/API failure is raised to the
+                caller instead of being reported as an empty list. Callers that
+                must distinguish "the folder is empty" from "the listing failed"
+                (e.g. ``GET /api/folders``, which used to substitute a local
+                vendor list) pass ``True``. ``False`` (default) preserves the
+                historical ``[]``-on-error contract for existing callers.
+
+        Returns:
+            Folders sorted case-insensitively by name, each
+            ``{"id", "name", "url"}``.
+        """
         # Resolve folder ID from parameter service, then env vars
         facturen_folder_id = None
         if self.parameter_service:
@@ -257,6 +271,8 @@ class GoogleDriveService:
             return sorted(all_subfolders, key=lambda x: x["name"].lower())
         except Exception as e:
             print(f"Could not access Facturen folder: {e}")
+            if raise_on_error:
+                raise
             return []
 
     def upload_file(self, file_path, filename, folder_id):
