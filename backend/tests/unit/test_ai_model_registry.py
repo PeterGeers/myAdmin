@@ -287,7 +287,7 @@ class TestActualRegistryProfiles:
 
     @pytest.mark.unit
     def test_structured_extraction_override_merging(self):
-        """deepseek/deepseek-chat has max_tokens=500, openai/gpt-3.5-turbo has max_tokens=500."""
+        """deepseek/deepseek-chat has max_tokens=500, openai/gpt-5-nano has max_tokens=500."""
         chain = actual_resolver.resolve_profile("structured_extraction")
         models_by_id = {m.model_id: m for m in chain}
 
@@ -296,9 +296,9 @@ class TestActualRegistryProfiles:
             f"Expected max_tokens=500 for deepseek, got {deepseek.max_tokens}"
         )
 
-        gpt35 = models_by_id["openai/gpt-3.5-turbo"]
-        assert gpt35.max_tokens == 500, (
-            f"Expected max_tokens=500 for gpt-3.5-turbo, got {gpt35.max_tokens}"
+        gpt = models_by_id["openai/gpt-5-nano"]
+        assert gpt.max_tokens == 500, (
+            f"Expected max_tokens=500 for gpt-5-nano, got {gpt.max_tokens}"
         )
 
     @pytest.mark.unit
@@ -315,7 +315,7 @@ class TestActualRegistryProfiles:
 
     @pytest.mark.unit
     def test_template_assistance_override_merging(self):
-        """deepseek has max_tokens=2000, anthropic/claude-3.5-sonnet has max_tokens=2000 and timeout=20."""
+        """deepseek has max_tokens=2000, anthropic/claude-sonnet-5 has max_tokens=2000 and timeout=20."""
         chain = actual_resolver.resolve_profile("template_assistance")
         models_by_id = {m.model_id: m for m in chain}
 
@@ -324,12 +324,12 @@ class TestActualRegistryProfiles:
             f"Expected max_tokens=2000 for deepseek, got {deepseek.max_tokens}"
         )
 
-        claude = models_by_id["anthropic/claude-3.5-sonnet"]
+        claude = models_by_id["anthropic/claude-sonnet-5"]
         assert claude.max_tokens == 2000, (
-            f"Expected max_tokens=2000 for claude-3.5-sonnet, got {claude.max_tokens}"
+            f"Expected max_tokens=2000 for claude-sonnet-5, got {claude.max_tokens}"
         )
         assert claude.timeout == 20, (
-            f"Expected timeout=20 for claude-3.5-sonnet, got {claude.timeout}"
+            f"Expected timeout=20 for claude-sonnet-5, got {claude.timeout}"
         )
 
     @pytest.mark.unit
@@ -344,26 +344,26 @@ class TestActualRegistryProfiles:
             assert name in msg, f"Error message should list available profile '{name}'"
 
     @pytest.mark.unit
-    def test_list_models_returns_all_ten(self):
-        """resolver.list_models() returns exactly 10 entries."""
+    def test_list_models_returns_all_manifest_models(self):
+        """resolver.list_models() returns the 10 manifest models (D14 refreshed set)."""
         models = actual_resolver.list_models()
         assert len(models) == 10, f"Expected 10 models, got {len(models)}"
 
     @pytest.mark.unit
-    def test_list_profiles_returns_five(self):
-        """resolver.list_profiles() returns exactly 5 names."""
+    def test_list_profiles_returns_all_manifest_profiles(self):
+        """resolver.list_profiles() returns the 5 FIN profiles + template_improve (SAM)."""
         profiles = actual_resolver.list_profiles()
-        assert len(profiles) == 5, f"Expected 5 profiles, got {len(profiles)}"
+        assert len(profiles) == 6, f"Expected 6 profiles, got {len(profiles)}"
 
     @pytest.mark.unit
     def test_structured_extraction_chain_order(self):
-        """First model is deepseek/deepseek-chat, last is openai/gpt-3.5-turbo."""
+        """First model is deepseek/deepseek-chat, last is openai/gpt-5-nano."""
         chain = actual_resolver.resolve_profile("structured_extraction")
         assert chain[0].model_id == "deepseek/deepseek-chat", (
             f"Expected first model to be deepseek/deepseek-chat, got {chain[0].model_id}"
         )
-        assert chain[-1].model_id == "openai/gpt-3.5-turbo", (
-            f"Expected last model to be openai/gpt-3.5-turbo, got {chain[-1].model_id}"
+        assert chain[-1].model_id == "openai/gpt-5-nano", (
+            f"Expected last model to be openai/gpt-5-nano, got {chain[-1].model_id}"
         )
 
 
@@ -376,17 +376,18 @@ class TestActualRegistryProfiles:
 
 
 # Known model identifiers registered in the AI Model Registry
+# (refreshed to live ids — ai-service D14, design §2.1)
 KNOWN_MODEL_IDS = [
     "deepseek/deepseek-chat",
-    "meta-llama/llama-3.2-3b-instruct:free",
-    "moonshotai/kimi-k2:free",
-    "google/gemini-flash-1.5",
-    "microsoft/phi-3-mini-128k-instruct:free",
-    "openai/gpt-3.5-turbo",
     "openai/gpt-4o-mini",
-    "google/gemini-2.0-flash-exp:free",
-    "anthropic/claude-3-haiku",
-    "anthropic/claude-3.5-sonnet",
+    "openai/gpt-5-nano",
+    "google/gemini-2.5-flash-lite",
+    "anthropic/claude-haiku-5.5",
+    "anthropic/claude-sonnet-5",
+    "openrouter/free",
+    "z-ai/glm-5.3:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "nvidia/nemotron-3.5-super-vl:free",
 ]
 
 # Consumer files that must not contain hardcoded model strings.
@@ -450,9 +451,7 @@ class TestNoHardcodedModelStrings:
         src_dir = _get_backend_src_dir()
         file_path = os.path.join(src_dir, consumer_file)
 
-        assert os.path.exists(file_path), (
-            f"Consumer file not found: {file_path}"
-        )
+        assert os.path.exists(file_path), f"Consumer file not found: {file_path}"
 
         violations = _find_hardcoded_models(file_path, KNOWN_MODEL_IDS)
 

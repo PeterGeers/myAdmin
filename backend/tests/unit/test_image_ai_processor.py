@@ -21,13 +21,14 @@ class TestVisionProfileResolution:
     @pytest.fixture
     def processor(self, mock_env):
         """Create ImageAIProcessor with mocked environment."""
-        with patch.dict('os.environ', {'OPENROUTER_API_KEY': 'test-key'}):
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "test-key"}):
             from image_ai_processor import ImageAIProcessor
+
             proc = ImageAIProcessor()
         return proc
 
-    @patch('image_ai_processor.requests.post')
-    @patch('image_ai_processor.resolver')
+    @patch("image_ai_processor.requests.post")
+    @patch("image_ai_processor.resolver")
     def test_vision_profile_resolution_uses_registry_chain(
         self, mock_resolver, mock_post, processor
     ):
@@ -42,7 +43,7 @@ class TestVisionProfileResolution:
                 supports_vision=True,
             ),
             ResolvedModel(
-                model_id="google/gemini-2.0-flash-exp:free",
+                model_id="nvidia/nemotron-3.5-super-vl:free",
                 timeout=15,
                 max_tokens=4096,
                 cost_tier="free",
@@ -55,23 +56,27 @@ class TestVisionProfileResolution:
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
-            'choices': [{
-                'message': {
-                    'content': json.dumps({
-                        "date": "2024-06-15",
-                        "total_amount": 99.50,
-                        "vat_amount": 17.31,
-                        "description": "INV-001",
-                        "vendor": "TestVendor"
-                    })
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "date": "2024-06-15",
+                                "total_amount": 99.50,
+                                "vat_amount": 17.31,
+                                "description": "INV-001",
+                                "vendor": "TestVendor",
+                            }
+                        )
+                    }
                 }
-            }]
+            ]
         }
         mock_post.return_value = mock_response
 
         # Mock file reading
-        fake_image_data = b'\x89PNG\r\n\x1a\n' + b'\x00' * 100
-        with patch('builtins.open', mock_open(read_data=fake_image_data)):
+        fake_image_data = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
+        with patch("builtins.open", mock_open(read_data=fake_image_data)):
             result = processor._try_ai_vision("test.png", None, None)
 
         # Verify profile was resolved with "vision"
@@ -79,22 +84,22 @@ class TestVisionProfileResolution:
 
         # Verify result uses data from the successful model
         assert result is not None
-        assert result['total_amount'] == 99.50
-        assert result['vat_amount'] == 17.31
-        assert result['vendor'] == 'TestVendor'
-        assert result['date'] == '2024-06-15'
+        assert result["total_amount"] == 99.50
+        assert result["vat_amount"] == 17.31
+        assert result["vendor"] == "TestVendor"
+        assert result["date"] == "2024-06-15"
 
         # Verify only one API call was made (first model succeeded)
         assert mock_post.call_count == 1
 
         # Verify the API was called with the first model's config
         call_kwargs = mock_post.call_args
-        request_json = call_kwargs.kwargs.get('json') or call_kwargs[1].get('json')
-        assert request_json['model'] == "openai/gpt-4o-mini"
-        assert request_json['max_tokens'] == 500
+        request_json = call_kwargs.kwargs.get("json") or call_kwargs[1].get("json")
+        assert request_json["model"] == "openai/gpt-4o-mini"
+        assert request_json["max_tokens"] == 500
 
-    @patch('image_ai_processor.requests.post')
-    @patch('image_ai_processor.resolver')
+    @patch("image_ai_processor.requests.post")
+    @patch("image_ai_processor.resolver")
     def test_vision_iterates_models_in_chain_order(
         self, mock_resolver, mock_post, processor
     ):
@@ -108,7 +113,7 @@ class TestVisionProfileResolution:
                 supports_vision=True,
             ),
             ResolvedModel(
-                model_id="google/gemini-2.0-flash-exp:free",
+                model_id="nvidia/nemotron-3.5-super-vl:free",
                 timeout=15,
                 max_tokens=4096,
                 cost_tier="free",
@@ -125,22 +130,26 @@ class TestVisionProfileResolution:
         mock_response_success = MagicMock()
         mock_response_success.status_code = 200
         mock_response_success.json.return_value = {
-            'choices': [{
-                'message': {
-                    'content': json.dumps({
-                        "date": "2024-07-01",
-                        "total_amount": 50.00,
-                        "vat_amount": 8.68,
-                        "description": "Order-123",
-                        "vendor": "Shop"
-                    })
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "date": "2024-07-01",
+                                "total_amount": 50.00,
+                                "vat_amount": 8.68,
+                                "description": "Order-123",
+                                "vendor": "Shop",
+                            }
+                        )
+                    }
                 }
-            }]
+            ]
         }
         mock_post.side_effect = [mock_response_fail, mock_response_success]
 
-        fake_image_data = b'\x89PNG\r\n\x1a\n' + b'\x00' * 100
-        with patch('builtins.open', mock_open(read_data=fake_image_data)):
+        fake_image_data = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
+        with patch("builtins.open", mock_open(read_data=fake_image_data)):
             result = processor._try_ai_vision("test.png", None, None)
 
         # Both models were tried
@@ -148,17 +157,21 @@ class TestVisionProfileResolution:
 
         # Second model's result is returned
         assert result is not None
-        assert result['total_amount'] == 50.00
-        assert result['vendor'] == 'Shop'
+        assert result["total_amount"] == 50.00
+        assert result["vendor"] == "Shop"
 
         # Verify call order: first call used first model, second used second model
-        first_call_json = mock_post.call_args_list[0].kwargs.get('json') or mock_post.call_args_list[0][1].get('json')
-        second_call_json = mock_post.call_args_list[1].kwargs.get('json') or mock_post.call_args_list[1][1].get('json')
-        assert first_call_json['model'] == "openai/gpt-4o-mini"
-        assert second_call_json['model'] == "google/gemini-2.0-flash-exp:free"
+        first_call_json = mock_post.call_args_list[0].kwargs.get(
+            "json"
+        ) or mock_post.call_args_list[0][1].get("json")
+        second_call_json = mock_post.call_args_list[1].kwargs.get(
+            "json"
+        ) or mock_post.call_args_list[1][1].get("json")
+        assert first_call_json["model"] == "openai/gpt-4o-mini"
+        assert second_call_json["model"] == "nvidia/nemotron-3.5-super-vl:free"
 
-    @patch('image_ai_processor.requests.post')
-    @patch('image_ai_processor.resolver')
+    @patch("image_ai_processor.requests.post")
+    @patch("image_ai_processor.resolver")
     def test_vision_uses_resolved_timeout_and_max_tokens(
         self, mock_resolver, mock_post, processor
     ):
@@ -177,31 +190,35 @@ class TestVisionProfileResolution:
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
-            'choices': [{
-                'message': {
-                    'content': json.dumps({
-                        "date": "2024-01-01",
-                        "total_amount": 10.0,
-                        "vat_amount": 1.74,
-                        "description": "Test",
-                        "vendor": "V"
-                    })
+            "choices": [
+                {
+                    "message": {
+                        "content": json.dumps(
+                            {
+                                "date": "2024-01-01",
+                                "total_amount": 10.0,
+                                "vat_amount": 1.74,
+                                "description": "Test",
+                                "vendor": "V",
+                            }
+                        )
+                    }
                 }
-            }]
+            ]
         }
         mock_post.return_value = mock_response
 
-        fake_image_data = b'\x89PNG\r\n\x1a\n' + b'\x00' * 100
-        with patch('builtins.open', mock_open(read_data=fake_image_data)):
+        fake_image_data = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
+        with patch("builtins.open", mock_open(read_data=fake_image_data)):
             processor._try_ai_vision("test.png", None, None)
 
         # Verify timeout was passed to requests.post
         call_kwargs = mock_post.call_args
-        assert call_kwargs.kwargs.get('timeout') or call_kwargs[1].get('timeout') == 20
+        assert call_kwargs.kwargs.get("timeout") or call_kwargs[1].get("timeout") == 20
 
         # Verify max_tokens in the request JSON
-        request_json = call_kwargs.kwargs.get('json') or call_kwargs[1].get('json')
-        assert request_json['max_tokens'] == 800
+        request_json = call_kwargs.kwargs.get("json") or call_kwargs[1].get("json")
+        assert request_json["max_tokens"] == 800
 
 
 @pytest.mark.unit
@@ -211,16 +228,15 @@ class TestAllModelsFailReturnsNone:
     @pytest.fixture
     def processor(self, mock_env):
         """Create ImageAIProcessor with mocked environment."""
-        with patch.dict('os.environ', {'OPENROUTER_API_KEY': 'test-key'}):
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "test-key"}):
             from image_ai_processor import ImageAIProcessor
+
             proc = ImageAIProcessor()
         return proc
 
-    @patch('image_ai_processor.requests.post')
-    @patch('image_ai_processor.resolver')
-    def test_all_models_timeout_returns_none(
-        self, mock_resolver, mock_post, processor
-    ):
+    @patch("image_ai_processor.requests.post")
+    @patch("image_ai_processor.resolver")
+    def test_all_models_timeout_returns_none(self, mock_resolver, mock_post, processor):
         """When all models timeout, _try_ai_vision returns None."""
         import requests as real_requests
 
@@ -233,7 +249,7 @@ class TestAllModelsFailReturnsNone:
                 supports_vision=True,
             ),
             ResolvedModel(
-                model_id="google/gemini-2.0-flash-exp:free",
+                model_id="nvidia/nemotron-3.5-super-vl:free",
                 timeout=15,
                 max_tokens=4096,
                 cost_tier="free",
@@ -245,15 +261,15 @@ class TestAllModelsFailReturnsNone:
         # All calls timeout
         mock_post.side_effect = real_requests.exceptions.Timeout("Connection timed out")
 
-        fake_image_data = b'\x89PNG\r\n\x1a\n' + b'\x00' * 100
-        with patch('builtins.open', mock_open(read_data=fake_image_data)):
+        fake_image_data = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
+        with patch("builtins.open", mock_open(read_data=fake_image_data)):
             result = processor._try_ai_vision("test.png", None, None)
 
         assert result is None
         assert mock_post.call_count == 2
 
-    @patch('image_ai_processor.requests.post')
-    @patch('image_ai_processor.resolver')
+    @patch("image_ai_processor.requests.post")
+    @patch("image_ai_processor.resolver")
     def test_all_models_api_error_returns_none(
         self, mock_resolver, mock_post, processor
     ):
@@ -267,7 +283,7 @@ class TestAllModelsFailReturnsNone:
                 supports_vision=True,
             ),
             ResolvedModel(
-                model_id="anthropic/claude-3-haiku",
+                model_id="anthropic/claude-haiku-5.5",
                 timeout=15,
                 max_tokens=4096,
                 cost_tier="cheap",
@@ -282,15 +298,15 @@ class TestAllModelsFailReturnsNone:
         mock_response.text = "Internal Server Error"
         mock_post.return_value = mock_response
 
-        fake_image_data = b'\x89PNG\r\n\x1a\n' + b'\x00' * 100
-        with patch('builtins.open', mock_open(read_data=fake_image_data)):
+        fake_image_data = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
+        with patch("builtins.open", mock_open(read_data=fake_image_data)):
             result = processor._try_ai_vision("test.png", None, None)
 
         assert result is None
         assert mock_post.call_count == 2
 
-    @patch('image_ai_processor.requests.post')
-    @patch('image_ai_processor.resolver')
+    @patch("image_ai_processor.requests.post")
+    @patch("image_ai_processor.resolver")
     def test_all_models_invalid_json_returns_none(
         self, mock_resolver, mock_post, processor
     ):
@@ -304,7 +320,7 @@ class TestAllModelsFailReturnsNone:
                 supports_vision=True,
             ),
             ResolvedModel(
-                model_id="google/gemini-2.0-flash-exp:free",
+                model_id="nvidia/nemotron-3.5-super-vl:free",
                 timeout=15,
                 max_tokens=4096,
                 cost_tier="free",
@@ -317,23 +333,19 @@ class TestAllModelsFailReturnsNone:
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
-            'choices': [{
-                'message': {
-                    'content': 'This is not valid JSON at all'
-                }
-            }]
+            "choices": [{"message": {"content": "This is not valid JSON at all"}}]
         }
         mock_post.return_value = mock_response
 
-        fake_image_data = b'\x89PNG\r\n\x1a\n' + b'\x00' * 100
-        with patch('builtins.open', mock_open(read_data=fake_image_data)):
+        fake_image_data = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
+        with patch("builtins.open", mock_open(read_data=fake_image_data)):
             result = processor._try_ai_vision("test.png", None, None)
 
         assert result is None
         assert mock_post.call_count == 2
 
-    @patch('image_ai_processor.requests.post')
-    @patch('image_ai_processor.resolver')
+    @patch("image_ai_processor.requests.post")
+    @patch("image_ai_processor.resolver")
     def test_mixed_failures_all_fail_returns_none(
         self, mock_resolver, mock_post, processor
     ):
@@ -349,14 +361,14 @@ class TestAllModelsFailReturnsNone:
                 supports_vision=True,
             ),
             ResolvedModel(
-                model_id="google/gemini-2.0-flash-exp:free",
+                model_id="nvidia/nemotron-3.5-super-vl:free",
                 timeout=15,
                 max_tokens=4096,
                 cost_tier="free",
                 supports_vision=True,
             ),
             ResolvedModel(
-                model_id="anthropic/claude-3-haiku",
+                model_id="anthropic/claude-haiku-5.5",
                 timeout=15,
                 max_tokens=4096,
                 cost_tier="cheap",
@@ -373,7 +385,7 @@ class TestAllModelsFailReturnsNone:
         mock_response_bad_json = MagicMock()
         mock_response_bad_json.status_code = 200
         mock_response_bad_json.json.return_value = {
-            'choices': [{'message': {'content': 'not json'}}]
+            "choices": [{"message": {"content": "not json"}}]
         }
 
         mock_post.side_effect = [
@@ -382,8 +394,8 @@ class TestAllModelsFailReturnsNone:
             mock_response_bad_json,
         ]
 
-        fake_image_data = b'\x89PNG\r\n\x1a\n' + b'\x00' * 100
-        with patch('builtins.open', mock_open(read_data=fake_image_data)):
+        fake_image_data = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
+        with patch("builtins.open", mock_open(read_data=fake_image_data)):
             result = processor._try_ai_vision("test.png", None, None)
 
         assert result is None
@@ -397,13 +409,14 @@ class TestRegistryErrorReturnsNone:
     @pytest.fixture
     def processor(self, mock_env):
         """Create ImageAIProcessor with mocked environment."""
-        with patch.dict('os.environ', {'OPENROUTER_API_KEY': 'test-key'}):
+        with patch.dict("os.environ", {"OPENROUTER_API_KEY": "test-key"}):
             from image_ai_processor import ImageAIProcessor
+
             proc = ImageAIProcessor()
         return proc
 
-    @patch('image_ai_processor.requests.post')
-    @patch('image_ai_processor.resolver')
+    @patch("image_ai_processor.requests.post")
+    @patch("image_ai_processor.resolver")
     def test_registry_error_on_resolve_returns_none(
         self, mock_resolver, mock_post, processor
     ):
@@ -412,16 +425,16 @@ class TestRegistryErrorReturnsNone:
             "Unknown profile 'vision'. Available profiles: ['structured_extraction']"
         )
 
-        fake_image_data = b'\x89PNG\r\n\x1a\n' + b'\x00' * 100
-        with patch('builtins.open', mock_open(read_data=fake_image_data)):
+        fake_image_data = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
+        with patch("builtins.open", mock_open(read_data=fake_image_data)):
             result = processor._try_ai_vision("test.png", None, None)
 
         assert result is None
         # Verify no API calls were made
         mock_post.assert_not_called()
 
-    @patch('image_ai_processor.requests.post')
-    @patch('image_ai_processor.resolver')
+    @patch("image_ai_processor.requests.post")
+    @patch("image_ai_processor.resolver")
     def test_registry_error_does_not_call_api(
         self, mock_resolver, mock_post, processor
     ):
@@ -430,38 +443,36 @@ class TestRegistryErrorReturnsNone:
             "Registry validation failed"
         )
 
-        fake_image_data = b'\x89PNG\r\n\x1a\n' + b'\x00' * 100
-        with patch('builtins.open', mock_open(read_data=fake_image_data)):
+        fake_image_data = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
+        with patch("builtins.open", mock_open(read_data=fake_image_data)):
             result = processor._try_ai_vision("test.jpg", "SomeVendor", None)
 
         assert result is None
         mock_post.assert_not_called()
         mock_resolver.resolve_profile.assert_called_once_with("vision")
 
-    @patch('image_ai_processor.resolver')
-    def test_registry_error_allows_tesseract_fallback(
-        self, mock_resolver, processor
-    ):
+    @patch("image_ai_processor.resolver")
+    def test_registry_error_allows_tesseract_fallback(self, mock_resolver, processor):
         """Full process_image flow: registry error → None from AI → Tesseract fallback triggered."""
         mock_resolver.resolve_profile.side_effect = RegistryError(
             "Unknown profile 'vision'"
         )
 
         # Mock the Tesseract fallback to return fallback data
-        with patch.object(processor, '_try_tesseract') as mock_tesseract:
+        with patch.object(processor, "_try_tesseract") as mock_tesseract:
             mock_tesseract.return_value = {
-                'date': '2024-01-01',
-                'total_amount': 25.00,
-                'vat_amount': 4.34,
-                'description': 'Tesseract result',
-                'vendor': 'TessVendor'
+                "date": "2024-01-01",
+                "total_amount": 25.00,
+                "vat_amount": 4.34,
+                "description": "Tesseract result",
+                "vendor": "TessVendor",
             }
 
-            fake_image_data = b'\x89PNG\r\n\x1a\n' + b'\x00' * 100
-            with patch('builtins.open', mock_open(read_data=fake_image_data)):
+            fake_image_data = b"\x89PNG\r\n\x1a\n" + b"\x00" * 100
+            with patch("builtins.open", mock_open(read_data=fake_image_data)):
                 result = processor.process_image("test.png", "TessVendor")
 
         # Tesseract fallback was triggered since AI vision returned None
         mock_tesseract.assert_called_once()
-        assert result['vendor'] == 'TessVendor'
-        assert result['total_amount'] == 25.00
+        assert result["vendor"] == "TessVendor"
+        assert result["total_amount"] == 25.00

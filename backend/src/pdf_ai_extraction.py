@@ -83,7 +83,7 @@ def log_ai_usage(
         # Use actual token counts from the API response metadata
         usage_meta = ai_result.get("_usage", {}) if ai_result else {}
         tokens_used = usage_meta.get("total_tokens", 0)
-        model_used = usage_meta.get("model", "deepseek/deepseek-chat")
+        model_used = usage_meta.get("model") or ""
 
         # Skip logging if no token data available (e.g., fallback result)
         if tokens_used == 0:

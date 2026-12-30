@@ -62,11 +62,13 @@ decision clears.
 Migrate the **Events administration** of the h-dcn workspace to the myAdmin **SAM plane** as a
 multi-tenant **`events` module**, on the myAdmin platform tooling, without a big-bang rewrite.
 
-- **In scope:** event CRUD (create/read/list/update/delete/clone), event configuration (products,
-  password, register settings), the operational **Event Dashboard** (registration progress, payment
-  overview, reports/CSV, preparation PDFs), booking lock/unlock, manual payment registration,
+- **In scope:** event CRUD (create/read/list/update/delete/clone), event configuration (password,
+  register settings, the `product_ids` **reference** to the Webshop catalog), the operational
+  **Event Dashboard** (registration progress, payment overview, reports/CSV, preparation PDFs),
   **claim management** (registry), access management per event, and the **public** event surface
-  (public list, public page, verify-password session).
+  (public list, public page, verify-password session). **Not Events-owned:** `booking lock/unlock`
+  and `manual payment registration` are **Order/Payment (Webshop) actions** surfaced on the event
+  dashboard via that module's API (D4) — Events reads, does not own.
 - **Boundary (decided up front — see §2):** events **share a stack and data** with **Members**
   (event access via `allowed_events`) and **Webshop** (products, orders, Mollie payments). This
   migration covers the **Events-owned** domain; the Members and Webshop modules own theirs. The
@@ -138,8 +140,9 @@ record.
 **Rationale.** Keeps one writer per aggregate; access is an Events concern; the Members module stays
 the authority on *who the principals are*.
 
-**Consequences.** Access management per event is an Events-domain write (`PUT`/`DELETE` of an access
-grant). The principal id comes from the Members directory (read via its API / the tenant-scoped
+**Consequences.** Access management per event is an Events-domain write (today `GET`/`POST`
+`/admin/events/{event_id}/access` — `manage_event_access`; the target API shape is settled in Phase
+1). The principal id comes from the Members directory (read via its API / the tenant-scoped
 principal list).
 
 ### D3 — Registry claims are **Events-owned**
@@ -239,8 +242,12 @@ is a last resort.**
 
 - For Events, aim for the same low-Rung-3 footprint. Map h-dcn's hardcoded constants and per-tenant
   policies (event taxonomy, regions, fees, email templates, register settings) down the ladder;
-  watch for any concept that is genuinely **data-model** (like the Members "household" gap) and
-  decide it up front rather than as a hook.
+  watch for any concept that is genuinely **data-model** (needs a new entity/relationship that
+  config/rule/hook cannot express) and decide it up front rather than as a hook. Note: the Members
+  "household" candidate — the pilot's only *candidate* data-model gap — was **resolved to config**
+  (family = a membership type `gezins_lid`, **no household entity**; `Members/_archive/50 -
+  memberships` R6), so default to a type/rule/hook unless a new entity/relationship is genuinely
+  required.
 
 ### 3.7 Migration mechanics + transition discipline
 
@@ -284,20 +291,28 @@ Source: `/home/peter/projects/h-dcn` (`backend/`, `frontend/src/modules/events`,
   (`EventAdminPage.tsx` + sections `EventCoreSection`, `EventConfigSection`,
   `EventRegistrationSection`, `EventFinancialSection`, `EventAccessManager`, `EventForm`,
   `EventList`), plus `modules/eventBooking/` (public booking + `admin/EventDashboard.tsx`).
-- **Scheduled job:** **EventBridge hourly rule** → `event_status_scheduler` Lambda (draft→open on
-  `registration_open`; open→closed on `registration_close`, auto-locking submitted orders). See
+- **Scheduled job (OUT OF SCOPE — D10):** h-dcn has an **EventBridge hourly rule** →
+  `event_status_scheduler` Lambda (draft→open on `registration_open`; open→closed on
+  `registration_close`, auto-locking submitted orders) — but it is **not in scope** (D10): no
+  automated triggers; open/close is a manual admin action / read-time filter. See
   `sqs-analysis.md` (`h-dcn-EventStatusSchedulerFunctionScheduleRule`).
 - **Integrations:** **Mollie** (online payment via `mollie_webhook`), **S3**
   (`h-dcn-data-506221081911`, `events/*` posters/logos/registry files), **Google Calendar**
-  (`sync_google_calendar`).
+  (`sync_google_calendar`), **OpenRouter** (`analyze_poster`, `POST /analyze-poster` — **public, no
+  auth**; model regime settled in **D14** — free-only via the AI-Service building block). The same
+  Lambda also uploads posters to **Google Photos** (museum) — **out of scope,
+  D11**. In the target, the Calendar sync is an **optional function** the tenant administrator
+  activates — with its parameters (D13).
 
 ### 4.2 Data (h-dcn DynamoDB tables — nonprofit account 506221081911, eu-west-1)
+
+Table names are the actual h-dcn names (`Producten`; `Products` in prose = that table).
 
 | Table | Key | Role for Events |
 | --- | --- | --- |
 | `Events` | `event_id` (S) | the event records (**owned by Events**) |
 | `Orders` | `order_id` (S) (+ GSI `event-member-index`: PK `source_id`, SK `member_id`) | bookings; `source_id = <event_id>` or `"webshop"` (**owned by Webshop**, per D1) |
-| `Products` | `product_id` (S) | event-linked products (**owned by Webshop**) |
+| `Producten` | `product_id` (S) | event-linked products (**owned by Webshop**) |
 | `Members` | `member_id` (S) | event **access** via `allowed_events[]` and the principal list (**owned by Members**) |
 | `Payments` | `payment_id` (S) | Mollie/manual payments (**owned by the Order/Payment aggregate**, per D4) |
 
@@ -308,14 +323,19 @@ Source: `/home/peter/projects/h-dcn` (`backend/`, `frontend/src/modules/events`,
 
 ### 4.3 Event record (from `create_event`)
 
-Generated `event_id` (uuid4); `status ∈ {draft, open, closed, archived}` (create forces `draft`);
+Generated `event_id` (uuid4); `status ∈ {draft, open, closed, archived}` (create forces `draft`) —
+**but live data is `published` (167/170) and code reads `published` (inventory F1)**;
 `created_at`/`created_by`. Copied allowed fields:
 `name`, `event_type`, `event_category`, `participation`, `linked_regio`, `location`, `slug`,
 `poster_url`, `start_date`, `end_date`, `registration_open`, `registration_close`,
 `payment_deadline`, `constraints`, `product_ids`, `landing_page`, `event_password` (bcrypt hash,
 ≥4 chars), `registry_config`, `participants`, `cost`, `revenue`, `notes`. Required: `name`,
 `event_type`, `start_date`, `end_date`, `linked_regio`. h-dcn shows a **single-`event_id` table with
-no tenant key and no GSI** (tables are managed outside CFN).
+no tenant key and no GSI** (tables are managed outside CFN). `description` exists on the record too
+(set via `update_event`'s `updatable_fields`; **not** in `create_event`'s allowed list). **Claims
+storage:** a `registry_claims` **map on the event** (`row_id → {member_id, email, name, claimed_at}`,
+atomic conditional write — `event_onboard` L251-261) — D3/§6.1 moves it to
+`event#<event_id>#claim#<row_id>`.
 
 **Taxonomy (hardcoded, in `frontend/src/config/eventFields/eventTypes.ts` — the tenant-specific part
 to move up the ladder):** categories `vergadering|rally|rit|overig` → types (`presmeet, alv, rlv,
@@ -326,12 +346,20 @@ only `rlv`/`regio_rit` require `linked_regio`.
 
 ### 4.4 Route surface (admin + public) — the union to preserve
 
-Auth'd admin (post/get/put/delete on `/events`, `/events/{event_id}`, clone,
-`/admin/events/{id}/access`, lock/unlock, dashboard/reports/PDF, claims). Public / fenced
-(steering 44): `GET /events-public`, `GET /events/public/{slug}`,
-`POST /events/{event_id}/verify-password` (throttled 10/10), `GET /events/{event_id}/registry`
+Auth'd admin: `POST /events` (also **clone** via body `clone_from`), `GET /events`,
+`GET`/`PUT`/`DELETE` `/events/{event_id}`, `GET`/`POST` `/admin/events/{event_id}/access`,
+`GET /admin/events/{event_id}/dashboard`, `GET /admin/events/{event_id}/export-csv`,
+`GET /admin/events/{event_id}/preparation-pdf`, `GET` + `POST`/`DELETE`
+`/admin/events/{event_id}/claims[/{row_id}]`, `GET /presmeet/clubs`, `POST /presmeet/clubs/assign`,
+`POST /sync-google-calendar`. Booking lock/unlock (`/admin/booking/lock`,
+`/admin/booking/{id}/unlock`, `/admin/booking/unlock`) are **Order/Payment (Webshop) actions**
+(inventory §1.3).
+
+Public / fenced (steering 44): `GET /events-public`, `GET /events/public/{slug}`,
+`POST /events/{event_id}/verify-password` (throttled 10/IP/min), `GET /events/{event_id}/registry`
 (session token OR member `allowed_events`), `POST /events/{event_id}/onboard` (closed-community
-atomic registration), `POST /events/{event_id}/registry-logo`.
+atomic registration), `POST /events/{event_id}/registry-logo`, `POST /analyze-poster` (**NO auth** —
+OpenRouter poster analysis).
 
 ### 4.5 Roles (h-dcn `cognito:groups`) — to map onto platform entitlement
 
@@ -341,6 +369,18 @@ Read: `Events_Read|Events_CRUD|Events_Export|Regio_All|` regional board roles. W
 `Events_CRUD|Webmaster|Tour_Commissioner|System_User_Management`. Export:
 `Events_CRUD|Events_Export|National_Secretary|Regional_Secretary_*`. **Regional scoping**
 (`Regional_*` limited to their region) is the same concept as the Members `region` scope dimension.
+
+**No financial role in Events (D12):** the h-dcn `National_Treasurer` / `Regional_Treasurer_*`
+financial roles are **not carried** — event `cost`/`revenue` are ordinary event-related fields; a
+Finance (FIN) cross-module read is only possible when the **FIN module is activated** for the
+tenant, within the platform cross-module guidelines.
+
+**Verification note (inventory §3.1):** the h-dcn `auth_utils` `role_permissions` map contains
+`Events_CRUD/Read/Export`, `Products_*`, `Webshop_Management`, `Members_*`, `hdcnLeden`,
+`event_participant`, `System_*` — but **not** `Webmaster`, `Tour_Commissioner`, `National_Treasurer`,
+`Regional_Treasurer_*`, `National_Secretary`, `Regional_Secretary_*`, `Regional_Chairman_*` (and
+`Regio_Pressmeet` appears as a special case in `get_event_byid`). Verify where these board roles are
+enforced (Phase 1) before mapping them.
 
 ---
 
@@ -370,9 +410,14 @@ DynamoDB        tenant_id PK, GSIs, conditional writes, transactions
   (steering 32), `apiService`, `AuthContext`/`TenantContext`, routing guards and i18n — exactly the
   Members frontend-standard list in the S5 migration plan section "Frontend + UI framework". **Pilot
   is backend-first; UI stays on h-dcn until parity** (S5 precedent).
-- **Scheduled job:** re-home the EventBridge hourly status scheduler as the module's own scheduled
-  Lambda (same stack), tenant-aware (iterate tenants/intervals deterministically; the current global
-  `scan()` is incompatible with the tenant-pinned repository).
+- **Scheduled job — OUT OF SCOPE (D10):** h-dcn's EventBridge hourly status scheduler is **not
+  re-homed**; there are **no automated triggers**. Open/close is a manual admin action, and the
+  public "show only published events after the current date" is a read-time filter.
+- **Optional function — Google Calendar sync (D13):** a tenant-activated **optional function** of
+  the Events module (`FUNCTION_REGISTRY` entry, parent module `EVENTS`, e.g. `events_google_calendar`,
+  `default_enabled: false`; toggled by the **Tenant_Admin** via `/api/tenant/functions`; enforced by
+  `function_guard`). All relevant parameters (calendar target/id, credential/auth, timezone, event
+  mapping) are **tenant parameters**. Off → no calendar sync.
 - **Cross-module reads (D1/D4):** orders/products/payments are reached through the **Webshop
   module's API**, passing the caller's token — never a shared DynamoDB read.
 
@@ -380,8 +425,9 @@ DynamoDB        tenant_id PK, GSIs, conditional writes, transactions
 
 ## 6. DynamoDB key design + data model
 
-Two tables when the module owns its data (steering 35 rule 5a — a module keeps its OWN table; never
-reuses another plane's store). The shared-event/order question is **settled by D1**.
+One table when the module owns its data — `sam-events` (D6) (steering 35 rule 5a — a module keeps
+its OWN table; never reuses another plane's store). The shared-event/order question is **settled by
+D1**.
 
 ### 6.1 Parties and events (module-owned)
 
@@ -406,9 +452,10 @@ reuses another plane's store). The shared-event/order question is **settled by D
 - Orders/Products/Payments are **not** in an Events table (D1/D4) — they live in the **Webshop
   module's** table and are read through the Webshop module's API (cross-plane/module call passing
   the token) — **never** by reaching into a sibling's table.
-- Events keeps its own table(s), managed **outside CloudFormation with `DeletionPolicy: Retain`**
-  (h-dcn `aws-dynamodb.md`: a past CFN-managed table deletion lost production data). `test_`-prefixed
-  per env, pinned in `sam/events/samconfig.toml`.
+- Events keeps its own table — **settled (D6): `sam-events` / `test_sam-events`** — managed
+  **outside CloudFormation with `DeletionPolicy: Retain`** (h-dcn `aws-dynamodb.md`: a past
+  CFN-managed table deletion lost production data), `test_`-prefixed per env, pinned in
+  `sam/events/samconfig.toml`.
 
 ---
 
@@ -431,12 +478,15 @@ reuses another plane's store). The shared-event/order question is **settled by D
 
 ## 8. Authorization
 
-- **Global roles** (`Webmaster`, `System_User_Management`, `SysAdmin`) read from `cognito:groups`;
-  **per-tenant** roles from the projected token entitlement (`has_capability`).
-- **Map h-dcn roles → module capabilities** (`events_read`, `events_write`, `events_financial`,
-  `events_export`, `events_full`) and **regional scope** → a tenant-configurable **scope dimension**
-  (`region`), exactly the Members `resolve_scope_access` pattern (`admin`/`Regio_All` → all;
-  `Regional_*` → subset; capability `required_for` without a grant → deny). This is Rung 2
+- **Global roles** (`System_CRUD`, `SysAdmin`, `Administrators` — `entitlement_resolver.GLOBAL_ROLES`)
+  read from `cognito:groups`; their remit is system + tenant/module management, **not** tenant Events
+  data. `Webmaster` / `System_User_Management` are h-dcn roles → the **tenant administrator**
+  (`events:admin`). **Per-tenant** roles from the projected token entitlement (`has_capability`).
+- **Map h-dcn roles → module roles/capabilities** per the Members convention: roles `Events_Read` /
+  `Events_CRUD` / `Events_Export` → capabilities `events:read`, `events:write`, `events:export`,
+  `events:admin` (**no `events:financial`** — D12). **Regional scope** → a tenant-configurable
+  **scope dimension** (`region`), the Members `resolve_scope_access` pattern (`Regio_All`/`*` →
+  all; `Regional_*` → subset; capability `required_for` without a grant → deny). This is Rung 2
   (declarative rule), **not** a tenant-specific service.
 - **Reuse platform audit logging, rate limiting and security middleware** — the public endpoints
   (`/events-public`, verify-password, registry) keep their throttling and become the fenced
@@ -457,11 +507,37 @@ Move h-dcn's hardcoded constants into the platform's **tenant parameters / `conf
 | Regions / `linked_regio` set | the tenant's **scope dimension** values (shared with Members' `region`) — **Rung 1–2** |
 | Register settings (row label, claim mode, logo-upload flag), event password policy | event config / tenant config |
 | Email templates (confirmation, admin notification, …) | tenant mail config + template store (S3 body) |
-| Fee/rounding/currency, branding | tenant parameters |
+| Currency / format (`formatCurrency`, nl-NL EUR), branding — **no fee/rounding constant found in the Events code** (inventory §6) | tenant parameters |
 | Payment provider (Mollie) | tenant-driven config; never hardcoded |
 
 Everything tenant-varying is **data**, authored by the module, resolved at runtime — no per-tenant
 code branch (steering 38).
+
+### 9.1 Field & enum management — standardize on the Members field-config pattern
+
+The h-dcn `frontend/src/config/eventFields/` registry (fields + `eventTypes.ts` enums) is a frontend
+TypeScript constant and the **backend does not validate the enums**. Do NOT port that — follow the
+proven Members **"fixed ⊕ variable"** field config (steering 38) and copy its **shape** into
+`sam/events/domain/` (rule of three — no `sam/shared` library until a third module (Webshop) needs
+it; keep the shapes module-neutral so extraction is mechanical):
+
+- **fixed base registry** (`fixed_fields.py` analogue) — canonical `snake_case` keys, `{nl,en}`
+  labels, `FieldType`, `EnumOption`, `FieldFormat`; the Events base fields from the `EVENT_FIELDS`
+  groups (core/dates/config/financial/landing_page/booking/metadata).
+- **per-tenant overlay ⊕ resolver** (`_field_models.py` / `field_resolver.py`) — the overlay may add
+  variable fields and override presentation (label/visible/order/required-for-optional) but never
+  weaken a platform invariant (`OverlayError`, fail fast).
+- **catalog-first + drift test** (`attribute_catalog.py`) — derived from the registries, never a
+  second hand-maintained list.
+- **config rows + Change-Op authoring** (`config#fields` via the module's own typed path, ADR 0009;
+  first-class, versioned, observable; one save → one re-projection; never projected from MySQL).
+- **i18n** — labels are per-language values stored in config (runtime); enum `value` is
+  language-neutral; shipped locale files seed only.
+- **enums = tenant config** — `eventTypes.ts` (categories/types, participation, order_flow, regios)
+  becomes tenant-configurable options with a base seed (like Members' open `gender`/`status` enums).
+- **scope dimension** — `region` is the tenant's `ScopeDimension`, not part of `config#fields`.
+- **domain validates, React renders** — the Lambda is authoritative (also fixes the enum-validation
+  gap and F1).
 
 ---
 
@@ -474,10 +550,10 @@ over until the frontend + backend + data are all ready (Phase 6).
 
 | Phase | Work | Exit criterion |
 | --- | --- | --- |
-| 0. Inventory | List routes, entities, roles, integrations, secrets, hardcoded constants, data volumes; **confirm the Events↔Members↔Webshop boundary (D1–D4)**; decide the data-model-vs-hook items | Inventory reviewed and agreed |
+| 0. Inventory | List routes, entities, roles, integrations, secrets, hardcoded constants, data volumes, **frontend-held business logic (R10)**; **confirm the Events↔Members↔Webshop boundary (D1–D4)**; decide the data-model-vs-hook items | Inventory reviewed and agreed |
 | 1. Design | Key schema, table choice, module registration, permission/capability map, scope dimension | Design signed off |
-| 2. Tenancy layer | Register + entitle `events` (`MODULE_REGISTRY` `backing.kind=sam`; `tenant_modules`; projection carries `events` + roles); data-access module + repository (tenant-pinned, no `.scan()`); verified-identity + tenant-context at the edge; leakage tests | All leakage tests pass |
-| 3. Backend port | Re-implement endpoints on the tenant-aware layer — READ first (dashboard, lists, reports/CSV; cross-module totals via the Webshop API), then WRITE/lifecycle (create/update/delete/clone, config Change-Op, lock/unlock, claims, access); re-home the EventBridge status scheduler tenant-aware | Feature parity on staging |
+| 2. Tenancy layer | Register + entitle `events` (`MODULE_REGISTRY` `backing.kind=sam`; `tenant_modules`; projection carries `events` + roles); **wire the live Pool A PreTokenGen trigger (D8)**; data-access module + repository (tenant-pinned, no `.scan()`); verified-identity + tenant-context at the edge; leakage tests | All leakage tests pass |
+| 3. Backend port | Re-implement endpoints on the tenant-aware layer — READ first (dashboard, lists, reports/CSV; cross-module totals via the Webshop API), then WRITE/lifecycle (create/update/delete/clone, config Change-Op, claims, access) — booking lock/unlock + manual payment are Order/Payment (Webshop) actions reached via its API (D4) | Feature parity on staging |
 | 4. Frontend port | Move the event screens into the myAdmin SPA feature module (React, steering 32), behind a feature flag | Screens usable end to end |
 | 5. Data migration | Idempotent converter + ledger, dry run, staging run | Reconciliation matches source |
 | 6. Cutover | Freeze, delta migration, flip routes; keep the old stack read-only for one full event cycle | Production verified |
@@ -485,10 +561,15 @@ over until the frontend + backend + data are all ready (Phase 6).
 
 **Sub-steps** (work *inside* the phases above, kept from the source candidate — not extra phases):
 Phase 2 splits into *register + entitle* then *tenancy layer (read)*; Phase 3 splits into
-*backend port — read*, *backend port — write*, and *scheduled job*.
+*backend port — read* and *backend port — write* (the *scheduled job* sub-step is dropped —
+D10). **Phase 2 also wires the live Pool A PreTokenGen trigger (D8 — test-pool-validated,
+detach-to-rollback).**
 
 **Gate:** Phase 0 depends on the S5 Members **Go** decision (roadmap: further app migrations are
 gated on it).
+
+**Phase specs:** Phase 0 → [`phase-0-inventory/`](phase-0-inventory/) (requirements · design ·
+tasks). Later phases follow the same pattern.
 
 ---
 
@@ -532,27 +613,71 @@ read-only for one full event cycle** before decommissioning — **avoid cutover 
 | **Data loss / mismatch in migration** | Idempotent converter + ledger, dry run, reconciliation, old table kept intact (steering 39 / migration framework) |
 | **Reader/writer contract drift during transition** | **Expand → migrate → contract**; the C7 `choices→options` PROD incident is the cautionary case |
 | **Hidden hardcoded behaviour** | Phase 0 inventory of every constant; push down the Rung ladder |
+| **Frontend-held business logic ported as-is** | Phase 0 **R10** audit — classify FE logic; authoritative rules move server-side (Lambda) per steering 35 rule 1, same spec / all-planes (steering 40) |
 | **Hot partitions** | Entity id in the sort key; load test before cutover |
-| **Cutover during a live event** | Avoid cutover near active events; keep the old stack read-only + rollback path |
+| **Cutover during a live event** | **D7: current state has no live events at risk** — cutover can proceed; still avoid a live event if one is scheduled at cutover time; keep the old stack read-only + rollback path |
 | **Unverified-auth migration gap** | Replace `extract_user_credentials` with `sam/shared` verified identity from the first handler; fail-safe |
-| **Scheduled job without tenant context** | Re-home the EventBridge status scheduler as tenant-aware; never a global `.scan()` |
+| **Scheduled job without tenant context** | **D10: OUT OF SCOPE — no automated triggers** (the h-dcn EventBridge scheduler is not re-homed; open/close is manual / read-time filtered) |
 
 ---
 
-## 14. Open questions / remaining decisions
+## 14. Decisions settled (formerly open questions)
 
-The first decision (the cross-module boundary) is **settled — see section 2 (D1–D4)**. The
-remainder to close before/within Phase 0–1:
+The cross-module boundary is settled — section 2 (D1–D4). The five residual questions were
+closed **2026-12-29** (owner decision) as **D5–D9**, plus the scope decisions **D10** (no automated
+triggers), **D11** (no Google Photos museum), **D12** (no financial role in Events) and **D13**
+(Google Calendar = optional function):
 
-- **Payments / ticket PDFs storage:** S3 or DynamoDB-only, and which module owns each artefact
-  (the *aggregate* owner is settled by D4; the *file* location is not).
-- **Table choice:** dedicated Events table(s) vs a shared serverless table (recommendation:
-  per-module own table, steering 35 rule 5a).
-- **Which dates/events the cutover must avoid.**
-- **Does Events need the live Pool A PreTokenGen trigger,** or does the authoritative fallback
-  suffice (same conditional as S5 Step 7)?
-- **Is any Events concept genuinely data-model** (a Members-"household"-class gap) rather than
-  config/rule/hook?
+- **D5 — Ticket/invoice PDFs are owned by Order/Payment.** Ticket/invoice PDFs belong to the
+  Order/Payment (Webshop) module (consistent with D4); their storage medium (S3 pointer vs
+  DynamoDB item) is that module's concern, not Events'. Events keeps its own artefacts (event
+  admin/preparation PDFs, posters/logos).
+- **D6 — Table choice: dedicated Events table `sam-events`.** Per steering 35 rule 5a, Events keeps
+  its OWN DynamoDB table — name **`sam-events`** (test: `test_sam-events`), pinned in
+  `sam/events/samconfig.toml`, IAM scoped to the exact ARN, `DeletionPolicy: Retain` / outside CFN.
+- **D7 — Cutover: no blackout needed (current state).** Based on the current state there are no
+  live events at risk, so the cutover can proceed; keep the "avoid a live event" guard if an event
+  is scheduled at cutover time.
+- **D8 — Events needs the live Pool A PreTokenGen trigger.** Events authorization (capabilities +
+  regional scope) must be enforced in-Lambda **from the token** → wire the cross-account Pool A
+  PreTokenGen trigger (same conditional as S5 Step 7: test-pool-validated first,
+  detach-to-rollback, and widen the S3 projection to carry ordinary Pool A tenants).
+- **D9 — No new data-model entity/relationship ("no household-class gap").** No joins expected —
+  every Events concept fits config/rule/hook (Rung 1–3); there is no analog of the Members
+  "household" gap (which itself resolved to a membership type, no entity: `50 - memberships` R6).
+- **D10 — No automated triggers (the EventBridge status scheduler is OUT OF SCOPE).** Event
+  open/close is a **manual admin action**, and "show only published events after the current date"
+  is a **coded read-time filter** — **no automated triggers are needed at this moment**. The h-dcn
+  hourly `event_status_scheduler` (draft→open / open→closed / auto-lock submitted orders) is **not
+  re-homed**; its auto-lock-on-close side effect is therefore also dropped (the admin
+  lock/unlock endpoints remain).
+- **D11 — Google Photos (museum) is NOT supported (OUT OF SCOPE).** The h-dcn poster → Google
+  Photos upload (Photos Library API via the SSM OAuth token, plus the Drive CLI backfill) is
+  **dropped to reduce complexity**. Posters stay in **S3 only** (tenant-scoped); the
+  `poster_uploaded_to_photos` field and the `/h-dcn/google-photos-oauth` SSM parameter are not
+  carried.
+- **D12 — No financial role/capability in Events.** h-dcn's `National_Treasurer` /
+  `Regional_Treasurer_*` financial roles are **not carried**; there is no `events:financial`
+  capability. Event financial data (`cost`, `revenue`, `participants`) are ordinary event-related
+  fields. Cross-module Finance data is only reachable when the **FIN module is activated** for the
+  tenant, following the platform's cross-module guidelines.
+- **D13 — Google Calendar sync is an optional function (tenant-activated), not always-on.** Under
+  the platform's optional-function layer (`FUNCTION_REGISTRY` + `tenant_functions` +
+  `function_guard`; toggled by the **Tenant_Admin** via `/api/tenant/functions`), the Events module
+  registers the calendar sync as an **optional function** (parent module `EVENTS`, e.g.
+  `events_google_calendar`, `default_enabled: false`). The tenant administrator activates it per
+  tenant, incl. **all relevant parameters** (calendar target/id, credential/auth, timezone, event
+  mapping) held as tenant parameters. When off → no calendar sync.
+- **D14 — AI poster analysis: Events owns the consumer; model regime is free-only (h-dcn parity).**
+  `POST /analyze-poster` (public, no auth) is ported as an Events consumer that calls the platform
+  **AI-Service building block** (`.kiro/specs/Common/Frameworks/ai-service/` — decision **D11** there):
+  this migration adds the profile `poster_analysis` to the shared manifest (vision, `json_out`,
+  timeout 30, temperature 0.2, `chain`/`allowed_models = ["openrouter/free"]`, `max_cost_tier = "free"`,
+  `policy = "cost"`) → **h-dcn parity** (`openrouter/free` — a zero-price, modality-filtered router).
+  Widening to a paid vision model is a Phase-B tenant/system decision (data, not code). The migration
+  also owns: including `sam/shared/ai/` in the Events layer, the public-endpoint **throttle**
+  (steering 44) and the image payload validation (size/type) via the AI-Service minimal sanitiser
+  (its D12) — today's h-dcn handler has no sanitation at all.
 
 ---
 
