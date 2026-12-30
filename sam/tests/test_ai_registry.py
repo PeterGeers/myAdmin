@@ -63,7 +63,7 @@ def test_resolve_profile_preserves_manifest_order_and_overrides():
     assert chain[0].supports_vision is True
 
     extraction = reg.resolve_profile("structured_extraction")
-    assert [m.model_id for m in extraction][0] == "deepseek/deepseek-chat"
+    assert extraction[0].model_id == "deepseek/deepseek-chat"
     assert extraction[0].max_tokens == 500  # profile override
 
 
@@ -148,3 +148,16 @@ def test_loader_rejects_unknown_policy(tmp_path):
 def test_loader_rejects_missing_manifest(tmp_path):
     with pytest.raises(RegistryError):
         load_registry(tmp_path / "nope.json")
+
+
+@pytest.mark.unit
+def test_members_layer_ships_the_shared_ai_package():
+    """MembersLayer rsyncs sam/shared/ wholesale → sam/shared/ai/ ships (T3.1)."""
+    repo_root = Path(__file__).resolve().parents[2]
+    makefile = (repo_root / "sam" / "members" / "layer" / "Makefile").read_text(
+        encoding="utf-8"
+    )
+    assert '"$(SAM_SRC)/shared/"' in makefile
+    assert (repo_root / "sam" / "shared" / "ai" / "ai_models.json").exists()
+    assert (repo_root / "sam" / "shared" / "ai" / "adapter.py").exists()
+    assert (repo_root / "sam" / "shared" / "ai" / "sanitizer.py").exists()

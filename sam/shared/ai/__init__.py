@@ -1,8 +1,9 @@
 """SAM-plane half of the shared AI building block (Phase A).
 
-``sam.shared.ai.registry`` loads the byte-identical manifest copy
-(``sam/shared/ai/ai_models.json``) and validates it at import time. The adapter
-seam lands in Phase-A task T3.
+- ``registry``  — loads the byte-identical manifest copy (``ai_models.json``) and
+  validates it at import time;
+- ``adapter``   — the one entry point for SAM OpenRouter calls (``AIAdapter.complete``);
+- ``sanitizer`` — the minimal text sanitiser port (same rules as Flask's).
 
-Spec: ``.kiro/specs/Common/Frameworks/ai-service/`` (R1, design §6).
+Spec: ``.kiro/specs/Common/Frameworks/ai-service/`` (R1, R2, design §5/§6).
 """
