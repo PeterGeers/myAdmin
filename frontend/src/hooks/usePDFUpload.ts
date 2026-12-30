@@ -167,7 +167,16 @@ export function usePDFUpload(): UsePDFUploadReturn {
     const fetchFolders = async () => {
       try {
         const response = await authenticatedGet('/api/folders', { tenant: currentTenant || undefined });
+        if (!response.ok) {
+          // The backend answers 502 when the tenant's storage backend cannot be
+          // read (Google Drive credentials/listing, S3). Surface that as an
+          // error rather than rendering an empty or wrong folder list.
+          throw new Error(`Failed to load folders (HTTP ${response.status})`);
+        }
         const data = await response.json();
+        if (!Array.isArray(data)) {
+          throw new Error('Unexpected folder list response');
+        }
         const uniqueFolders = Array.from(new Set(data)) as string[];
         setAllFolders(uniqueFolders);
         setFilteredFolders(uniqueFolders);
@@ -420,7 +429,13 @@ export function usePDFUpload(): UsePDFUploadReturn {
       }, { tenant: currentTenant || undefined });
 
       const response = await authenticatedGet('/api/folders', { tenant: currentTenant || undefined });
+      if (!response.ok) {
+        throw new Error(`Failed to load folders (HTTP ${response.status})`);
+      }
       const data = await response.json();
+      if (!Array.isArray(data)) {
+        throw new Error('Unexpected folder list response');
+      }
       const uniqueFolders = Array.from(new Set(data)) as string[];
       setAllFolders(uniqueFolders);
       setFilteredFolders(uniqueFolders);

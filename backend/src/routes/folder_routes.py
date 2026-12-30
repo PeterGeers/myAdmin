@@ -36,11 +36,18 @@ def set_config(app_config) -> None:
 @folder_bp.route("/api/folders", methods=["GET"])
 @cognito_required(required_permissions=["invoices_read"])
 def get_folders(user_email, user_roles) -> ResponseReturnValue:
-    """Return available vendor folders with an optional case-insensitive regex
-    filter (the ``regex`` query param). The pattern is compiled with the RE2
-    engine (``google-re2``), a non-backtracking engine that matches in linear
-    time, so a user-supplied pattern cannot cause catastrophic backtracking
-    (ReDoS / CodeQL ``py/regex-injection``) the way stdlib ``re`` can."""
+    """Return the tenant's invoice folders (a JSON array of folder names) with an
+    optional case-insensitive regex filter (the ``regex`` query param). The
+    pattern is compiled with the RE2 engine (``google-re2``), a non-backtracking
+    engine that matches in linear time, so a user-supplied pattern cannot cause
+    catastrophic backtracking (ReDoS / CodeQL ``py/regex-injection``) the way
+    stdlib ``re`` can.
+
+    Storage failures (Drive credential/authentication errors, Drive listing
+    errors, S3 errors that escape ``list_s3_folders``) are answered with a 502
+    error envelope instead of the local ``config.vendor_folders`` list: the old
+    silent fallback returned HTTP 200 with plausible-looking vendor names, which
+    hid the real failure from both the user and the UI."""
     try:
         # Get tenant from request header
         from auth.tenant_context import get_current_tenant
@@ -80,13 +87,16 @@ def get_folders(user_email, user_roles) -> ResponseReturnValue:
                     flush=True,
                 )
             else:
-                # Google Drive tenant: use existing Drive service
+                # Google Drive tenant: use existing Drive service. raise_on_error
+                # is required here so a Drive listing failure is not mistaken for
+                # "this tenant has no folders" (list_subfolders returns [] by
+                # default).
                 print(
                     f"Production mode: fetching Google Drive folders for tenant={tenant}",
                     flush=True,
                 )
                 drive_service = GoogleDriveService(administration=tenant)
-                drive_folders = drive_service.list_subfolders()
+                drive_folders = drive_service.list_subfolders(raise_on_error=True)
                 print(
                     f"Raw drive_folders result: {type(drive_folders)}, length: {len(drive_folders) if drive_folders else 0}",
                     flush=True,
@@ -117,16 +127,21 @@ def get_folders(user_email, user_roles) -> ResponseReturnValue:
                     flush=True,
                 )
         except Exception as e:
+            # Do NOT fall back to config.vendor_folders: a 200 with local vendor
+            # names hides Drive credential/authentication and listing failures
+            # from the caller. Surface the failure (502) and log the stack
+            # server-side under an error_id.
             print(
                 f"Storage error for tenant={tenant}: {type(e).__name__}: {e}",
                 flush=True,
             )
-            import traceback
-
-            traceback.print_exc()
-            # Fallback to local folders if storage backend fails
-            folders = list(config.vendor_folders.values())
-            print(f"Fallback: returning {len(folders)} local folders", flush=True)
+            return error_response(
+                e,
+                "Could not load invoice folders from storage",
+                status=502,
+                include_success=False,
+                log_context=f"get_folders storage error for tenant={tenant}",
+            )
 
         # Apply a case-insensitive REGEX filter if provided, using the RE2 engine.
         # RE2 (google-re2) is non-backtracking and matches in GUARANTEED linear
