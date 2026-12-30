@@ -91,7 +91,7 @@ These live in the same API and are called by the event-booking UI but belong to 
 - **`landing_page`:** object with `enabled` + `slug` (slug uniqueness check in create_event).
 - **Set by other handlers:** `updated_at`, `status_changed_at`, `status_changed_by` (scheduler /
   update_event), `google_calendar_event_id` (Google Calendar sync), `poster_uploaded_to_photos`
-  (Google Photos upload dedupe marker — `sync_google_calendar` L546-554).
+  (Google Photos upload dedupe marker — `sync_google_calendar` L546-554; **not carried — D11**).
 - **Clone** (`create_event` `_handle_clone` L296-332): `POST /events` with `clone_from` copies
   `event_type`, `product_ids`, `constraints`, `location`; new event `draft`, dates cleared.
 
@@ -165,7 +165,7 @@ Event-level regional scoping: `linked_regio` on the event; only `rlv` / `regio_r
 | **Mollie** | `pay_order`, `mollie_webhook` (POST `/mollie-webhook`), `create_payment` | payment provider (`mollie_payment_id`, webhook) | Order/Payment (Webshop) |
 | **S3** | events handlers, `upload_registry_logo`, `s3_file_manager` | `h-dcn-data-506221081911` (`events/*` posters/logos/registry), `h-dcn-reports`, `h-dcn-webshop-reports`, `h-dcn-frontend-506221081911` | Events (own artefacts); reports/public → platform |
 | **Google Calendar** | `sync_google_calendar` (POST `/sync-google-calendar`; invoked from `update_event`/`delete_event` via `SYNC_GOOGLE_CALENDAR_FUNCTION`) | WIF (no static key); field `google_calendar_event_id` on Event | Events |
-| **Google Photos (museum)** | `sync_google_calendar` `_upload_poster_to_photos` (L376+; after calendar sync) → Photos Library API `/v1/uploads` → `mediaItems:batchCreate`; CLI backfill `scripts/sync_poster_to_google_photos.py` (Drive API, service account, folder "H-DCN Event Posters", `--all-published --dry-run`) | OAuth refresh token in **SSM `/h-dcn/google-photos-oauth`** (`GOOGLE_PHOTOS_OAUTH_PARAMETER`); dedupe via `poster_uploaded_to_photos`; poster archived permanently | Events |
+| **Google Photos (museum) — OUT OF SCOPE (D11)** | `sync_google_calendar` `_upload_poster_to_photos` (L376+; after calendar sync) → Photos Library API `/v1/uploads` → `mediaItems:batchCreate`; CLI backfill `scripts/sync_poster_to_google_photos.py` (Drive API, service account, folder "H-DCN Event Posters", `--all-published --dry-run`) | OAuth refresh token in **SSM `/h-dcn/google-photos-oauth`** (`GOOGLE_PHOTOS_OAUTH_PARAMETER`); dedupe via `poster_uploaded_to_photos`; poster archived permanently. **Not supported — D11 (dropped to reduce complexity); posters stay in S3 only.** | — (out of scope) |
 | **EventBridge — OUT OF SCOPE (D10)** | `EventStatusSchedulerFunction` → `event_status_scheduler`, `Schedule: rate(1 hour)` | `draft→open` on `registration_open`; `open→closed` on `registration_close`; auto-locks submitted orders (`status` submitted→locked) + `status_history`. **Not re-homed — D10: no automated triggers; open/close is manual; public visibility is a read-time filter.** | — (out of scope) |
 | **OpenRouter** | `analyze_poster` (POST `/analyze-poster`, **public**) | env `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` (free-model allow-list) | Events (or platform AI) |
 | **Cognito** | user pool `eu-west-1_fcUkvwjH5` | auth (replaced by myAdmin Pool A on the platform) | Platform |
@@ -182,7 +182,7 @@ From events handlers (`os.environ.get`):
 - **Integrations:** `SYNC_GOOGLE_CALENDAR_FUNCTION`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`,
   `GOOGLE_PHOTOS_OAUTH_PARAMETER` (default `/h-dcn/google-photos-oauth` — **SSM parameter holding an
   OAuth refresh token** `{client_id, client_secret, refresh_token}` for the Google Photos museum;
-  `SyncGoogleCalendarRole` grants `ssm:GetParameter` on it)
+  `SyncGoogleCalendarRole` grants `ssm:GetParameter` on it — **OUT OF SCOPE (D11)**, not migrated)
 - **Template params:** `DataBucket`=`h-dcn-data-506221081911`, `S3ReportsBucket`=`h-dcn-reports`,
   `ReportsBucketName`=`h-dcn-webshop-reports`, `FRONTEND_BUCKET`=`h-dcn-frontend-506221081911`,
   table-name params (`EventsTable`=Events, `OrdersTable`=Orders, …), `ExistingUserPoolId`=`eu-west-1_fcUkvwjH5`.
@@ -273,7 +273,7 @@ Read-only scans (`nonprofit-deploy`, eu-west-1), 2026-12-29 (no writes):
   replace it). A separate CLI backfill exists: `scripts/sync_poster_to_google_photos.py` (Google
   **Drive** API, service account, folder "H-DCN Event Posters", `--all-published --dry-run`).
   Decide in Phase 1 whether the platform keeps this museum (and how — no Google Photos equivalent on
-  the platform).
+  the platform). **Owner decision (D11): NOT supported — out of scope; posters stay in S3 only.**
 - **F6 — `counting_rule` naming mismatch (`count_distinct_rows` vs `count_distinct_clubs`).**
   `event_constraints.py` documents `count_distinct_rows` as the rule and `count_distinct_clubs` as a
   backward-compat alias (L11-13, L128); but `VALID_COUNTING_RULES` in create_event (L36) /

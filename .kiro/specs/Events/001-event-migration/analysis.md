@@ -295,7 +295,8 @@ Source: `/home/peter/projects/h-dcn` (`backend/`, `frontend/src/modules/events`,
   `sqs-analysis.md` (`h-dcn-EventStatusSchedulerFunctionScheduleRule`).
 - **Integrations:** **Mollie** (online payment via `mollie_webhook`), **S3**
   (`h-dcn-data-506221081911`, `events/*` posters/logos/registry files), **Google Calendar**
-  (`sync_google_calendar`).
+  (`sync_google_calendar`). The same Lambda also uploads posters to **Google Photos** (museum) —
+  **out of scope, D11**.
 
 ### 4.2 Data (h-dcn DynamoDB tables — nonprofit account 506221081911, eu-west-1)
 
@@ -555,8 +556,8 @@ read-only for one full event cycle** before decommissioning — **avoid cutover 
 ## 14. Decisions settled (formerly open questions)
 
 The cross-module boundary is settled — section 2 (D1–D4). The five residual questions were
-closed **2026-12-29** (owner decision) as **D5–D9**, plus the scope decision **D10** (no
-automated triggers):
+closed **2026-12-29** (owner decision) as **D5–D9**, plus the scope decisions **D10** (no automated
+triggers) and **D11** (no Google Photos museum):
 
 - **D5 — Ticket/invoice PDFs are owned by Order/Payment.** Ticket/invoice PDFs belong to the
   Order/Payment (Webshop) module (consistent with D4); their storage medium (S3 pointer vs
@@ -581,6 +582,11 @@ automated triggers):
   hourly `event_status_scheduler` (draft→open / open→closed / auto-lock submitted orders) is **not
   re-homed**; its auto-lock-on-close side effect is therefore also dropped (the admin
   lock/unlock endpoints remain).
+- **D11 — Google Photos (museum) is NOT supported (OUT OF SCOPE).** The h-dcn poster → Google
+  Photos upload (Photos Library API via the SSM OAuth token, plus the Drive CLI backfill) is
+  **dropped to reduce complexity**. Posters stay in **S3 only** (tenant-scoped); the
+  `poster_uploaded_to_photos` field and the `/h-dcn/google-photos-oauth` SSM parameter are not
+  carried.
 
 ---
 
