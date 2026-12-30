@@ -160,9 +160,13 @@ Event-level regional scoping: `linked_regio` on the event; only `rlv` / `regio_r
 
 ## 4. Integrations (R4)
 
+Integrations that **touch** the h-dcn Events app, with their **owner** (D1–D11). A row owned by
+another module (Order/Payment · Webshop · Members) or marked OUT OF SCOPE is **not part of the
+Events migration** — it is listed only so the boundary is visible.
+
 | Integration | Code / handler | What it uses | Owner |
 | --- | --- | --- | --- |
-| **Mollie** | `pay_order`, `mollie_webhook` (POST `/mollie-webhook`), `create_payment` | payment provider (`mollie_payment_id`, webhook) | Order/Payment (Webshop) |
+| **Mollie** — *not Events scope (D4)* | `pay_order`, `mollie_webhook` (POST `/mollie-webhook`), `create_payment` — called from the event-booking flow (`/booking/{id}/pay`) | payment provider (`mollie_payment_id`, webhook) | **Order/Payment (Webshop)** — Events only **reads** payment totals via the Webshop API |
 | **S3** | events handlers, `upload_registry_logo`, `s3_file_manager` | `h-dcn-data-506221081911` (`events/*` posters/logos/registry), `h-dcn-reports`, `h-dcn-webshop-reports`, `h-dcn-frontend-506221081911` | Events (own artefacts); reports/public → platform |
 | **Google Calendar** | `sync_google_calendar` (POST `/sync-google-calendar`; invoked from `update_event`/`delete_event` via `SYNC_GOOGLE_CALENDAR_FUNCTION`) | WIF (no static key); field `google_calendar_event_id` on Event | Events |
 | **Google Photos (museum) — OUT OF SCOPE (D11)** | `sync_google_calendar` `_upload_poster_to_photos` (L376+; after calendar sync) → Photos Library API `/v1/uploads` → `mediaItems:batchCreate`; CLI backfill `scripts/sync_poster_to_google_photos.py` (Drive API, service account, folder "H-DCN Event Posters", `--all-published --dry-run`) | OAuth refresh token in **SSM `/h-dcn/google-photos-oauth`** (`GOOGLE_PHOTOS_OAUTH_PARAMETER`); dedupe via `poster_uploaded_to_photos`; poster archived permanently. **Not supported — D11 (dropped to reduce complexity); posters stay in S3 only.** | — (out of scope) |
