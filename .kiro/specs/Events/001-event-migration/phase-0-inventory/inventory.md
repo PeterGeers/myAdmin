@@ -343,6 +343,13 @@ Read-only scans (`nonprofit-deploy`, eu-west-1), 2026-12-29 (no writes):
   `order_flow` / `linked_regio` are enforced only by the frontend `<select>`; `eventTypes.ts` is a
   TS constant (not tenant config). Target: the Members field-config pattern (analysis §9.1).
 
+- **F8 — No input sanitation on the public poster analyzer (`analyze_poster`).** The handler takes
+  `image_data` / `s3_key` from an **unauthenticated** `POST /analyze-poster` and sends the image
+  straight to the vision model: no server-side size/type validation (F4 — frontend-only check), no
+  prompt-injection pre-flight and no throttle (steering 44). Cross-ref
+  `.kiro/specs/Common/Frameworks/ai-service/` — the shared AI seam sanitises **text** paths only.
+  **D14** owns the fix for the Events port: image payload validation + public-endpoint throttle.
+
 ## 10. Notes
 
 - Read-only: no h-dcn or myAdmin data/infra changed.
