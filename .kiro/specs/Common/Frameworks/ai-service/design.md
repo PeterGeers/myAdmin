@@ -203,6 +203,11 @@ byte-identical; a parity test (`backend/tests/unit/test_ai_manifest_parity.py`) 
   `MailSendQueue` / `MailWorkerFunction` precedent; the writer must be idempotent), or
   **(b) a `usage#` row in the module's own DynamoDB table** — simpler, per module. Quota
   enforcement is blocked on this decision.
+  **Phase-B ledger gap (not Phase A):** `ai_usage_log` stores only `administration, feature,
+  tokens_used, cost_estimate` — `log_ai_request` accepts `model_used` but the INSERT omits it
+  (`ai_usage_tracker.py:77-84`; `backend/sql/create_ai_usage_log_table.sql:8-17`). Phase B adds
+  `model_used`, `profile`, `module` (additive columns) when it picks the sink — needed for
+  one-ledger reporting and for D9's ledger-informed chain-order review.
 - **D11 — `poster_analysis` profile: Events-owned, free-only (was OD3).** The profile is added to
   the manifest by the **Events** spec (its consumer) as: vision, `json_out`, `timeout 30`,
   `temperature 0.2`, `chain`/`allowed_models = ["openrouter/free"]`, `max_cost_tier = "free"`,

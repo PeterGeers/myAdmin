@@ -110,3 +110,7 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
 Not in this spec (owner: Events): the `poster_analysis` manifest entry itself and the public-endpoint
 throttle (D11).
 
+Phase B (explicitly **not** Phase A — Phase A makes no schema change, R7.4): pick the SAM usage sink
+(D10) and add the additive `ai_usage_log` columns `model_used`, `profile`, `module` (today's INSERT
+omits `model_used`).
+
