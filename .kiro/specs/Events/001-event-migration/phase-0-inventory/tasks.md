@@ -58,4 +58,4 @@ are gated on it.
 - Any finding from T0.10 that changes the boundary/data model is surfaced to `../analysis.md`
   (owner decision), not decided in this phase.
 
-- Result 2026-12-29: `inventory.md` produced (sections 1–10). Open findings for owner review: **F1** status vocabulary (`published` vs `VALID_STATUSES`), **F2** `events_crud`/`system_crud` permission strings not in the map, **F3** `JWT_SECRET_BASE` hardcoded default, **F4** poster validation frontend-only, **F5** Google Photos museum upload (rides on `sync_google_calendar`; SSM OAuth token). T0.12 awaits owner agreement.
+- Result 2026-12-29: `inventory.md` produced (sections 1–10). Open findings for owner review: **F1** status vocabulary (`published` vs `VALID_STATUSES`), **F2** `events_crud`/`system_crud` permission strings not in the map, **F3** `JWT_SECRET_BASE` hardcoded default, **F4** poster validation frontend-only, **F5** Google Photos museum upload (rides on `sync_google_calendar`; SSM OAuth token), **F6** `counting_rule` name (`count_distinct_rows` vs `count_distinct_clubs`). T0.12 awaits owner agreement.

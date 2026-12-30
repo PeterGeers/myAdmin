@@ -70,13 +70,19 @@ These live in the same API and are called by the event-booking UI but belong to 
   `registration_close`, `payment_deadline`, `constraints`, `product_ids`, `landing_page`,
   `event_password`, `registry_config`, `participants`, `cost`, `revenue`, `notes`.
 - **Required:** `name`, `event_type`, `start_date`, `end_date`, `linked_regio` (L34).
-- **Status vocabulary:** `VALID_STATUSES = {draft, open, closed, archived}` (create_event L32,
+- **Status vocabulary:** `VALID_STATUSES = {draft, open, closed, archived}` (create_event L35,
   update_event L40); manual transitions `draft→open`, `open→closed`, `closed→open`
   (`ALLOWED_MANUAL_TRANSITIONS`, update_event L109-113). **But live data is `published`** (167 of
   170) and code reads `published` (`get_events` L88, `get_event_public` L86, `get_order` L257/336,
   `update_event` L413, `get_events_public` L8/98) → **finding F1**.
-- **`constraints[]`:** `{key, max>0, counting_rule}`; `VALID_COUNTING_RULES =
-  {count_items_by_product, count_distinct_clubs, sum_field}` (create_event L33).
+- **`constraints[]`** (event capacity limits, enforced at order submit): each
+  `{key, label, max>0, counting_rule, product_id?, field_name?}` (`event_constraints.py` L45-48);
+  `VALID_COUNTING_RULES = {count_items_by_product, count_distinct_clubs, sum_field}` (create_event
+  L36 / update_event L108). Enforced by `submit_order` → `validate_submission` →
+  `validate_event_constraints` (counts orders in status `{submitted, locked}`; the current row is
+  excluded on resubmit). Hidden from public payloads (`get_event_public`, `get_events_public`
+  whitelist). See **finding F6** on the `counting_rule` name (`count_distinct_rows` vs
+  `count_distinct_clubs`).
 - **`registry_config` keys read:** `s3_path`, `row_label` (default `row`), `claim_mode` (default
   `first_come_first_served`; also `email_restricted`) — `event_onboard` L535-552,
   `get_event_registry` L210-230, `admin_event_claims` L151/301.
@@ -193,7 +199,7 @@ Target on the platform: module env vars, fail-fast (no default) — steering 36.
 | `order_flow` | catalog, attendee (+ labels) | **R1** |
 | `regios` | regio_all + 10 (see §3.2) | **R1–R2** (scope dimension) |
 | `linked_regio`-required types | rlv, regio_rit (`REGIO_LINKED_EVENT_TYPES`) | **R2** rule |
-| counting rules | count_items_by_product, count_distinct_clubs, sum_field | **R2** rule |
+| counting rules | count_items_by_product, count_distinct_clubs, sum_field (+ `count_distinct_rows` accepted by enforcement — F6) | **R2** rule |
 | labels (nl) | `EVENT_CATEGORY_LABELS`, `EVENT_TYPE_LABELS`, `PARTICIPATION_MODE_LABELS` | **R1** config (i18n) |
 | statuses + manual transitions | draft/open/closed/archived; draft→open, open→closed, closed→open | domain **rule (R2)** |
 | scheduler thresholds | draft→open on registration_open; open→closed on registration_close | **R2** rule |
@@ -244,7 +250,7 @@ Read-only scans (`nonprofit-deploy`, eu-west-1), 2026-12-29 (no writes):
 ### Findings (for owner review — owner decides; not decided here)
 
 - **F1 — Event status vocabulary mismatch.** `VALID_STATUSES = {draft, open, closed, archived}`
-  (create_event L32, update_event L40) but live data has **167/170 `published`**, and code reads
+  (create_event L35, update_event L40) but live data has **167/170 `published`**, and code reads
   `published` (get_events L88, get_event_public L86, get_order L257/336, update_event L413,
   get_events_public L8/98, sync_google_calendar); `open` is treated as backward-compat. Decide the
   canonical status set in Phase 1.
@@ -265,6 +271,12 @@ Read-only scans (`nonprofit-deploy`, eu-west-1), 2026-12-29 (no writes):
   **Drive** API, service account, folder "H-DCN Event Posters", `--all-published --dry-run`).
   Decide in Phase 1 whether the platform keeps this museum (and how — no Google Photos equivalent on
   the platform).
+- **F6 — `counting_rule` naming mismatch (`count_distinct_rows` vs `count_distinct_clubs`).**
+  `event_constraints.py` documents `count_distinct_rows` as the rule and `count_distinct_clubs` as a
+  backward-compat alias (L11-13, L128); but `VALID_COUNTING_RULES` in create_event (L36) /
+  update_event (L108) only allows `count_distinct_clubs` (+ `count_items_by_product`, `sum_field`).
+  So the API rejects `count_distinct_rows` even though enforcement accepts it (and it is the
+  documented canonical name). Decide the canonical name in Phase 1.
 
 ## 10. Notes
 
