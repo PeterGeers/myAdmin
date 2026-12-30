@@ -174,7 +174,7 @@ lists the capabilities that require a scope grant). A user's grant is either **a
 | `Events_CRUD` | `Events_CRUD` | `events:read`, `events:write`, `events:export`, **`events:admin`** |
 | `Events_Export` | `Events_Export` | `events:read`, `events:export` |
 | h-dcn `System_User_Management` (Toegangsbeheer) / `Webmaster` / `Tour_Commissioner` | **tenant administrator** | **`events:admin`** (the tenant-admin capability — the Members `members:admin` pattern) |
-| `National_Treasurer` / `Regional_Treasurer_*` (financial) | — | **Phase-1 decision** — no `events_financial` capability in the Members convention (fold into `events:export`/`events:write` or define one) |
+| `National_Treasurer` / `Regional_Treasurer_*` (h-dcn financial) | — | **no financial role/capability in Events (D12)** — event `cost`/`revenue` are ordinary event fields; FIN cross-module read only when the FIN module is activated (platform guidelines) |
 | `Regio_All` / `Regio_<region>` / `Regional_Chairman_*` / `Regional_Secretary_*` | — | **not a capability** — a **scope grant** on the **`region`** dimension (§3.2) |
 
 **Corrections to the earlier draft mapping** (owner review, 2026-12-29):
@@ -187,7 +187,9 @@ lists the capabilities that require a scope grant). A user's grant is either **a
 - **Tenant administrator for Events** = the **`events:admin`** capability (tenant-admin level;
   mirrors Members' `members:admin`).
 - **No `events_financial` / `events_full` capability names** — align to the Members vocabulary
-  (`events:read`, `events:write`, `events:export`, `events:admin`).
+  (`events:read`, `events:write`, `events:export`, `events:admin`); **no financial role in Events
+  (D12)** — event `cost`/`revenue` are ordinary event fields; Finance cross-module only when the
+  FIN module is activated.
 
 **Scope applies to these capabilities** — tenant h-dcn scope == **`region`** (same as Members):
 

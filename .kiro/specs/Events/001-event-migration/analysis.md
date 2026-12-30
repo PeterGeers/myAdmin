@@ -349,6 +349,11 @@ Read: `Events_Read|Events_CRUD|Events_Export|Regio_All|` regional board roles. W
 `Events_CRUD|Events_Export|National_Secretary|Regional_Secretary_*`. **Regional scoping**
 (`Regional_*` limited to their region) is the same concept as the Members `region` scope dimension.
 
+**No financial role in Events (D12):** the h-dcn `National_Treasurer` / `Regional_Treasurer_*`
+financial roles are **not carried** — event `cost`/`revenue` are ordinary event-related fields; a
+Finance (FIN) cross-module read is only possible when the **FIN module is activated** for the
+tenant, within the platform cross-module guidelines.
+
 ---
 
 ## 5. Target architecture (Events as a SAM-backed module)
@@ -441,10 +446,11 @@ reuses another plane's store). The shared-event/order question is **settled by D
 
 - **Global roles** (`Webmaster`, `System_User_Management`, `SysAdmin`) read from `cognito:groups`;
   **per-tenant** roles from the projected token entitlement (`has_capability`).
-- **Map h-dcn roles → module capabilities** (`events_read`, `events_write`, `events_financial`,
-  `events_export`, `events_full`) and **regional scope** → a tenant-configurable **scope dimension**
-  (`region`), exactly the Members `resolve_scope_access` pattern (`admin`/`Regio_All` → all;
-  `Regional_*` → subset; capability `required_for` without a grant → deny). This is Rung 2
+- **Map h-dcn roles → module roles/capabilities** per the Members convention: roles `Events_Read` /
+  `Events_CRUD` / `Events_Export` → capabilities `events:read`, `events:write`, `events:export`,
+  `events:admin` (**no `events:financial`** — D12). **Regional scope** → a tenant-configurable
+  **scope dimension** (`region`), the Members `resolve_scope_access` pattern (`Regio_All`/`*` →
+  all; `Regional_*` → subset; capability `required_for` without a grant → deny). This is Rung 2
   (declarative rule), **not** a tenant-specific service.
 - **Reuse platform audit logging, rate limiting and security middleware** — the public endpoints
   (`/events-public`, verify-password, registry) keep their throttling and become the fenced
@@ -557,7 +563,7 @@ read-only for one full event cycle** before decommissioning — **avoid cutover 
 
 The cross-module boundary is settled — section 2 (D1–D4). The five residual questions were
 closed **2026-12-29** (owner decision) as **D5–D9**, plus the scope decisions **D10** (no automated
-triggers) and **D11** (no Google Photos museum):
+triggers), **D11** (no Google Photos museum) and **D12** (no financial role in Events):
 
 - **D5 — Ticket/invoice PDFs are owned by Order/Payment.** Ticket/invoice PDFs belong to the
   Order/Payment (Webshop) module (consistent with D4); their storage medium (S3 pointer vs
@@ -587,6 +593,11 @@ triggers) and **D11** (no Google Photos museum):
   **dropped to reduce complexity**. Posters stay in **S3 only** (tenant-scoped); the
   `poster_uploaded_to_photos` field and the `/h-dcn/google-photos-oauth` SSM parameter are not
   carried.
+- **D12 — No financial role/capability in Events.** h-dcn's `National_Treasurer` /
+  `Regional_Treasurer_*` financial roles are **not carried**; there is no `events:financial`
+  capability. Event financial data (`cost`, `revenue`, `participants`) are ordinary event-related
+  fields. Cross-module Finance data is only reachable when the **FIN module is activated** for the
+  tenant, following the platform's cross-module guidelines.
 
 ---
 
