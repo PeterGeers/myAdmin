@@ -1,0 +1,196 @@
+# Design — AI Service (Phase A: unify)
+
+**Status:** Draft (stub). Companions: `requirements.md`, `tasks.md`.
+
+**Relationship to `.kiro/specs/Common/ai-model-registry/`:** that spec owns the Flask registry's
+contract and its property tests; **this spec extends it** — the registry becomes a *manifest* (data)
+loaded by both planes, and the adapter seam + SAM plane + drift fixes are added.
+
+## 1. Scope
+
+Phase A = **unify, no new runtime** (requirements R1–R7). No tenant config, no SysAdmin UI, no
+quota, no hosted gateway.
+
+| Plane | Change | Files (target) |
+| --- | --- | --- |
+| Flask backend | new `services/ai/` package (manifest loader + adapter + sanitizer re-export + usage), consumers rewired | `backend/src/services/ai/`, `backend/src/services/ai_models.json` |
+| SAM plane | extract the Members adapter to a shared module + manifest loader | `sam/shared/ai/` (`ai_models.json`, `adapter.py`, `registry.py`) — `sam/members/domain/ai_improve.py` becomes a thin re-export |
+| Docs/steering | building-block registration | `37-shared-building-blocks.md`, `Common/README.md`, FIN `fin-budget/design.md:624` |
+| Frontend | **none** | — |
+| Data/migrations | **none** | — |
+| CI/CD | no new workflow; no samconfig change; existing gates apply | — |
+
+## 2. Current state (evidence)
+
+| Copy | File | Notes |
+| --- | --- | --- |
+| Registry (Flask) | `backend/src/services/ai_model_registry.py` | 10 model entries, 5 profiles, `cost_tier∈{free,cheap,paid}`, import-time validation, `resolver` singleton |
+| Consumers (Flask) | `ai_extractor.py:58`, `image_ai_processor.py:40`, `budget_ai_service.py:46`, `ai_template_assistant.py:101`, `hybrid_pricing_optimizer.py:92`, `invoice_test_service.py:77`, `invoice_test_ai_rerun.py:84,264` | by profile name via `resolve_profile` |
+| Usage (Flask) | `ai_usage_tracker.py` | `MODEL_PRICING` hand-maintained; `ai_usage_log` table |
+| Adapter (SAM) | `sam/members/domain/ai_improve.py` | its own `FREE_MODEL_ALLOW_LIST`, `MEMBERS_AI_MODEL`, `require_env("OPENROUTER_API_KEY")`, `OPENROUTER_TIMEOUT=(3.05,22.0)`, `ImproveRequest`/`ImproveResult`; docstring already says "can extract to `sam/shared/` on a second consumer" |
+| Consumer (SAM) | `sam/members/handler/_dispatch_analytics.py:306-330`, route `routes_table_analytics.py:427-438` | `members:admin` gate |
+| Template/CI (SAM) | `sam/members/template.yaml:178-200,882-883`; `.github/workflows/deploy-sam-members.yml:123,150` | `NoEcho` `OpenRouterApiKey` + `MembersAiModel` |
+| Adapter (h-dcn) | `handler/analyze_poster/app.py` | third copy; arrives with Events migration (D14) |
+| Tests (Flask registry) | `backend/tests/...` (`Common/ai-model-registry` property tests) | must stay green |
+| Tests (SAM) | `sam/tests/test_ai_improve_adapter.py`, `test_ai_improve_upstream_502.py` | must stay green |
+
+## 3. Design decisions
+
+| ID | Decision | Why |
+| --- | --- | --- |
+| D1 | **The manifest is a JSON data file**, not Python literals; one canonical file + one mirror, **byte-identical**, enforced by a parity test | one vocabulary across planes without a cross-plane import (steering 36 rule 5) |
+| D2 | **No shared runtime between planes**: each plane has its own loader/adapter implementing the same contract | `backend/src` and `sam/` are packaged separately and must not import each other |
+| D3 | **Consumers ask for a profile, never a model id** | keeps one place to change models; enables Phase B tenant override without touching consumers |
+| D4 | **Policy is data**: `profile.allowed_models` + `profile.max_cost_tier`; validation is fail-closed **before** the key read / network call | preserves today's free-only guarantee for `template_improve`/`poster_analysis`, keeps tiered chains for FIN |
+| D5 | **Chain order preserved as-is** in Phase A; the manifest documents the real order | behaviour preservation (R7); the "free first" sentence in the FIN spec is corrected instead of reordering chains (reordering would change cost *and* reliability characteristics) |
+| D6 | **Sanitisation lives at the seam** for text inputs; the vision path and the poster path get the same pre-flight (text fields of the request sanitised; image payload validated for size/type) | today only `ai_extractor.py` calls `AISanitizer` |
+| D7 | **Usage envelope on every result**; Flask persists via `AIUsageTracker` (unchanged table), SAM emits a structured log record (no MySQL at request time) | ADR 0005/0006; OD2 decides persistence in Phase B |
+| D8 | **Phase B hook designed in, unused**: the resolver signature accepts an optional `overrides` argument (unused in Phase A, no tenant logic) | avoids a breaking change later; keeps Phase A free of tenant branching |
+
+## 4. Manifest schema (illustrative — exact chains from today's code)
+
+```json
+{
+  "version": 1,
+  "free_routers": ["openrouter/free"],
+  "models": {
+    "deepseek/deepseek-chat":            {"cost_tier": "cheap", "max_tokens": 4096, "default_timeout": 10, "supports_vision": false, "price_per_mtok": 0.685},
+    "meta-llama/llama-3.2-3b-instruct:free": {"cost_tier": "free", "max_tokens": 4096, "default_timeout": 10, "supports_vision": false, "price_per_mtok": 0.0},
+    "openrouter/free":                   {"cost_tier": "free",  "max_tokens": 4096, "default_timeout": 15, "supports_vision": true,  "price_per_mtok": 0.0}
+  },
+  "profiles": {
+    "structured_extraction": {
+      "chain": ["deepseek/deepseek-chat", "meta-llama/llama-3.2-3b-instruct:free", "..."],
+      "overrides": {"deepseek/deepseek-chat": {"max_tokens": 500}},
+      "allowed_models": ["..."],
+      "max_cost_tier": "paid"
+    },
+    "template_improve": {
+      "chain": ["openrouter/free"],
+      "allowed_models": ["openrouter/free"],
+      "max_cost_tier": "free"
+    }
+  }
+}
+```
+
+Rules: every `chain` id MUST exist in `models`; every `overrides` key MUST be in `chain`; every
+`chain` id MUST be in `allowed_models`; `cost_tier` ≤ `max_cost_tier`; `cost_tier="free"` requires
+a `:free` id or membership of `free_routers`.
+
+## 5. Adapter contract (same shape, both planes)
+
+```python
+# transport is injected: OpenRouterTransport (requests) in prod, a fake in tests
+class AIRequest:          # no entity objects — text and/or image only
+    prompt: str           # caller's prompt (system/user split built by the adapter)
+    text: str | None = None       # document text -> sanitised before prompting
+    image_b64: str | None = None  # base64 payload
+    image_mime: str | None = None
+    max_tokens: int | None = None # optional cap (<= manifest max_tokens)
+
+class AIResult:
+    ok: bool
+    content: str | dict          # JSON parsed when the profile declares json_out
+    model_used: str
+    prompt_tokens: int
+    completion_tokens: int
+    cost_estimate: float
+    error: str | None
+
+class AIAdapter:
+    def complete(self, profile: str, request: AIRequest, *, transport=None) -> AIResult: ...
+```
+
+Order inside `complete()` (same cost-guard order as h-dcn's `analyze_poster`):
+1. resolve profile (unknown → `RegistryError`); 2. iterate the chain — **validate each model against
+`allowed_models` / `max_cost_tier` first** (disallowed → typed error, no key read, no network);
+3. read the key fail-fast; 4. sanitise `text` (`AISanitizer`) + validate the image payload;
+5. build the request from the manifest entry (`timeout`, `max_tokens`, temperature); 6. call the
+transport; 7. parse (JSON inside a code fence tolerated); 8. build the usage envelope; 9. fall
+through the chain on timeout / API error / invalid response; all failed → `AIServiceError`.
+
+Error vocabulary shared with today's `ai_improve.py`: `AIConfigError`, `AIServiceError`,
+`DisallowedModelError`, plus `RegistryError` from the loader. SAM maps them in
+`sam/members/handler/error_mapping.py:33` exactly as today; Flask keeps its current handling.
+
+## 6. Per-plane layout and migration map
+
+**Flask** (`backend/src/services/ai/`):
+- `manifest.py` — load `ai_models.json`, validate at import, expose `MODELS`, `PROFILES`, `resolver`.
+- `adapter.py` — `complete()` + `OpenRouterTransport`; `sanitizer.py` re-exports `AISanitizer`.
+- `backend/src/services/ai_model_registry.py` becomes a thin re-export of `ai.manifest`
+  (`MODELS`, `PROFILES`, `resolver`, `RegistryError`, dataclasses) so imports and tests don't move.
+- `ai_usage_tracker.MODEL_PRICING` is built from the manifest (no hand-maintained dict).
+- Consumers change only their call site: `resolver.resolve_profile("x") + requests.post(...)` →
+  `complete("x", AIRequest(...))` — `ai_extractor`, `image_ai_processor`, `budget_ai_service`,
+  `ai_template_assistant`, `hybrid_pricing_optimizer`, `invoice_test_service`,
+  `invoice_test_ai_rerun`.
+
+**SAM** (`sam/shared/ai/`):
+- `ai_models.json` (mirror) + `registry.py` (loader, same validation) + `adapter.py`.
+- `sam/members/domain/ai_improve.py` shrinks to a re-export of the shared adapter
+  (`ImproveRequest`, `ImproveResult`, `OpenRouterAdapter`, `FREE_MODEL_ALLOW_LIST` derived from the
+  `template_improve` profile) — the dispatch (`_dispatch_analytics.py:306-330`) and the route are
+  untouched.
+- `OPENROUTER_API_KEY` / `MEMBERS_AI_MODEL` env names stay (no template/samconfig change).
+- The SAM layer packaging (`MembersLayer`) must include `sam/shared/ai/` (verify `ContentUri` /
+  `BuildMethod` covers it — task T3.1).
+
+**Manifest copies:** `backend/src/services/ai_models.json` and `sam/shared/ai/ai_models.json`,
+byte-identical; a parity test (`backend/tests/unit/test_ai_manifest_parity.py`) asserts equality.
+
+## 7. Testing strategy
+
+- **Registry/manifest:** the existing `Common/ai-model-registry` unit + property tests stay valid;
+  new tests for validation failures, `allowed_models`, `max_cost_tier`, the free-evidence rule.
+- **Adapter (each plane):** a fake transport asserts the payload we would send (model id from the
+  chain, timeout/max_tokens from the entry, prompt structure); fail-closed test (disallowed model or
+  unknown profile → typed error, transport never called, `OPENROUTER_API_KEY` never read); chain
+  fall-through (timeout → next model; all fail → `AIServiceError`); sanitisation rejection.
+- **Behaviour preservation:** the existing `sam/tests/test_ai_improve_adapter.py`,
+  `test_ai_improve_upstream_502.py` and the FIN extractor tests must pass **unmodified** — that is
+  the acceptance proof for R7.
+- **Parity:** manifest equality; the two `allowed_models` sets agree for shared profiles.
+- **Drift:** the free-evidence test (R4.1) and a test that `MODEL_PRICING` is derived (R3.5).
+
+## 8. Risks & mitigations
+
+| Risk | Mitigation |
+| --- | --- |
+| The `MembersLayer` build misses `sam/shared/ai/` → import error in prod | task T3.1 verifies the layer build; a smoke test imports the module from the layer path |
+| A JSON manifest breaks the registry's import-time typing/validation guarantee | the loader validates eagerly and raises `RegistryError` at import (same guarantee) |
+| A hidden hardcoded model id in a consumer or test fixture | "no model id outside the manifest" grep is a task exit-criterion **and** a test |
+| Re-tiering `google/gemini-flash-1.5` changes ledger costs (not outputs) | expected and documented; no extraction behaviour change |
+| SAM text-sanitisation port drifts from Flask's | both planes tested against the same fixture case list (a parity test on cases, not on code) |
+
+## 9. Open decisions
+
+- **OD1 — chain-order policy.** Today's code leads with cheap/paid models in 4 of 5 profiles while
+  `fin-budget/design.md:624` says free-first. Phase A **documents reality** and preserves the order;
+  whether a profile should be re-ordered (free-first) is a behaviour/cost decision for Phase B (it
+  changes reliability and cost together). Recommended: keep the order, fix the doc.
+- **OD2 — SAM usage persistence.** SAM cannot write MySQL at request time. Options: (a) structured
+  log only (Phase A default); (b) a small DynamoDB usage row in the module's own table; (c) emit to
+  the Flask plane via an API/queue. Decide in Phase B; nothing in Phase A depends on it.
+- **OD3 — `poster_analysis` profile home.** The profile is added to the manifest by the **Events**
+  spec (its consumer). Whether it is free-only (h-dcn parity → `openrouter/free`) is Events **D14**;
+  with this block it is **data** (`allowed_models`), not code.
+- **OD4 — sanitisation in SAM.** SAM has no `AISanitizer` port today. Phase A adds a minimal port
+  (length cap, control-char strip, instruction-anchor check + a rejection rule) so both planes share
+  the same pre-flight; the full Flask sanitiser stays in Flask.
+
+## 10. Rollout, CI/CD and registration
+
+- No new workflow, no samconfig parameter, no IAM change. Both planes ship through the existing
+  pipelines: Flask via the backend deploy on `test`→`main`; the SAM side via
+  `.github/workflows/deploy-sam-members.yml` (unchanged parameters; `MembersLayer` must carry
+  `sam/shared/ai/`).
+- Quality gates unchanged: per-PR CodeQL + GitGuardian; backend/pytest suites; parity + adapter tests.
+- Registration: `37-shared-building-blocks.md` row (`Planned` → `Stable` at completion) with guide
+  (this design) and reference implementations (Flask `ai_extractor.py`, SAM
+  `sam/members/domain/ai_improve.py`); `Common/README.md` link.
+- Definition of done: R1–R7 verified; grep clean; existing registry + `ai_improve` + FIN extractor
+  tests green unmodified; `fin-budget/design.md:624` corrected.
+
+

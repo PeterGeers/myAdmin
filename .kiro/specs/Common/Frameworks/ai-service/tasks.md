@@ -1,0 +1,97 @@
+# Implementation Plan — AI Service (Phase A: unify)
+
+**Status:** Draft (stub) — tasks not started.
+
+**Planes (steering 40 "all-planes"):** Flask `backend/src/**` ✅ · SAM `sam/shared/ai/**` ✅ ·
+docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phase A) · data/migrations —
+**no change** · CI/CD — existing pipelines only, no new workflow.
+
+## Phase 1 — Manifest and loaders
+
+- [ ] T1.1 Create the canonical manifest `backend/src/services/ai_models.json` from the current
+      `ai_model_registry.py` (10 model entries, 5 profiles, chains **in their current order**,
+      overrides, `allowed_models`, `max_cost_tier`, `price_per_mtok`) — design §4.
+  - [ ] Mirror it byte-identically to `sam/shared/ai/ai_models.json`.
+  - [ ] Re-tier `google/gemini-flash-1.5` per the live OpenRouter catalogue (R4.2) and record the
+        evidence (date + `GET /api/v1/models`).
+- [ ] T1.2 Flask manifest loader `backend/src/services/ai/manifest.py` — load + eager validation
+      (unknown model, duplicate, override outside chain, chain ⊄ `allowed_models`, cost_tier >
+      max_cost_tier, `free` without `:free`/router evidence), expose `MODELS`, `PROFILES`,
+      `resolver`.
+- [ ] T1.3 Make `backend/src/services/ai_model_registry.py` a thin re-export of `ai.manifest`
+      (same public names/dataclasses/exceptions) — no caller or test change.
+- [ ] T1.4 SAM loader `sam/shared/ai/registry.py` — same validation, same vocabulary, independent
+      implementation (no cross-plane import).
+- [ ] T1.5 Parity + validation tests: `backend/tests/unit/test_ai_manifest_parity.py` (copies
+      equal), loader failure cases, free-evidence rule (R4.1).
+
+## Phase 2 — Flask adapter and consumer migration
+
+- [ ] T2.1 `backend/src/services/ai/adapter.py` — `AIRequest` / `AIResult` / `AIAdapter.complete()`
+      with injected transport, fail-closed model validation before key read, chain fall-through,
+      typed errors (design §5).
+- [ ] T2.2 Re-export `AISanitizer` from `backend/src/services/ai/sanitizer.py`; apply in the adapter
+      to `request.text` before prompt construction.
+- [ ] T2.3 Migrate consumers to `complete(profile, AIRequest(...))`:
+      `ai_extractor.py`, `image_ai_processor.py`, `budget_ai_service.py`,
+      `ai_template_assistant.py`, `hybrid_pricing_optimizer.py`, `invoice_test_service.py`,
+      `invoice_test_ai_rerun.py`.
+- [ ] T2.4 Existing FIN/AI tests green **unmodified** (behaviour preservation, R7); add adapter tests
+      with a fake transport (payload/timeout/max_tokens come from the manifest entry).
+- [ ] T2.5 Exit criterion: `grep` finds no model id outside the manifest files (add as a test).
+
+## Phase 3 — SAM adapter (extract from Members)
+
+- [ ] T3.1 `sam/shared/ai/adapter.py` — same contract shape; `ai_improve`'s
+      `ImproveRequest/ImproveResult/OpenRouterAdapter`, `require_env("OPENROUTER_API_KEY")`,
+      timeout and the free-only allow-list expressed as the `template_improve` profile
+      (`allowed_models = ["openrouter/free"]`, `max_cost_tier = "free"`).
+  - [ ] Verify the `MembersLayer` packaging includes `sam/shared/ai/` (template.yaml layer
+        `ContentUri`/`BuildMethod`); add a smoke test importing it from the layer path.
+- [ ] T3.2 `sam/members/domain/ai_improve.py` becomes a thin re-export — the route
+      (`routes_table_analytics.py:427-438`), dispatch (`_dispatch_analytics.py:306-330`) and
+      `error_mapping.py:33` are unchanged.
+- [ ] T3.3 Existing `sam/tests/test_ai_improve_adapter.py` + `test_ai_improve_upstream_502.py` pass
+      **unmodified**.
+- [ ] T3.4 Minimal SAM text sanitiser port (OD4) + shared fixture case-list parity test with Flask.
+- [ ] T3.5 No template / samconfig / env-var change: confirm `OPENROUTER_API_KEY` and
+      `MEMBERS_AI_MODEL` wiring untouched (`sam/members/template.yaml:882-883`).
+
+## Phase 4 — One usage envelope
+
+- [ ] T4.1 `AIResult` carries `prompt_tokens`, `completion_tokens`, `cost_estimate` on every call
+      (success and failure) in both planes.
+- [ ] T4.2 Derive `ai_usage_tracker.MODEL_PRICING` from the manifest (delete the hand-maintained
+      dict); keep the "logging never fails the caller" behaviour.
+- [ ] T4.3 SAM emits a structured `ai_usage` log record with the same envelope; **no** MySQL write
+      (OD2 left open for Phase B).
+
+## Phase 5 — Drift fixes, docs and registration
+
+- [ ] T5.1 Correct `.kiro/specs/FIN/fin-budget/design.md:624` ("free first, then cheap, then paid")
+      to the real per-profile order, cross-referencing this spec.
+- [ ] T5.2 Fix `ai_usage_tracker.py:34` / manifest pricing for `google/gemini-flash-1.5`.
+- [ ] T5.3 Document the sanitisation gap and its fix (vision path + poster path) — record it in the
+      Events `inventory.md` §9 findings if it belongs there.
+- [ ] T5.4 Register the building block in `.kiro/steering/37-shared-building-blocks.md` (`Planned` →
+      `Stable` on completion; guide + reference impls); add the `.kiro/specs/Common/README.md` row.
+- [ ] T5.5 State the relationship to `Common/ai-model-registry` in that spec's README/notes (this
+      spec extends it; its tests remain authoritative for the Flask registry contract).
+
+## Phase 6 — Verification and CI/CD (steering 43)
+
+- [ ] T6.1 Run the full backend + SAM test suites; record that registry, `ai_improve` and FIN
+      extractor tests pass unmodified.
+- [ ] T6.2 Confirm the CI/CD surface: no new workflow, no samconfig parameter, no IAM change;
+      per-PR CodeQL + GitGuardian gates apply; Flask ships on `test`→`main` via the existing backend
+      deploy; the SAM change ships through `.github/workflows/deploy-sam-members.yml` unchanged.
+- [ ] T6.3 Promote `test`→`main` as the production-release gate; no migration, no cutover, no notice
+      (behaviour-preserving refactor).
+
+## Open decisions (to settle before/while implementing)
+
+- OD1 chain order (keep + fix doc) — design §9.
+- OD2 SAM usage persistence — Phase B.
+- OD3 `poster_analysis` profile added by the Events spec (D14) — this spec only provides the seam.
+- OD4 minimal SAM sanitiser port — in Phase A per design §9.
+
