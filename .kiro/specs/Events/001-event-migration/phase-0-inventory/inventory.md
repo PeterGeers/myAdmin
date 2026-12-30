@@ -325,6 +325,13 @@ Read-only scans (`nonprofit-deploy`, eu-west-1), 2026-12-29 (no writes):
   update_event (L108) only allows `count_distinct_clubs` (+ `count_items_by_product`, `sum_field`).
   So the API rejects `count_distinct_rows` even though enforcement accepts it (and it is the
   documented canonical name). Decide the canonical name in Phase 1.
+- **F7 — Event fields/enums live only in the frontend; the backend does not validate the enums.**
+  `frontend/src/config/eventFields/` (`EVENT_FIELDS` + `eventTypes.ts`) is the authoritative field
+  and enum definition (~42 field defs in 7 groups; enums via `enumOptions`: `event_type`,
+  `event_category`, `participation`, `linked_regio`, `order_flow`, `status` = `draft/published/
+  archived`). The backend only requires `event_type` present — `event_category` / `participation` /
+  `order_flow` / `linked_regio` are enforced only by the frontend `<select>`; `eventTypes.ts` is a
+  TS constant (not tenant config). Target: the Members field-config pattern (analysis §9.1).
 
 ## 10. Notes
 

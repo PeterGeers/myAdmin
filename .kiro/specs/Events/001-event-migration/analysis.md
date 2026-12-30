@@ -483,6 +483,32 @@ Move h-dcn's hardcoded constants into the platform's **tenant parameters / `conf
 Everything tenant-varying is **data**, authored by the module, resolved at runtime — no per-tenant
 code branch (steering 38).
 
+### 9.1 Field & enum management — standardize on the Members field-config pattern
+
+The h-dcn `frontend/src/config/eventFields/` registry (fields + `eventTypes.ts` enums) is a frontend
+TypeScript constant and the **backend does not validate the enums**. Do NOT port that — follow the
+proven Members **"fixed ⊕ variable"** field config (steering 38) and copy its **shape** into
+`sam/events/domain/` (rule of three — no `sam/shared` library until a third module (Webshop) needs
+it; keep the shapes module-neutral so extraction is mechanical):
+
+- **fixed base registry** (`fixed_fields.py` analogue) — canonical `snake_case` keys, `{nl,en}`
+  labels, `FieldType`, `EnumOption`, `FieldFormat`; the Events base fields from the `EVENT_FIELDS`
+  groups (core/dates/config/financial/landing_page/booking/metadata).
+- **per-tenant overlay ⊕ resolver** (`_field_models.py` / `field_resolver.py`) — the overlay may add
+  variable fields and override presentation (label/visible/order/required-for-optional) but never
+  weaken a platform invariant (`OverlayError`, fail fast).
+- **catalog-first + drift test** (`attribute_catalog.py`) — derived from the registries, never a
+  second hand-maintained list.
+- **config rows + Change-Op authoring** (`config#fields` via the module's own typed path, ADR 0009;
+  first-class, versioned, observable; one save → one re-projection; never projected from MySQL).
+- **i18n** — labels are per-language values stored in config (runtime); enum `value` is
+  language-neutral; shipped locale files seed only.
+- **enums = tenant config** — `eventTypes.ts` (categories/types, participation, order_flow, regios)
+  becomes tenant-configurable options with a base seed (like Members' open `gender`/`status` enums).
+- **scope dimension** — `region` is the tenant's `ScopeDimension`, not part of `config#fields`.
+- **domain validates, React renders** — the Lambda is authoritative (also fixes the enum-validation
+  gap and F1).
+
 ---
 
 ## 10. Phased plan (each phase independently deployable)
