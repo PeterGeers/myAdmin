@@ -151,6 +151,11 @@ Error vocabulary shared with today's `ai_improve.py`: `AIConfigError`, `AIServic
   `complete("x", AIRequest(...))` — `ai_extractor`, `image_ai_processor`, `budget_ai_service`,
   `ai_template_assistant`, `hybrid_pricing_optimizer`, `invoice_test_service`,
   `invoice_test_ai_rerun`.
+  - Indirect callers need no change: `pdf_ai_extraction.py` and `pdf_processor.py` go through
+    `AIExtractor`; `pdf_parsing_strategies.process_image` goes through `ImageAIProcessor`.
+  - **Exception — not a completion consumer:** `routes/sysadmin_health.py:200-250`
+    (`check_openrouter_health`, `GET /api/v1/models`) is a key-liveness probe; it stays a direct
+    probe or uses an adapter `list_models()` helper and never picks a model (task T2.6).
 
 **SAM** (`sam/shared/ai/`):
 - `ai_models.json` (mirror) + `registry.py` (loader, same validation) + `adapter.py`.

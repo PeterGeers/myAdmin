@@ -42,6 +42,9 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
 - [ ] T2.4 Existing FIN/AI tests green **unmodified** (behaviour preservation, R7); add adapter tests
       with a fake transport (payload/timeout/max_tokens come from the manifest entry).
 - [ ] T2.5 Exit criterion: `grep` finds no model id outside the manifest files (add as a test).
+- [ ] T2.6 Sysadmin OpenRouter health probe (`routes/sysadmin_health.py:200-250`): keep it as a
+      direct `GET /api/v1/models` probe (documented exception) or expose `adapter.list_models()`;
+      add a test that it never reads/selects a manifest model id.
 
 ## Phase 3 — SAM adapter (extract from Members)
 

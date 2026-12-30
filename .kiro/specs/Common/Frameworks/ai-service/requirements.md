@@ -114,6 +114,9 @@ that I never build an OpenRouter request, choose a model, or handle raw errors m
    "no PII in the prompt" stays a structural property, not a convention.
 6. ALL existing consumers SHALL call the adapter by profile name: the 5 FIN consumers + invoice-test
    tools (Flask) and `sam/members/domain/ai_improve.py` (SAM). No consumer SHALL contain a model id.
+   The sysadmin OpenRouter **health probe** (`routes/sysadmin_health.py:200-250`, `GET /api/v1/models`)
+   is **not** a completion consumer — it stays a direct probe or calls an adapter `list_models()`
+   helper; it never selects a model.
 7. THE Flask and SAM adapters SHALL implement the same contract shape and error vocabulary
    (documented side by side in design §5); they SHALL NOT import each other.
 
