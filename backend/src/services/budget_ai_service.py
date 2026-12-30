@@ -14,6 +14,7 @@ from typing import Any
 
 import requests
 
+from services.ai.adapter import AIAdapter, AIRequest
 from services.ai_model_registry import RegistryError, resolver
 from services.ai_usage_tracker import AIUsageTracker
 
@@ -81,61 +82,42 @@ class BudgetAIService:
         except RegistryError as e:
             return {"success": False, "error": f"AI service unavailable: {e}"}
 
-        for model in chain:
-            try:
-                # Use the stricter of model timeout and caller-specified override
-                effective_timeout = model.timeout
-                if timeout_override is not None:
-                    effective_timeout = min(model.timeout, timeout_override)
+        result = AIAdapter(
+            transport=requests, api_key=self.api_key, base_url=self.api_url
+        ).complete(
+            "text_generation",
+            AIRequest(
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                temperature=None,
+                max_tokens=max_tokens_override,
+                timeout_override=timeout_override,
+            ),
+            chain=chain,
+        )
 
-                response = requests.post(
-                    self.api_url,
-                    json={
-                        "model": model.model_id,
-                        "max_tokens": max_tokens_override or model.max_tokens,
-                        "messages": [
-                            {"role": "system", "content": system_prompt},
-                            {"role": "user", "content": user_prompt},
-                        ],
-                    },
-                    headers={
-                        "Authorization": f"Bearer {self.api_key}",
-                        "Content-Type": "application/json",
-                    },
-                    timeout=effective_timeout,
-                )
-                if response.status_code == 200:
-                    data = response.json()
-                    content = (
-                        data.get("choices", [{}])[0]
-                        .get("message", {})
-                        .get("content", "")
-                    )
-                    tokens_used = data.get("usage", {}).get("total_tokens", 0)
+        if not result.ok:
+            return {
+                "success": False,
+                "error": "AI service unavailable: all models failed",
+            }
 
-                    # Track usage with the successful model
-                    if self.usage_tracker:
-                        self.usage_tracker.log_ai_request(
-                            administration=administration,
-                            template_type="budget",
-                            tokens_used=tokens_used,
-                            model_used=model.model_id,
-                        )
+        if self.usage_tracker:
+            self.usage_tracker.log_ai_request(
+                administration=administration,
+                template_type="budget",
+                tokens_used=result.total_tokens,
+                model_used=result.model_used,
+            )
 
-                    return {
-                        "success": True,
-                        "content": content,
-                        "model_used": model.model_id,
-                        "tokens_used": tokens_used,
-                    }
-            except requests.exceptions.Timeout:
-                logger.warning(f"Budget AI: timeout for model {model.model_id}")
-                continue
-            except Exception as e:
-                logger.warning(f"Budget AI: error for model {model.model_id}: {e}")
-                continue
-
-        return {"success": False, "error": "AI service unavailable: all models failed"}
+        return {
+            "success": True,
+            "content": result.content,
+            "model_used": result.model_used,
+            "tokens_used": result.total_tokens,
+        }
 
     # ------------------------------------------------------------------
     # AI Feature stubs (implemented in tasks 14.2–14.5)

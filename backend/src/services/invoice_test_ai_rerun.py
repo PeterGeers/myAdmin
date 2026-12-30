@@ -13,6 +13,7 @@ Provides:
 import time
 from decimal import Decimal
 
+from services.ai.adapter import AIAdapter, AIRequest
 from services.ai_model_registry import RegistryError, resolver
 
 # The standard extraction prompt template
@@ -225,7 +226,6 @@ def _call_ai_with_custom_prompt(
     Raises:
         RuntimeError: If all models fail to produce a response at all.
     """
-    import json
 
     import requests as req
 
@@ -263,115 +263,38 @@ Return ONLY valid JSON in this exact format:
     # Resolve the fallback chain from the registry
     chain = resolver.resolve_profile("structured_extraction")
 
-    model_failures = []
+    result = AIAdapter(
+        transport=req, api_key=ai.api_key, base_url=ai.base_url
+    ).complete(
+        "structured_extraction",
+        AIRequest(
+            messages=messages,
+            temperature=0.1,
+            json_out=True,
+            response_validator=sanitizer.validate_response,
+        ),
+        chain=chain,
+    )
 
-    for model in chain:
-        try:
-            print(f"Custom prompt re-run: trying {model.model_id}...")
-            response = req.post(
-                ai.base_url,
-                headers={
-                    "Authorization": f"Bearer {ai.api_key}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": model.model_id,
-                    "messages": messages,
-                    "temperature": 0.1,
-                    "max_tokens": model.max_tokens,
-                },
-                timeout=model.timeout,
-            )
+    if not result.ok:
+        print("Custom prompt re-run: all AI models failed")
+        return {"error": "AI extraction failed: invalid response format"}
 
-            if response.status_code == 200:
-                result = response.json()
-                content = result["choices"][0]["message"]["content"].strip()
-                usage = result.get("usage", {})
-
-                # Strip markdown code block if present
-                if content.startswith("```json"):
-                    content = content.replace("```json", "").replace("```", "").strip()
-
-                try:
-                    data = json.loads(content)
-
-                    # Validate AI response structure and types
-                    if not sanitizer.validate_response(data):
-                        model_failures.append(
-                            {
-                                "model": model.model_id,
-                                "failure_reason": "invalid_response_format",
-                                "details": "Response failed field/type validation",
-                            }
-                        )
-                        print(
-                            f"Custom prompt re-run: {model.model_id} response failed validation, discarding"
-                        )
-                        continue
-
-                    print(f"Custom prompt re-run: success with {model.model_id}")
-                    return {
-                        "date": ai._validate_date(data.get("date")),
-                        "total_amount": round(float(data.get("total_amount", 0)), 2),
-                        "vat_amount": round(float(data.get("vat_amount", 0)), 2),
-                        "description": str(data.get("description", "")),
-                        "vendor": str(data.get("vendor", vendor_hint or "Unknown")),
-                        "_usage": {
-                            "prompt_tokens": usage.get("prompt_tokens", 0),
-                            "completion_tokens": usage.get("completion_tokens", 0),
-                            "total_tokens": usage.get("total_tokens", 0),
-                            "model": model.model_id,
-                        },
-                    }
-                except json.JSONDecodeError:
-                    model_failures.append(
-                        {
-                            "model": model.model_id,
-                            "failure_reason": "invalid_response",
-                            "details": f"Invalid JSON response: {content[:200]}",
-                        }
-                    )
-                    print(
-                        f"Custom prompt re-run: {model.model_id} returned invalid JSON"
-                    )
-                    continue
-            else:
-                model_failures.append(
-                    {
-                        "model": model.model_id,
-                        "failure_reason": "api_error",
-                        "details": f"HTTP {response.status_code}: {response.text[:200]}",
-                    }
-                )
-                print(
-                    f"Custom prompt re-run: {model.model_id} API error {response.status_code}"
-                )
-                continue
-
-        except req.exceptions.Timeout:
-            model_failures.append(
-                {
-                    "model": model.model_id,
-                    "failure_reason": "timeout",
-                    "details": f"No response within {model.timeout} seconds",
-                }
-            )
-            print(f"Custom prompt re-run: {model.model_id} timeout")
-            continue
-        except Exception as e:
-            model_failures.append(
-                {
-                    "model": model.model_id,
-                    "failure_reason": "api_error",
-                    "details": str(e),
-                }
-            )
-            print(f"Custom prompt re-run: {model.model_id} error: {e}")
-            continue
-
-    # All models failed — return validation failure error
-    print("Custom prompt re-run: all AI models failed")
-    return {"error": "AI extraction failed: invalid response format"}
+    data = result.content
+    print(f"Custom prompt re-run: success with {result.model_used}")
+    return {
+        "date": ai._validate_date(data.get("date")),
+        "total_amount": round(float(data.get("total_amount", 0)), 2),
+        "vat_amount": round(float(data.get("vat_amount", 0)), 2),
+        "description": str(data.get("description", "")),
+        "vendor": str(data.get("vendor", vendor_hint or "Unknown")),
+        "_usage": {
+            "prompt_tokens": result.prompt_tokens,
+            "completion_tokens": result.completion_tokens,
+            "total_tokens": result.total_tokens,
+            "model": result.model_used,
+        },
+    }
 
 
 def get_vendor_history(folder_name: str, administration: str | None = None) -> list:

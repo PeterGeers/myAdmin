@@ -8,6 +8,7 @@ import requests
 
 from business_pricing_model import BusinessPricingModel
 from database import DatabaseManager
+from services.ai.adapter import AIAdapter, AIRequest
 from services.ai_model_registry import RegistryError, resolver
 from services.ai_usage_tracker import AIUsageTracker
 
@@ -89,69 +90,38 @@ Generate 30 days from today. Use historical ADR as reference for all variance ca
 """
 
         try:
-            chain = resolver.resolve_profile("recommendation")
+            result = AIAdapter(
+                resolver=resolver,
+                transport=requests,
+                api_key=self.api_key,
+                base_url=self.base_url,
+            ).complete(
+                "recommendation",
+                AIRequest(
+                    messages=[{"role": "user", "content": prompt}],
+                    temperature=0.3,
+                    json_out=True,
+                ),
+            )
         except RegistryError as e:
             print(f"Registry error: {e}", flush=True)
             return None
 
-        for model in chain:
-            try:
-                response = requests.post(
-                    self.base_url,
-                    headers={
-                        "Authorization": f"Bearer {self.api_key}",
-                        "Content-Type": "application/json",
-                    },
-                    json={
-                        "model": model.model_id,
-                        "messages": [{"role": "user", "content": prompt}],
-                        "temperature": 0.3,
-                        "max_tokens": model.max_tokens,
-                    },
-                    timeout=model.timeout,
-                )
+        if not result.ok:
+            return None
 
-                if response.status_code == 200:
-                    result = response.json()
-                    content = result["choices"][0]["message"]["content"].strip()
+        print(f"AI insights generated using {result.model_used}")
 
-                    # Capture token usage
-                    usage = result.get("usage", {})
-                    tokens_used = usage.get("total_tokens", 0)
-                    if tokens_used == 0:
-                        tokens_used = usage.get("prompt_tokens", 0) + usage.get(
-                            "completion_tokens", 0
-                        )
+        # Log AI usage
+        if self.usage_tracker and self.tenant and result.total_tokens > 0:
+            self.usage_tracker.log_ai_request(
+                administration=self.tenant,
+                template_type="pricing_recommendation",
+                tokens_used=result.total_tokens,
+                model_used=result.model_used,
+            )
 
-                    if content.startswith("```json"):
-                        content = (
-                            content.replace("```json", "").replace("```", "").strip()
-                        )
-
-                    try:
-                        insights = json.loads(content)
-                        print(f"AI insights generated using {model.model_id}")
-
-                        # Log AI usage
-                        if self.usage_tracker and self.tenant and tokens_used > 0:
-                            self.usage_tracker.log_ai_request(
-                                administration=self.tenant,
-                                template_type="pricing_recommendation",
-                                tokens_used=tokens_used,
-                                model_used=model.model_id,
-                            )
-
-                        return insights
-                    except json.JSONDecodeError as e:
-                        print(f"{model.model_id} JSON parse error: {e}")
-                        print(f"Raw content: {content[:500]}...")
-                        continue
-
-            except (requests.exceptions.Timeout, Exception) as e:
-                print(f"{model.model_id} request failed: {e}")
-                continue
-
-        return None
+        return result.content
 
     def _calculate_historical_rates(self, listing, historical_data):
         """Calculate actual historical nightly rates by period"""

@@ -1,9 +1,9 @@
-import json
 import os
 from datetime import datetime
 
 import requests
 
+from services.ai.adapter import AIAdapter, AIRequest
 from services.ai_model_registry import RegistryError, resolver
 from services.ai_sanitizer import AISanitizer
 
@@ -53,92 +53,44 @@ class AIExtractor:
             print("No API key available, skipping AI extraction")
             return self._fallback_data(vendor_hint)
 
-        # Resolve the structured_extraction profile from the registry
         try:
-            chain = resolver.resolve_profile("structured_extraction")
+            result = AIAdapter(
+                resolver=resolver,
+                transport=requests,
+                api_key=self.api_key,
+                base_url=self.base_url,
+            ).complete(
+                "structured_extraction",
+                AIRequest(
+                    messages=messages,
+                    temperature=0.1,
+                    json_out=True,
+                    response_validator=self.sanitizer.validate_response,
+                ),
+            )
         except RegistryError as e:
             print(f"Registry error: {e}")
             return {"error": f"Registry unavailable: {e}"}
 
-        for model in chain:
-            try:
-                print(f"Trying model: {model.model_id}...")
-                response = requests.post(
-                    self.base_url,
-                    headers={
-                        "Authorization": f"Bearer {self.api_key}",
-                        "Content-Type": "application/json",
-                    },
-                    json={
-                        "model": model.model_id,
-                        "messages": messages,
-                        "temperature": 0.1,
-                        "max_tokens": model.max_tokens,
-                    },
-                    timeout=model.timeout,
-                )
+        if not result.ok:
+            print("All AI models failed to produce valid response")
+            return {"error": "AI extraction failed: invalid response format"}
 
-                if response.status_code == 200:
-                    result = response.json()
-                    content = result["choices"][0]["message"]["content"].strip()
-
-                    # Capture actual token usage from API response
-                    usage = result.get("usage", {})
-
-                    # Extract JSON from response
-                    if content.startswith("```json"):
-                        content = (
-                            content.replace("```json", "").replace("```", "").strip()
-                        )
-
-                    try:
-                        data = json.loads(content)
-
-                        # Validate AI response structure and types
-                        if not self.sanitizer.validate_response(data):
-                            print(
-                                f"{model.model_id} returned invalid response format, discarding"
-                            )
-                            continue  # Try next model
-
-                        # Validate and clean data
-                        print(f"Successfully extracted data using {model.model_id}")
-                        return {
-                            "date": self._validate_date(data.get("date")),
-                            "total_amount": round(
-                                float(data.get("total_amount", 0)), 2
-                            ),
-                            "vat_amount": round(float(data.get("vat_amount", 0)), 2),
-                            "description": str(data.get("description", "")),
-                            "vendor": str(data.get("vendor", vendor_hint or "Unknown")),
-                            "_usage": {
-                                "prompt_tokens": usage.get("prompt_tokens", 0),
-                                "completion_tokens": usage.get("completion_tokens", 0),
-                                "total_tokens": usage.get("total_tokens", 0),
-                                "model": model.model_id,
-                            },
-                        }
-                    except json.JSONDecodeError:
-                        print(f"{model.model_id} returned invalid JSON: {content}")
-                        continue  # Try next model
-                else:
-                    print(
-                        f"{model.model_id} API error: {response.status_code} - {response.text}"
-                    )
-                    continue  # Try next model
-
-            except requests.exceptions.Timeout:
-                print(
-                    f"{model.model_id} timeout after {model.timeout} seconds, trying next model"
-                )
-                continue
-            except Exception as e:
-                print(f"{model.model_id} error: {e}, trying next model")
-                continue
-
-        # All models failed — return validation failure error
-        print("All AI models failed to produce valid response")
-        return {"error": "AI extraction failed: invalid response format"}
+        data = result.content
+        print(f"Successfully extracted data using {result.model_used}")
+        return {
+            "date": self._validate_date(data.get("date")),
+            "total_amount": round(float(data.get("total_amount", 0)), 2),
+            "vat_amount": round(float(data.get("vat_amount", 0)), 2),
+            "description": str(data.get("description", "")),
+            "vendor": str(data.get("vendor", vendor_hint or "Unknown")),
+            "_usage": {
+                "prompt_tokens": result.prompt_tokens,
+                "completion_tokens": result.completion_tokens,
+                "total_tokens": result.total_tokens,
+                "model": result.model_used,
+            },
+        }
 
     def _validate_date(self, date_str):
         """Validate and format date"""
