@@ -30,7 +30,6 @@
 | DELETE | `/admin/events/{event_id}/claims/{row_id}` | `handler/admin_event_claims` | ADMIN_ROLES `{Products_CRUD, Regio_All, System_CRUD}` |
 | GET | `/presmeet/clubs` | `handler/get_club_registry` | `events_read` |
 | POST | `/presmeet/clubs/assign` | `handler/assign_club` | `events_read` |
-| POST | `/analyze-poster` | `handler/analyze_poster` | **NO auth** — public poster-analysis endpoint (OpenRouter) |
 | POST | `/sync-google-calendar` | `handler/sync_google_calendar` | admin-only / internal invocation (called by update/delete event) |
 
 ### 1.2 Public / fenced (Events-owned)
@@ -43,6 +42,7 @@
 | GET | `/events/{event_id}/registry` | `handler/get_event_registry` | session token (`X-Session-Token`) OR member `allowed_events` OR admin role |
 | POST | `/events/{event_id}/onboard` | `handler/event_onboard` | public (closed-community registration) |
 | POST | `/events/{event_id}/registry-logo` | `handler/upload_registry_logo` | member own registry row OR `{Products_CRUD, Webshop_Management}` |
+| POST | `/analyze-poster` | `handler/analyze_poster` | public — **NO auth** (OpenRouter poster analysis) |
 
 ### 1.3 Booking / Order-Payment routes (Order/Payment (Webshop)-owned — referenced by the event flows)
 
@@ -92,6 +92,12 @@ These live in the same API and are called by the event-booking UI but belong to 
 - **Set by other handlers:** `updated_at`, `status_changed_at`, `status_changed_by` (scheduler /
   update_event), `google_calendar_event_id` (Google Calendar sync), `poster_uploaded_to_photos`
   (Google Photos upload dedupe marker — `sync_google_calendar` L546-554; **not carried — D11**).
+- **`registry_claims`** (claims storage): a **map on the event record** —
+  `row_id → {member_id, email, name, claimed_at}` — written atomically (`event_onboard` L251-261,
+  `admin_event_claims` L408-421: `SET registry_claims.#row = :claim` with `attribute_not_exists`).
+  **D3/§6.1 design change:** the target moves claims to `event#<event_id>#claim#<row_id>`.
+- **`description`** — on the record (set via `update_event` `updatable_fields`, used in the
+  calendar-sync payload); **not** in `create_event`'s allowed list.
 - **Clone** (`create_event` `_handle_clone` L296-332): `POST /events` with `clone_from` copies
   `event_type`, `product_ids`, `constraints`, `location`; new event `draft`, dates cleared.
 
@@ -116,6 +122,7 @@ Orders.registry_row_id     → registry row (registry_config.s3_path JSON)
 Payments.order_id          → Orders.order_id
 Members.allowed_events[]   → Events.event_id  (D2 → becomes Events-owned access grant)
 event.registry_config.s3_path → S3 registry file (invitee_registry.json)
+event.registry_claims[row_id] → {member_id, email, name, claimed_at}   (current claims storage)
 ```
 
 ## 3. Roles → capabilities + regional scope (R3)
@@ -143,6 +150,9 @@ event.registry_config.s3_path → S3 registry file (invitee_registry.json)
 
 Region values (`eventTypes.ts`): `regio_all`, Noord-Holland, Zuid-Holland, Friesland, Utrecht, Oost,
 Limburg, Groningen/Drenthe, Brabant/Zeeland, Duitsland, Overig.
+
+`regio_all` is the **wildcard** (`*` = `Regio_All`) — not a `ScopeDimension.values` entry; the 10
+named regions are the dimension values.
 
 Event-level regional scoping: `linked_regio` on the event; only `rlv` / `regio_rit` require it
 (`REGIO_LINKED_EVENT_TYPES`).
@@ -201,7 +211,7 @@ lists the capabilities that require a scope grant). A user's grant is either **a
 
 ## 4. Integrations (R4)
 
-Integrations that **touch** the h-dcn Events app, with their **owner** (D1–D11). A row owned by
+Integrations that **touch** the h-dcn Events app, with their **owner** (D1–D13). A row owned by
 another module (Order/Payment · Webshop · Members) or marked OUT OF SCOPE is **not part of the
 Events migration** — it is listed only so the boundary is visible.
 

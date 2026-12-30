@@ -62,11 +62,13 @@ decision clears.
 Migrate the **Events administration** of the h-dcn workspace to the myAdmin **SAM plane** as a
 multi-tenant **`events` module**, on the myAdmin platform tooling, without a big-bang rewrite.
 
-- **In scope:** event CRUD (create/read/list/update/delete/clone), event configuration (products,
-  password, register settings), the operational **Event Dashboard** (registration progress, payment
-  overview, reports/CSV, preparation PDFs), booking lock/unlock, manual payment registration,
+- **In scope:** event CRUD (create/read/list/update/delete/clone), event configuration (password,
+  register settings, the `product_ids` **reference** to the Webshop catalog), the operational
+  **Event Dashboard** (registration progress, payment overview, reports/CSV, preparation PDFs),
   **claim management** (registry), access management per event, and the **public** event surface
-  (public list, public page, verify-password session).
+  (public list, public page, verify-password session). **Not Events-owned:** `booking lock/unlock`
+  and `manual payment registration` are **Order/Payment (Webshop) actions** surfaced on the event
+  dashboard via that module's API (D4) — Events reads, does not own.
 - **Boundary (decided up front — see §2):** events **share a stack and data** with **Members**
   (event access via `allowed_events`) and **Webshop** (products, orders, Mollie payments). This
   migration covers the **Events-owned** domain; the Members and Webshop modules own theirs. The
@@ -138,8 +140,9 @@ record.
 **Rationale.** Keeps one writer per aggregate; access is an Events concern; the Members module stays
 the authority on *who the principals are*.
 
-**Consequences.** Access management per event is an Events-domain write (`PUT`/`DELETE` of an access
-grant). The principal id comes from the Members directory (read via its API / the tenant-scoped
+**Consequences.** Access management per event is an Events-domain write (today `GET`/`POST`
+`/admin/events/{event_id}/access` — `manage_event_access`; the target API shape is settled in Phase
+1). The principal id comes from the Members directory (read via its API / the tenant-scoped
 principal list).
 
 ### D3 — Registry claims are **Events-owned**
@@ -295,17 +298,20 @@ Source: `/home/peter/projects/h-dcn` (`backend/`, `frontend/src/modules/events`,
   `sqs-analysis.md` (`h-dcn-EventStatusSchedulerFunctionScheduleRule`).
 - **Integrations:** **Mollie** (online payment via `mollie_webhook`), **S3**
   (`h-dcn-data-506221081911`, `events/*` posters/logos/registry files), **Google Calendar**
-  (`sync_google_calendar`). The same Lambda also uploads posters to **Google Photos** (museum) —
-  **out of scope, D11**. In the target, the Calendar sync is an **optional function** the tenant
-  administrator activates — with its parameters (D13).
+  (`sync_google_calendar`), **OpenRouter** (`analyze_poster`, `POST /analyze-poster` — **public, no
+  auth**). The same Lambda also uploads posters to **Google Photos** (museum) — **out of scope,
+  D11**. In the target, the Calendar sync is an **optional function** the tenant administrator
+  activates — with its parameters (D13).
 
 ### 4.2 Data (h-dcn DynamoDB tables — nonprofit account 506221081911, eu-west-1)
+
+Table names are the actual h-dcn names (`Producten`; `Products` in prose = that table).
 
 | Table | Key | Role for Events |
 | --- | --- | --- |
 | `Events` | `event_id` (S) | the event records (**owned by Events**) |
 | `Orders` | `order_id` (S) (+ GSI `event-member-index`: PK `source_id`, SK `member_id`) | bookings; `source_id = <event_id>` or `"webshop"` (**owned by Webshop**, per D1) |
-| `Products` | `product_id` (S) | event-linked products (**owned by Webshop**) |
+| `Producten` | `product_id` (S) | event-linked products (**owned by Webshop**) |
 | `Members` | `member_id` (S) | event **access** via `allowed_events[]` and the principal list (**owned by Members**) |
 | `Payments` | `payment_id` (S) | Mollie/manual payments (**owned by the Order/Payment aggregate**, per D4) |
 
@@ -316,14 +322,19 @@ Source: `/home/peter/projects/h-dcn` (`backend/`, `frontend/src/modules/events`,
 
 ### 4.3 Event record (from `create_event`)
 
-Generated `event_id` (uuid4); `status ∈ {draft, open, closed, archived}` (create forces `draft`);
+Generated `event_id` (uuid4); `status ∈ {draft, open, closed, archived}` (create forces `draft`) —
+**but live data is `published` (167/170) and code reads `published` (inventory F1)**;
 `created_at`/`created_by`. Copied allowed fields:
 `name`, `event_type`, `event_category`, `participation`, `linked_regio`, `location`, `slug`,
 `poster_url`, `start_date`, `end_date`, `registration_open`, `registration_close`,
 `payment_deadline`, `constraints`, `product_ids`, `landing_page`, `event_password` (bcrypt hash,
 ≥4 chars), `registry_config`, `participants`, `cost`, `revenue`, `notes`. Required: `name`,
 `event_type`, `start_date`, `end_date`, `linked_regio`. h-dcn shows a **single-`event_id` table with
-no tenant key and no GSI** (tables are managed outside CFN).
+no tenant key and no GSI** (tables are managed outside CFN). `description` exists on the record too
+(set via `update_event`'s `updatable_fields`; **not** in `create_event`'s allowed list). **Claims
+storage:** a `registry_claims` **map on the event** (`row_id → {member_id, email, name, claimed_at}`,
+atomic conditional write — `event_onboard` L251-261) — D3/§6.1 moves it to
+`event#<event_id>#claim#<row_id>`.
 
 **Taxonomy (hardcoded, in `frontend/src/config/eventFields/eventTypes.ts` — the tenant-specific part
 to move up the ladder):** categories `vergadering|rally|rit|overig` → types (`presmeet, alv, rlv,
@@ -334,12 +345,20 @@ only `rlv`/`regio_rit` require `linked_regio`.
 
 ### 4.4 Route surface (admin + public) — the union to preserve
 
-Auth'd admin (post/get/put/delete on `/events`, `/events/{event_id}`, clone,
-`/admin/events/{id}/access`, lock/unlock, dashboard/reports/PDF, claims). Public / fenced
-(steering 44): `GET /events-public`, `GET /events/public/{slug}`,
-`POST /events/{event_id}/verify-password` (throttled 10/10), `GET /events/{event_id}/registry`
+Auth'd admin: `POST /events` (also **clone** via body `clone_from`), `GET /events`,
+`GET`/`PUT`/`DELETE` `/events/{event_id}`, `GET`/`POST` `/admin/events/{event_id}/access`,
+`GET /admin/events/{event_id}/dashboard`, `GET /admin/events/{event_id}/export-csv`,
+`GET /admin/events/{event_id}/preparation-pdf`, `GET` + `POST`/`DELETE`
+`/admin/events/{event_id}/claims[/{row_id}]`, `GET /presmeet/clubs`, `POST /presmeet/clubs/assign`,
+`POST /sync-google-calendar`. Booking lock/unlock (`/admin/booking/lock`,
+`/admin/booking/{id}/unlock`, `/admin/booking/unlock`) are **Order/Payment (Webshop) actions**
+(inventory §1.3).
+
+Public / fenced (steering 44): `GET /events-public`, `GET /events/public/{slug}`,
+`POST /events/{event_id}/verify-password` (throttled 10/IP/min), `GET /events/{event_id}/registry`
 (session token OR member `allowed_events`), `POST /events/{event_id}/onboard` (closed-community
-atomic registration), `POST /events/{event_id}/registry-logo`.
+atomic registration), `POST /events/{event_id}/registry-logo`, `POST /analyze-poster` (**NO auth** —
+OpenRouter poster analysis).
 
 ### 4.5 Roles (h-dcn `cognito:groups`) — to map onto platform entitlement
 
@@ -354,6 +373,13 @@ Read: `Events_Read|Events_CRUD|Events_Export|Regio_All|` regional board roles. W
 financial roles are **not carried** — event `cost`/`revenue` are ordinary event-related fields; a
 Finance (FIN) cross-module read is only possible when the **FIN module is activated** for the
 tenant, within the platform cross-module guidelines.
+
+**Verification note (inventory §3.1):** the h-dcn `auth_utils` `role_permissions` map contains
+`Events_CRUD/Read/Export`, `Products_*`, `Webshop_Management`, `Members_*`, `hdcnLeden`,
+`event_participant`, `System_*` — but **not** `Webmaster`, `Tour_Commissioner`, `National_Treasurer`,
+`Regional_Treasurer_*`, `National_Secretary`, `Regional_Secretary_*`, `Regional_Chairman_*` (and
+`Regio_Pressmeet` appears as a special case in `get_event_byid`). Verify where these board roles are
+enforced (Phase 1) before mapping them.
 
 ---
 
@@ -398,8 +424,9 @@ DynamoDB        tenant_id PK, GSIs, conditional writes, transactions
 
 ## 6. DynamoDB key design + data model
 
-Two tables when the module owns its data (steering 35 rule 5a — a module keeps its OWN table; never
-reuses another plane's store). The shared-event/order question is **settled by D1**.
+One table when the module owns its data — `sam-events` (D6) (steering 35 rule 5a — a module keeps
+its OWN table; never reuses another plane's store). The shared-event/order question is **settled by
+D1**.
 
 ### 6.1 Parties and events (module-owned)
 
@@ -450,8 +477,10 @@ reuses another plane's store). The shared-event/order question is **settled by D
 
 ## 8. Authorization
 
-- **Global roles** (`Webmaster`, `System_User_Management`, `SysAdmin`) read from `cognito:groups`;
-  **per-tenant** roles from the projected token entitlement (`has_capability`).
+- **Global roles** (`System_CRUD`, `SysAdmin`, `Administrators` — `entitlement_resolver.GLOBAL_ROLES`)
+  read from `cognito:groups`; their remit is system + tenant/module management, **not** tenant Events
+  data. `Webmaster` / `System_User_Management` are h-dcn roles → the **tenant administrator**
+  (`events:admin`). **Per-tenant** roles from the projected token entitlement (`has_capability`).
 - **Map h-dcn roles → module roles/capabilities** per the Members convention: roles `Events_Read` /
   `Events_CRUD` / `Events_Export` → capabilities `events:read`, `events:write`, `events:export`,
   `events:admin` (**no `events:financial`** — D12). **Regional scope** → a tenant-configurable
@@ -477,7 +506,7 @@ Move h-dcn's hardcoded constants into the platform's **tenant parameters / `conf
 | Regions / `linked_regio` set | the tenant's **scope dimension** values (shared with Members' `region`) — **Rung 1–2** |
 | Register settings (row label, claim mode, logo-upload flag), event password policy | event config / tenant config |
 | Email templates (confirmation, admin notification, …) | tenant mail config + template store (S3 body) |
-| Fee/rounding/currency, branding | tenant parameters |
+| Currency / format (`formatCurrency`, nl-NL EUR), branding — **no fee/rounding constant found in the Events code** (inventory §6) | tenant parameters |
 | Payment provider (Mollie) | tenant-driven config; never hardcoded |
 
 Everything tenant-varying is **data**, authored by the module, resolved at runtime — no per-tenant
@@ -523,7 +552,7 @@ over until the frontend + backend + data are all ready (Phase 6).
 | 0. Inventory | List routes, entities, roles, integrations, secrets, hardcoded constants, data volumes, **frontend-held business logic (R10)**; **confirm the Events↔Members↔Webshop boundary (D1–D4)**; decide the data-model-vs-hook items | Inventory reviewed and agreed |
 | 1. Design | Key schema, table choice, module registration, permission/capability map, scope dimension | Design signed off |
 | 2. Tenancy layer | Register + entitle `events` (`MODULE_REGISTRY` `backing.kind=sam`; `tenant_modules`; projection carries `events` + roles); **wire the live Pool A PreTokenGen trigger (D8)**; data-access module + repository (tenant-pinned, no `.scan()`); verified-identity + tenant-context at the edge; leakage tests | All leakage tests pass |
-| 3. Backend port | Re-implement endpoints on the tenant-aware layer — READ first (dashboard, lists, reports/CSV; cross-module totals via the Webshop API), then WRITE/lifecycle (create/update/delete/clone, config Change-Op, lock/unlock, claims, access) | Feature parity on staging |
+| 3. Backend port | Re-implement endpoints on the tenant-aware layer — READ first (dashboard, lists, reports/CSV; cross-module totals via the Webshop API), then WRITE/lifecycle (create/update/delete/clone, config Change-Op, claims, access) — booking lock/unlock + manual payment are Order/Payment (Webshop) actions reached via its API (D4) | Feature parity on staging |
 | 4. Frontend port | Move the event screens into the myAdmin SPA feature module (React, steering 32), behind a feature flag | Screens usable end to end |
 | 5. Data migration | Idempotent converter + ledger, dry run, staging run | Reconciliation matches source |
 | 6. Cutover | Freeze, delta migration, flip routes; keep the old stack read-only for one full event cycle | Production verified |
