@@ -17,6 +17,20 @@ from dialect_helpers import dialect
 
 logger = logging.getLogger(__name__)
 
+from services.ai import manifest as ai_manifest
+
+DEFAULT_PRICE_PER_MTOK = 0.5
+
+
+def _build_model_pricing() -> dict[str, float]:
+    """Model pricing per 1M tokens derived from the AI manifest (single source)."""
+    pricing = {
+        model.model_id: float(model.price_per_mtok or 0.0)
+        for model in ai_manifest.MODELS.values()
+    }
+    pricing["default"] = DEFAULT_PRICE_PER_MTOK
+    return pricing
+
 
 class AIUsageTracker:
     """
@@ -28,15 +42,9 @@ class AIUsageTracker:
     - Storing usage data in the ai_usage_log table
     """
 
-    # Model pricing per 1M tokens (input/output average)
-    # Source: OpenRouter pricing as of January 2026
-    MODEL_PRICING: ClassVar[dict[str, float]] = {
-        "google/gemini-flash-1.5": 0.0,  # FREE
-        "meta-llama/llama-3.2-3b-instruct:free": 0.0,  # FREE
-        "deepseek/deepseek-chat": 0.685,  # Average of $0.27 input + $1.10 output
-        "anthropic/claude-3.5-sonnet": 3.0,  # Approximate average
-        "default": 0.5,  # Conservative default estimate
-    }
+    # Model pricing per 1M tokens — DERIVED from the AI manifest (single source).
+    # (ai-service T4.2; the manifest carries `price_per_mtok` per live model.)
+    MODEL_PRICING: ClassVar[dict[str, float]] = _build_model_pricing()
 
     def __init__(self, db):
         """
