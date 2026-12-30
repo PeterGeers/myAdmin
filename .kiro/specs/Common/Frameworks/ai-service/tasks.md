@@ -60,24 +60,32 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
   (documented exception, design §6); `test_ai_health_probe.py` asserts it sends no completion payload
   and never references a manifest model id.
 
-## Phase 3 — SAM adapter (extract from Members)
+## Phase 3 — SAM adapter (extract from Members) (✅ done — `27d355e5`, `37d0a227`)
 
-- [ ] T3.1 `sam/shared/ai/adapter.py` — same contract shape; `ai_improve`'s
-      `ImproveRequest/ImproveResult/OpenRouterAdapter`, `require_env("OPENROUTER_API_KEY")`,
-      timeout and the free-only allow-list expressed as the `template_improve` profile
-      (`allowed_models = ["openrouter/free"]`, `max_cost_tier = "free"`).
-  - [ ] Verify the `MembersLayer` packaging includes `sam/shared/ai/` (template.yaml layer
-        `ContentUri`/`BuildMethod`); add a smoke test importing it from the layer path.
-- [ ] T3.2 `sam/members/domain/ai_improve.py` becomes a thin re-export — the route
-      (`routes_table_analytics.py:427-438`), dispatch (`_dispatch_analytics.py:306-330`) and
-      `error_mapping.py:33` are unchanged.
-- [ ] T3.3 Existing `sam/tests/test_ai_improve_adapter.py` + `test_ai_improve_upstream_502.py` pass
-      **unmodified**.
-- [ ] T3.4 Minimal SAM text sanitiser port (`sam/shared/ai/sanitizer.py`, D12: the 5 injection
-      patterns, `MAX_TEXT_LENGTH = 10 000`, `REJECTION_THRESHOLD = 0.50`) + image payload validation
-      on the vision path + shared fixture case-list parity test with Flask.
-- [ ] T3.5 No template / samconfig / env-var change: confirm `OPENROUTER_API_KEY` and
-      `MEMBERS_AI_MODEL` wiring untouched (`sam/members/template.yaml:882-883`).
+- [x] T3.1 `sam/shared/ai/adapter.py` — `AIAdapter.complete(profile, request, chain=None)` with the
+  same contract shape as Flask (`AIRequest`/`AIResult`, fail-closed `allowed_models` validation
+  before the key read, text guard, usage envelope); SAM-native transport protocol
+  `post_completion(*, api_key, payload)`; `RequestsOpenRouterTransport` (OPENROUTER_TIMEOUT tuple,
+  `_timeout` kept) + `require_env` (AIConfigError, no default). The free-only allow-list is the
+  `template_improve` profile (`allowed_models = ["openrouter/free"]`, `max_cost_tier = "free"`).
+  - [x] `MembersLayer` packaging: `sam/members/layer/Makefile` rsyncs `sam/shared/` wholesale →
+    `sam/shared/ai/` ships; smoke test `test_members_layer_ships_the_shared_ai_package`.
+- [x] T3.2 `sam/members/domain/ai_improve.py` is a thin Members wrapper over the shared adapter
+  (route `routes_table_analytics.py:427-438`, dispatch `_dispatch_analytics.py:306-330`,
+  `error_mapping.py:33` unchanged). `FREE_MODEL_ALLOW_LIST` / `DEFAULT_FREE_MODEL` are derived
+  from the shared manifest — no hard-coded model id left in SAM code.
+- [x] T3.3 `sam/tests/test_ai_improve_adapter.py`, `test_ai_improve_upstream_502.py` and
+  `test_members_parity_harness.py` pass **unmodified** (the harness patches
+  `ai_improve.RequestsOpenRouterTransport`, which the wrapper still resolves at call time).
+  New: `sam/tests/test_ai_adapter.py` (7 tests).
+- [x] T3.4 `sam/shared/ai/sanitizer.py` — the minimal port (5 patterns, `MAX_TEXT_LENGTH` 10 000,
+  `REJECTION_THRESHOLD` 0.50); `sam/tests/test_ai_sanitizer.py` runs the same fixture cases through
+  the SAM and the Flask sanitiser and asserts identical outcomes. (The "image payload validation on
+  the vision path" half is a Flask-path item — done in Phase 2 by the adapter's image request and
+  covered by `test_ai_adapter.py`; the SAM seam has no vision profile yet.)
+- [x] T3.5 No template / samconfig / env-var change: `sam/members/template.yaml`,
+  `samconfig.toml` and workflows untouched (`git diff` empty); `OPENROUTER_API_KEY` /
+  `MEMBERS_AI_MODEL` wiring unchanged.
 
 ## Phase 4 — One usage envelope
 
