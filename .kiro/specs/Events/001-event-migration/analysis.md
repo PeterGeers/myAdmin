@@ -288,8 +288,10 @@ Source: `/home/peter/projects/h-dcn` (`backend/`, `frontend/src/modules/events`,
   (`EventAdminPage.tsx` + sections `EventCoreSection`, `EventConfigSection`,
   `EventRegistrationSection`, `EventFinancialSection`, `EventAccessManager`, `EventForm`,
   `EventList`), plus `modules/eventBooking/` (public booking + `admin/EventDashboard.tsx`).
-- **Scheduled job:** **EventBridge hourly rule** → `event_status_scheduler` Lambda (draft→open on
-  `registration_open`; open→closed on `registration_close`, auto-locking submitted orders). See
+- **Scheduled job (OUT OF SCOPE — D10):** h-dcn has an **EventBridge hourly rule** →
+  `event_status_scheduler` Lambda (draft→open on `registration_open`; open→closed on
+  `registration_close`, auto-locking submitted orders) — but it is **not in scope** (D10): no
+  automated triggers; open/close is a manual admin action / read-time filter. See
   `sqs-analysis.md` (`h-dcn-EventStatusSchedulerFunctionScheduleRule`).
 - **Integrations:** **Mollie** (online payment via `mollie_webhook`), **S3**
   (`h-dcn-data-506221081911`, `events/*` posters/logos/registry files), **Google Calendar**
@@ -374,9 +376,9 @@ DynamoDB        tenant_id PK, GSIs, conditional writes, transactions
   (steering 32), `apiService`, `AuthContext`/`TenantContext`, routing guards and i18n — exactly the
   Members frontend-standard list in the S5 migration plan section "Frontend + UI framework". **Pilot
   is backend-first; UI stays on h-dcn until parity** (S5 precedent).
-- **Scheduled job:** re-home the EventBridge hourly status scheduler as the module's own scheduled
-  Lambda (same stack), tenant-aware (iterate tenants/intervals deterministically; the current global
-  `scan()` is incompatible with the tenant-pinned repository).
+- **Scheduled job — OUT OF SCOPE (D10):** h-dcn's EventBridge hourly status scheduler is **not
+  re-homed**; there are **no automated triggers**. Open/close is a manual admin action, and the
+  public "show only published events after the current date" is a read-time filter.
 - **Cross-module reads (D1/D4):** orders/products/payments are reached through the **Webshop
   module's API**, passing the caller's token — never a shared DynamoDB read.
 
@@ -482,7 +484,7 @@ over until the frontend + backend + data are all ready (Phase 6).
 | 0. Inventory | List routes, entities, roles, integrations, secrets, hardcoded constants, data volumes, **frontend-held business logic (R10)**; **confirm the Events↔Members↔Webshop boundary (D1–D4)**; decide the data-model-vs-hook items | Inventory reviewed and agreed |
 | 1. Design | Key schema, table choice, module registration, permission/capability map, scope dimension | Design signed off |
 | 2. Tenancy layer | Register + entitle `events` (`MODULE_REGISTRY` `backing.kind=sam`; `tenant_modules`; projection carries `events` + roles); **wire the live Pool A PreTokenGen trigger (D8)**; data-access module + repository (tenant-pinned, no `.scan()`); verified-identity + tenant-context at the edge; leakage tests | All leakage tests pass |
-| 3. Backend port | Re-implement endpoints on the tenant-aware layer — READ first (dashboard, lists, reports/CSV; cross-module totals via the Webshop API), then WRITE/lifecycle (create/update/delete/clone, config Change-Op, lock/unlock, claims, access); re-home the EventBridge status scheduler tenant-aware | Feature parity on staging |
+| 3. Backend port | Re-implement endpoints on the tenant-aware layer — READ first (dashboard, lists, reports/CSV; cross-module totals via the Webshop API), then WRITE/lifecycle (create/update/delete/clone, config Change-Op, lock/unlock, claims, access) | Feature parity on staging |
 | 4. Frontend port | Move the event screens into the myAdmin SPA feature module (React, steering 32), behind a feature flag | Screens usable end to end |
 | 5. Data migration | Idempotent converter + ledger, dry run, staging run | Reconciliation matches source |
 | 6. Cutover | Freeze, delta migration, flip routes; keep the old stack read-only for one full event cycle | Production verified |
@@ -490,8 +492,9 @@ over until the frontend + backend + data are all ready (Phase 6).
 
 **Sub-steps** (work *inside* the phases above, kept from the source candidate — not extra phases):
 Phase 2 splits into *register + entitle* then *tenancy layer (read)*; Phase 3 splits into
-*backend port — read*, *backend port — write*, and *scheduled job*. **Phase 2 also wires the live
-Pool A PreTokenGen trigger (D8 — test-pool-validated, detach-to-rollback).**
+*backend port — read* and *backend port — write* (the *scheduled job* sub-step is dropped —
+D10). **Phase 2 also wires the live Pool A PreTokenGen trigger (D8 — test-pool-validated,
+detach-to-rollback).**
 
 **Gate:** Phase 0 depends on the S5 Members **Go** decision (roadmap: further app migrations are
 gated on it).
@@ -545,14 +548,15 @@ read-only for one full event cycle** before decommissioning — **avoid cutover 
 | **Hot partitions** | Entity id in the sort key; load test before cutover |
 | **Cutover during a live event** | **D7: current state has no live events at risk** — cutover can proceed; still avoid a live event if one is scheduled at cutover time; keep the old stack read-only + rollback path |
 | **Unverified-auth migration gap** | Replace `extract_user_credentials` with `sam/shared` verified identity from the first handler; fail-safe |
-| **Scheduled job without tenant context** | Re-home the EventBridge status scheduler as tenant-aware; never a global `.scan()` |
+| **Scheduled job without tenant context** | **D10: OUT OF SCOPE — no automated triggers** (the h-dcn EventBridge scheduler is not re-homed; open/close is manual / read-time filtered) |
 
 ---
 
 ## 14. Decisions settled (formerly open questions)
 
 The cross-module boundary is settled — section 2 (D1–D4). The five residual questions were
-closed **2026-12-29** (owner decision) as **D5–D9**:
+closed **2026-12-29** (owner decision) as **D5–D9**, plus the scope decision **D10** (no
+automated triggers):
 
 - **D5 — Ticket/invoice PDFs are owned by Order/Payment.** Ticket/invoice PDFs belong to the
   Order/Payment (Webshop) module (consistent with D4); their storage medium (S3 pointer vs
@@ -571,6 +575,12 @@ closed **2026-12-29** (owner decision) as **D5–D9**:
 - **D9 — No new data-model entity/relationship ("no household-class gap").** No joins expected —
   every Events concept fits config/rule/hook (Rung 1–3); there is no analog of the Members
   "household" gap (which itself resolved to a membership type, no entity: `50 - memberships` R6).
+- **D10 — No automated triggers (the EventBridge status scheduler is OUT OF SCOPE).** Event
+  open/close is a **manual admin action**, and "show only published events after the current date"
+  is a **coded read-time filter** — **no automated triggers are needed at this moment**. The h-dcn
+  hourly `event_status_scheduler` (draft→open / open→closed / auto-lock submitted orders) is **not
+  re-homed**; its auto-lock-on-close side effect is therefore also dropped (the admin
+  lock/unlock endpoints remain).
 
 ---
 

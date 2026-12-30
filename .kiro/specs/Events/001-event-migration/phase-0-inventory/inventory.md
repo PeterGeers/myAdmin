@@ -166,7 +166,7 @@ Event-level regional scoping: `linked_regio` on the event; only `rlv` / `regio_r
 | **S3** | events handlers, `upload_registry_logo`, `s3_file_manager` | `h-dcn-data-506221081911` (`events/*` posters/logos/registry), `h-dcn-reports`, `h-dcn-webshop-reports`, `h-dcn-frontend-506221081911` | Events (own artefacts); reports/public → platform |
 | **Google Calendar** | `sync_google_calendar` (POST `/sync-google-calendar`; invoked from `update_event`/`delete_event` via `SYNC_GOOGLE_CALENDAR_FUNCTION`) | WIF (no static key); field `google_calendar_event_id` on Event | Events |
 | **Google Photos (museum)** | `sync_google_calendar` `_upload_poster_to_photos` (L376+; after calendar sync) → Photos Library API `/v1/uploads` → `mediaItems:batchCreate`; CLI backfill `scripts/sync_poster_to_google_photos.py` (Drive API, service account, folder "H-DCN Event Posters", `--all-published --dry-run`) | OAuth refresh token in **SSM `/h-dcn/google-photos-oauth`** (`GOOGLE_PHOTOS_OAUTH_PARAMETER`); dedupe via `poster_uploaded_to_photos`; poster archived permanently | Events |
-| **EventBridge** | `EventStatusSchedulerFunction` → `event_status_scheduler`, `Schedule: rate(1 hour)` | `draft→open` on `registration_open`; `open→closed` on `registration_close`; auto-locks submitted orders (`status` submitted→locked) + `status_history` | Events |
+| **EventBridge — OUT OF SCOPE (D10)** | `EventStatusSchedulerFunction` → `event_status_scheduler`, `Schedule: rate(1 hour)` | `draft→open` on `registration_open`; `open→closed` on `registration_close`; auto-locks submitted orders (`status` submitted→locked) + `status_history`. **Not re-homed — D10: no automated triggers; open/close is manual; public visibility is a read-time filter.** | — (out of scope) |
 | **OpenRouter** | `analyze_poster` (POST `/analyze-poster`, **public**) | env `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` (free-model allow-list) | Events (or platform AI) |
 | **Cognito** | user pool `eu-west-1_fcUkvwjH5` | auth (replaced by myAdmin Pool A on the platform) | Platform |
 
@@ -202,7 +202,7 @@ Target on the platform: module env vars, fail-fast (no default) — steering 36.
 | counting rules | count_items_by_product, count_distinct_clubs, sum_field (+ `count_distinct_rows` accepted by enforcement — F6) | **R2** rule |
 | labels (nl) | `EVENT_CATEGORY_LABELS`, `EVENT_TYPE_LABELS`, `PARTICIPATION_MODE_LABELS` | **R1** config (i18n) |
 | statuses + manual transitions | draft/open/closed/archived; draft→open, open→closed, closed→open | domain **rule (R2)** |
-| scheduler thresholds | draft→open on registration_open; open→closed on registration_close | **R2** rule |
+| scheduler thresholds — OUT OF SCOPE (D10) | draft→open on registration_open; open→closed on registration_close — **no automated triggers** | — (dropped) |
 | register settings | `registry_config`: s3_path, row_label (default `row`), claim_mode (first_come_first_served / email_restricted) | **R1** (per-event data) + rule |
 | password policy | min 4 chars, bcrypt | **R1–R2** |
 | email templates | `backend/email-templates/templates/{lang}/*.html` (e.g. delegate-invitation) | **R1** (template store) |
@@ -253,7 +253,10 @@ Read-only scans (`nonprofit-deploy`, eu-west-1), 2026-12-29 (no writes):
   (create_event L35, update_event L40) but live data has **167/170 `published`**, and code reads
   `published` (get_events L88, get_event_public L86, get_order L257/336, update_event L413,
   get_events_public L8/98, sync_google_calendar); `open` is treated as backward-compat. Decide the
-  canonical status set in Phase 1.
+  canonical status set in Phase 1. **Owner scope decision (D10):** no automated triggers — event
+  open/close is a manual admin action; public visibility is a read-time filter ("show only published
+  events after the current date"). So the canonical status set is decided without the automated
+  `draft→open→closed` scheduler.
 - **F2 — Permission-string mismatch.** `manage_event_access` / `lock_orders` call
   `validate_permissions_with_regions(..., ['events_crud'])` and `['system_crud']`, but the permission
   map has neither string (only `events_create/read/update/delete/export`; role `System_CRUD` → `*`).
