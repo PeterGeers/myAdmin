@@ -296,7 +296,8 @@ Source: `/home/peter/projects/h-dcn` (`backend/`, `frontend/src/modules/events`,
 - **Integrations:** **Mollie** (online payment via `mollie_webhook`), **S3**
   (`h-dcn-data-506221081911`, `events/*` posters/logos/registry files), **Google Calendar**
   (`sync_google_calendar`). The same Lambda also uploads posters to **Google Photos** (museum) —
-  **out of scope, D11**.
+  **out of scope, D11**. In the target, the Calendar sync is an **optional function** the tenant
+  administrator activates — with its parameters (D13).
 
 ### 4.2 Data (h-dcn DynamoDB tables — nonprofit account 506221081911, eu-west-1)
 
@@ -385,6 +386,11 @@ DynamoDB        tenant_id PK, GSIs, conditional writes, transactions
 - **Scheduled job — OUT OF SCOPE (D10):** h-dcn's EventBridge hourly status scheduler is **not
   re-homed**; there are **no automated triggers**. Open/close is a manual admin action, and the
   public "show only published events after the current date" is a read-time filter.
+- **Optional function — Google Calendar sync (D13):** a tenant-activated **optional function** of
+  the Events module (`FUNCTION_REGISTRY` entry, parent module `EVENTS`, e.g. `events_google_calendar`,
+  `default_enabled: false`; toggled by the **Tenant_Admin** via `/api/tenant/functions`; enforced by
+  `function_guard`). All relevant parameters (calendar target/id, credential/auth, timezone, event
+  mapping) are **tenant parameters**. Off → no calendar sync.
 - **Cross-module reads (D1/D4):** orders/products/payments are reached through the **Webshop
   module's API**, passing the caller's token — never a shared DynamoDB read.
 
@@ -563,7 +569,8 @@ read-only for one full event cycle** before decommissioning — **avoid cutover 
 
 The cross-module boundary is settled — section 2 (D1–D4). The five residual questions were
 closed **2026-12-29** (owner decision) as **D5–D9**, plus the scope decisions **D10** (no automated
-triggers), **D11** (no Google Photos museum) and **D12** (no financial role in Events):
+triggers), **D11** (no Google Photos museum), **D12** (no financial role in Events) and **D13**
+(Google Calendar = optional function):
 
 - **D5 — Ticket/invoice PDFs are owned by Order/Payment.** Ticket/invoice PDFs belong to the
   Order/Payment (Webshop) module (consistent with D4); their storage medium (S3 pointer vs
@@ -598,6 +605,13 @@ triggers), **D11** (no Google Photos museum) and **D12** (no financial role in E
   capability. Event financial data (`cost`, `revenue`, `participants`) are ordinary event-related
   fields. Cross-module Finance data is only reachable when the **FIN module is activated** for the
   tenant, following the platform's cross-module guidelines.
+- **D13 — Google Calendar sync is an optional function (tenant-activated), not always-on.** Under
+  the platform's optional-function layer (`FUNCTION_REGISTRY` + `tenant_functions` +
+  `function_guard`; toggled by the **Tenant_Admin** via `/api/tenant/functions`), the Events module
+  registers the calendar sync as an **optional function** (parent module `EVENTS`, e.g.
+  `events_google_calendar`, `default_enabled: false`). The tenant administrator activates it per
+  tenant, incl. **all relevant parameters** (calendar target/id, credential/auth, timezone, event
+  mapping) held as tenant parameters. When off → no calendar sync.
 
 ---
 
