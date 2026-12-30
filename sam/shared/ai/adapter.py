@@ -277,7 +277,7 @@ class AIAdapter:
             except AIServiceError as exc:
                 last_error = str(exc)
                 continue
-            except Exception as exc:  # noqa: BLE001 — unexpected transport error → next model
+            except Exception as exc:  # unexpected transport error → next model
                 last_error = f"{model.model_id} error: {exc}"
                 continue
 
