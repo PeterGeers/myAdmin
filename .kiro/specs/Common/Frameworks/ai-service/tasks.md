@@ -6,32 +6,33 @@
 docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phase A) · data/migrations —
 **no change** · CI/CD — existing pipelines only, no new workflow.
 
-## Phase 1 — Manifest and loaders
+## Phase 1 — Manifest and loaders (✅ done — `a47f5ff1` + D14 `9e382bb4`)
 
-- [ ] T1.1 Create the canonical manifest `backend/src/services/ai_models.json` from the current
-      `ai_model_registry.py` (5 profiles, chains **in their current order**, overrides,
-      `allowed_models`, `max_cost_tier`, `policy`, `price_per_mtok`) **with the D14 refresh applied**
-      (design §2.1 mapping — 10 live models, no `retired: true` entry, `catalogue_verified_at:
-      "2026-12-30"`) — design §4.
-  - [ ] Mirror it byte-identically to `sam/shared/ai/ai_models.json`.
-  - [ ] Confirm every id against `GET https://openrouter.ai/api/v1/models` and record the evidence
-        (date + source) in the manifest header.
-- [ ] T1.7 **D14 as its own reviewable commit** — the retired → live model refresh (§2.1) kept apart
-      from the pure refactor (R7.5); commit message lists the 8 replacements + the revived
-      `recommendation` profile.
-- [ ] T1.2 Flask manifest loader `backend/src/services/ai/manifest.py` — load + eager validation
-      (unknown model, duplicate, override outside chain, chain ⊄ `allowed_models`, cost_tier >
-      max_cost_tier, `free` without `:free`/router evidence, `policy ∈ {quality, cost}`), expose
-      `MODELS`, `PROFILES`, `resolver`.
-- [ ] T1.3 Make `backend/src/services/ai_model_registry.py` a thin re-export of `ai.manifest`
-      (same public names/dataclasses/exceptions) — no caller or test change.
-- [ ] T1.4 SAM loader `sam/shared/ai/registry.py` — same validation, same vocabulary, independent
-      implementation (no cross-plane import).
-- [ ] T1.5 Parity + validation tests: `backend/tests/unit/test_ai_manifest_parity.py` (copies
-      equal), loader failure cases, free-evidence rule (R4.1).
-- [ ] T1.6 Confirm the manifest ships in both artifacts (Flask image includes
-      `backend/src/services/ai_models.json`; `MembersLayer` includes `sam/shared/ai/ai_models.json`)
-      and that a cold start loads + validates it once at import (smoke test) — R1.9.
+- [x] T1.1 Canonical manifest `backend/src/services/ai_models.json` (5 FIN profiles in their current
+      order + `template_improve`, overrides, `allowed_models`, `max_cost_tier`, `policy`,
+      `price_per_mtok`) **with the D14 refresh applied** — 10 live models, no `retired: true` entry,
+      header `catalogue_verified_at: "2026-12-30"` + `catalogue_source` — design §4/§2.1.
+  - [x] Mirrored byte-identically to `sam/shared/ai/ai_models.json` (parity test asserts it).
+  - [x] Every id confirmed against `GET https://openrouter.ai/api/v1/models` (2026-12-30).
+- [x] T1.7 **D14 as its own reviewable commit** (`9e382bb4`) — the retired → live refresh kept apart
+      from the refactor (`a47f5ff1`); message lists the replacements + the revived `recommendation`.
+- [x] T1.2 Flask loader `backend/src/services/ai/manifest.py` — load + eager validation (unknown
+      model, duplicate key, override outside chain, chain ⊄ `allowed_models`, cost_tier >
+      max_cost_tier, `free` without `:free`/router evidence, `policy ∈ {quality, cost}`), exposes
+      `MODELS`, `PROFILES`, `MANIFEST_META`, `resolver`, `load_manifest`.
+- [x] T1.3 `backend/src/services/ai_model_registry.py` is a thin re-export of `ai.manifest` (same
+      public names/dataclasses/exceptions/`resolver`). Callers unchanged; the two registry count
+      assertions were updated (11 models in the intermediate commit → 10 after D14; 6 profiles).
+- [x] T1.4 SAM loader `sam/shared/ai/registry.py` — independent implementation, same vocabulary +
+      validation (`AIRegistry`, `registry` singleton, `load_registry(path)`).
+- [x] T1.5 Tests: `backend/tests/unit/test_ai_manifest_parity.py` (parity, free-evidence rule,
+      retired-no-price, 12 fail-fast loader cases) + `sam/tests/test_ai_registry.py` (loader,
+      `template_improve` free-only, manifest-ships check).
+- [x] T1.6 Artifact check: Flask — `backend/Dockerfile` `COPY . .` (Railway root = `backend`,
+      `dockerfilePath = Dockerfile`) ships `src/services/ai_models.json`; SAM —
+      `sam/members/layer/Makefile` rsyncs `sam/shared/` wholesale, so `sam/shared/ai/ai_models.json`
+      rides in `MembersLayer` (asserted by the SAM manifest-ships test). Loaded once at import
+      (`services.ai.manifest` / `sam.shared.ai.registry` singletons).
 
 ## Phase 2 — Flask adapter and consumer migration
 
