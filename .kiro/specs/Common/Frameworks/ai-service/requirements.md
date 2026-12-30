@@ -1,9 +1,8 @@
 # Requirements — AI Service (shared AI capability: model registry + adapter)
 
-**Status:** Ready for Implementation — **Phase A (unify)** scope only. Decisions D1–D13 settled
-(`design.md` §3, §9); one open question remains (Q1, retired model ids — see Introduction + design
-§9). Phase B (SysAdmin/Tenant governance config) and Phase C (hosted AI gateway) are deliberately
-out of scope here (see §Out of scope).
+**Status:** Ready for Implementation — **Phase A (unify)** scope only. Decisions D1–D14 settled
+(`design.md` §3, §9). Phase B (SysAdmin/Tenant governance config) and Phase C (hosted AI gateway)
+are deliberately out of scope here (see §Out of scope).
 
 **Related:** `.kiro/specs/Common/ai-model-registry/` (the Flask registry contract this extends),
 Events **D14** (`.kiro/specs/Events/001-event-migration/analysis.md` — AI poster analysis; recorded
@@ -43,8 +42,9 @@ Known drift (all verified in code):
   `template_assistance` only works via its 3rd entry (`deepseek/deepseek-chat`);
   `structured_extraction`, `vision` and `text_generation` work via their head; the SAM
   `template_improve` profile uses `openrouter/free`, which **is** live. `google/gemini-flash-1.5`
-  therefore cannot be "re-tiered" — it is marked **retired**; whether to refresh the chains to live
-  ids is open question **Q1** (design §9).
+  therefore cannot be "re-tiered" (it is not offered at all) — **Q1 resolved = refresh (D14):** the
+  manifest replaces each retired id with a live equivalent (mapping table in design §2.1); this is
+  the **one deliberate behaviour change** of Phase A (also revives `recommendation`).
 
 **This spec (Phase A) unifies the vocabulary, the adapter and the usage record — without changing
 behaviour, without a new service, and without a new runtime.** It is the building block that the
@@ -164,8 +164,11 @@ so that the cost policy is auditable and no "free" label is wrong.
    in an explicit router list (`openrouter/free`), verified against the OpenRouter catalogue
    (`GET https://openrouter.ai/api/v1/models`) — asserted by a test. **Retired** entries are exempt
    (they are marked `retired: true` and carry no price).
-2. `google/gemini-flash-1.5` SHALL be marked `retired: true` (the id is no longer offered — this is
-   not a tier question) and the `MODEL_PRICING` table SHALL follow the manifest.
+2. EVERY retired id SHALL be replaced in the manifest by the live equivalent from the D14 mapping
+   (design §2.1) — e.g. `google/gemini-flash-1.5` → `google/gemini-2.5-flash-lite` (cheap),
+   `anthropic/claude-3-haiku` → `anthropic/claude-haiku-5.5`, `anthropic/claude-3.5-sonnet` →
+   `anthropic/claude-sonnet-5`, `openai/gpt-3.5-turbo` → `openai/gpt-5-nano`, free slots → live
+   zero-price models / `openrouter/free`. `MODEL_PRICING` SHALL follow the manifest.
 3. THE fallback order retained per profile SHALL be the **actual** current order (no reordering in
    Phase A — behaviour preservation, R7; decision D9); the manifest SHALL record the order as an
    informational per-profile `policy` field (`quality` | `cost`). Re-ordering is a Phase-B decision
@@ -175,9 +178,9 @@ so that the cost policy is auditable and no "free" label is wrong.
 5. THE policy fields (`allowed_models`, `max_cost_tier`) SHALL be data, so a profile can be
    free-only (`template_improve`, `poster_analysis`) or tiered (`structured_extraction`, `vision`,
    …) without a code change.
-6. EVERY model entry SHALL carry `catalogue_verified_at` (date) and `retired` (bool). A retired
-   model SHALL stay in its chain in Phase A (behaviour preservation, R7/D9) and cost nothing;
-   refreshing retired ids to live models is open question **Q1** (design §9).
+6. EVERY model entry SHALL carry `catalogue_verified_at` (the date of the last
+   `GET /api/v1/models` check) and `retired` (bool). After the D14 refresh the manifest SHALL contain
+   **no** retired entry; the fields stay in the schema so a future retirement is visible, not silent.
 
 ### Requirement 5 — Secrets and configuration unchanged
 
@@ -228,14 +231,19 @@ change, so it can ship without a migration, a cutover or a notice.
 3. NO frontend change SHALL be part of Phase A.
 4. NO DynamoDB/MySQL schema change, NO new deploy workflow, NO samconfig parameter change SHALL be
    part of Phase A.
+5. THE **one** accepted behaviour change is the **D14 model refresh** (retired → live ids, design
+   §2.1), which revives `recommendation` and replaces retired entries in `template_assistance`,
+   `structured_extraction`, `vision`, `text_generation`; it SHALL be its own reviewable commit, and
+   no other behaviour SHALL change.
 
 ## Success metrics
 
 - `grep` for any model id outside the manifest files → empty.
 - Cross-plane parity test green; `Common/ai-model-registry` tests still green.
-- The 3 drift items closed (tier label, FIN spec sentence, sanitisation gap documented + applied to
-  the vision path).
-- Zero behaviour diff on the SAM route and the FIN extraction outputs.
+- The drift items closed (retired-ids refresh D14, FIN spec sentence, sanitisation gap documented +
+  applied to the vision path).
+- Zero behaviour diff on the SAM route and the FIN extraction outputs **except** the D14 model
+  refresh (no retired id left in the manifest; `recommendation` has a live chain again).
 
 ## Out of scope (Phase B / C — not this spec)
 

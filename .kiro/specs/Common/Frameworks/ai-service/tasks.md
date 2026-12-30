@@ -9,14 +9,16 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
 ## Phase 1 — Manifest and loaders
 
 - [ ] T1.1 Create the canonical manifest `backend/src/services/ai_models.json` from the current
-      `ai_model_registry.py` (10 model entries, 5 profiles, chains **in their current order**,
-      overrides, `allowed_models`, `max_cost_tier`, `price_per_mtok`) — design §4.
+      `ai_model_registry.py` (5 profiles, chains **in their current order**, overrides,
+      `allowed_models`, `max_cost_tier`, `policy`, `price_per_mtok`) **with the D14 refresh applied**
+      (design §2.1 mapping — 10 live models, no `retired: true` entry, `catalogue_verified_at:
+      "2026-12-30"`) — design §4.
   - [ ] Mirror it byte-identically to `sam/shared/ai/ai_models.json`.
-  - [ ] Mark the **8 retired ids** `retired: true` + `catalogue_verified_at: "2026-12-30"` (R4.2/R4.6;
-        only `deepseek/deepseek-chat` and `openai/gpt-4o-mini` are still offered — see requirements
-        Introduction "Model catalogue check"); `google/gemini-flash-1.5` is retired, not re-tiered.
-  - [ ] Record the catalogue evidence (date + `GET https://openrouter.ai/api/v1/models`) in the
-        manifest header.
+  - [ ] Confirm every id against `GET https://openrouter.ai/api/v1/models` and record the evidence
+        (date + source) in the manifest header.
+- [ ] T1.7 **D14 as its own reviewable commit** — the retired → live model refresh (§2.1) kept apart
+      from the pure refactor (R7.5); commit message lists the 8 replacements + the revived
+      `recommendation` profile.
 - [ ] T1.2 Flask manifest loader `backend/src/services/ai/manifest.py` — load + eager validation
       (unknown model, duplicate, override outside chain, chain ⊄ `allowed_models`, cost_tier >
       max_cost_tier, `free` without `:free`/router evidence, `policy ∈ {quality, cost}`), expose
@@ -82,9 +84,9 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
 
 - [ ] T5.1 Correct `.kiro/specs/FIN/fin-budget/design.md:624` ("free first, then cheap, then paid")
       to the real per-profile order, cross-referencing this spec.
-- [ ] T5.2 Fix `ai_usage_tracker.py:34` / manifest pricing for `google/gemini-flash-1.5` — it is
-      **retired** (not offered), so it carries no price; the `MODEL_PRICING` table is derived from
-      the manifest (retired entries → 0 / skip).
+- [ ] T5.2 Fix `ai_usage_tracker.py:34` (it prices the retired `google/gemini-flash-1.5` as 0.0
+      "FREE"): `MODEL_PRICING` is derived from the manifest — the refreshed `google/gemini-2.5-flash-lite`
+      is `cheap` at 0.10/0.40 per 1M tokens (D14, design §2.1).
 - [ ] T5.3 Document the sanitisation gap and its fix (vision path + poster path) — record it in the
       Events `inventory.md` §9 findings if it belongs there.
 - [ ] T5.4 Register the building block in `.kiro/steering/37-shared-building-blocks.md` (`Planned` →
@@ -114,9 +116,8 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
   image validation) with a shared case fixture list.
 - **D13** env model override stays in Phase A (validated fail-closed against `allowed_models`),
   replaced by the Phase-B tenant/system parameter.
-
-Open question (not blocking Phase A): **Q1** — refresh the 8 retired model ids (design §9). Phase A
-marks them `retired: true` + `catalogue_verified_at` and keeps the chains exactly as they are.
+- **D14** (was Q1, option (c)) the 8 retired model ids are refreshed to live equivalents — mapping
+  in design §2.1; the one accepted behaviour change (revives `recommendation`); own commit (T1.7).
 
 Not in this spec (owner: Events): the `poster_analysis` manifest entry itself and the public-endpoint
 throttle (D11).

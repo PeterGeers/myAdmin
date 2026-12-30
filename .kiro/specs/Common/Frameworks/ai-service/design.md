@@ -1,7 +1,6 @@
 # Design — AI Service (Phase A: unify)
 
-**Status:** Ready for Implementation (D1–D13 settled; Q1 open — retired model ids). Companions:
-`requirements.md`, `tasks.md`.
+**Status:** Ready for Implementation (D1–D14 settled). Companions: `requirements.md`, `tasks.md`.
 
 **Relationship to `.kiro/specs/Common/ai-model-registry/`:** that spec owns the Flask registry's
 contract and its property tests; **this spec extends it** — the registry becomes a *manifest* (data)
@@ -39,8 +38,46 @@ quota, no hosted gateway.
 registered in `ai_model_registry.py` only `deepseek/deepseek-chat` and `openai/gpt-4o-mini` are still
 offered (`openrouter/free` — the SAM `template_improve` model — is live too); **8 ids are retired**
 (they 404 and the chain moves on). Consequences today: `recommendation` has **no live model** and
-`template_assistance` only reaches a live model at its 3rd entry. Phase A records this
-(`retired: true`, `catalogue_verified_at`) without touching the chains — refreshing is **Q1** (§9).
+`template_assistance` only reaches a live model at its 3rd entry. **Decision D14 (§2.1):** the
+manifest replaces each retired id with a live equivalent (no dead fallbacks kept; `retired` +
+`catalogue_verified_at` stay in the schema so a future retirement is visible).
+
+### 2.1 Model refresh — retired → live mapping (decision D14, catalogue check 2026-12-30)
+
+Rule: keep every live id in its slot; replace every retired id with a **live equivalent of the same
+tier and modality** (same vendor family where one exists); free slots use a live zero-price model or
+the `openrouter/free` router (zero price, modality-filtered). All replacements were verified present
+in `GET https://openrouter.ai/api/v1/models` on 2026-12-30 (price in/out per 1M tokens).
+
+| Profile (slot) | Retired id | → Live replacement | Tier | Price in/out | Vision |
+| --- | --- | --- | --- | --- | --- |
+| structured_extraction #2 | `meta-llama/llama-3.2-3b-instruct:free` | `openrouter/free` | free | 0 / 0 | ✓ (router) |
+| structured_extraction #3 | `moonshotai/kimi-k2:free` | `z-ai/glm-5.3:free` | free | 0 / 0 | – |
+| structured_extraction #4 | `google/gemini-flash-1.5` (was labelled free) | `google/gemini-2.5-flash-lite` | cheap | 0.10 / 0.40 | ✓ |
+| structured_extraction #5 | `microsoft/phi-3-mini-128k-instruct:free` | `nvidia/nemotron-3-ultra-550b-a55b:free` | free | 0 / 0 | – |
+| structured_extraction #6 | `openai/gpt-3.5-turbo` | `openai/gpt-5-nano` | cheap | 0.05 / 0.40 | ✓ |
+| vision #2 | `google/gemini-2.0-flash-exp:free` | `nvidia/nemotron-3.5-super-vl:free` | free | 0 / 0 | ✓ |
+| vision #3 | `anthropic/claude-3-haiku` | `anthropic/claude-haiku-5.5` | cheap | 0.10 / 0.50 | ✓ |
+| text_generation #2 | `google/gemini-flash-1.5` | `google/gemini-2.5-flash-lite` | cheap | 0.10 / 0.40 | ✓ |
+| text_generation #3 | `openai/gpt-3.5-turbo` | `openai/gpt-5-nano` | cheap | 0.05 / 0.40 | ✓ |
+| template_assistance #1 | `google/gemini-flash-1.5` | `z-ai/glm-5.3:free` | free | 0 / 0 | – |
+| template_assistance #2 | `meta-llama/llama-3.2-3b-instruct:free` | `openrouter/free` | free | 0 / 0 | ✓ (router) |
+| template_assistance #4 | `anthropic/claude-3.5-sonnet` | `anthropic/claude-sonnet-5` | paid | 2.00 / 10.00 | ✓ |
+| recommendation #1 | `openai/gpt-3.5-turbo` | `openai/gpt-5-nano` | cheap | 0.05 / 0.40 | ✓ |
+| recommendation #2 | `moonshotai/kimi-k2:free` | `z-ai/glm-5.3:free` | free | 0 / 0 | – |
+
+Unchanged (live): `deepseek/deepseek-chat` (structured_extraction #1, text_generation #1,
+template_assistance #3), `openai/gpt-4o-mini` (vision #1), `openrouter/free` (`template_improve`, and
+`poster_analysis` when Events adds it).
+
+**Refreshed model set (10, all live):** `deepseek/deepseek-chat` (cheap) · `openai/gpt-4o-mini`
+(cheap, vision) · `openai/gpt-5-nano` (cheap, vision) · `google/gemini-2.5-flash-lite` (cheap, vision) ·
+`anthropic/claude-haiku-5.5` (cheap, vision) · `anthropic/claude-sonnet-5` (paid, vision) ·
+`openrouter/free` (free, vision router) · `z-ai/glm-5.3:free` (free) ·
+`nvidia/nemotron-3-ultra-550b-a55b:free` (free) · `nvidia/nemotron-3.5-super-vl:free` (free, vision).
+
+Consequences: `recommendation` is **revived** (it had no live model at all); `template_assistance`
+head stays free (`z-ai/glm-5.3:free`); no retired id remains in the manifest.
 
 ## 3. Design decisions
 
@@ -62,13 +99,13 @@ offered (`openrouter/free` — the SAM `template_improve` model — is live too)
   "version": 1,
   "free_routers": ["openrouter/free"],
   "models": {
-    "deepseek/deepseek-chat":            {"cost_tier": "cheap", "max_tokens": 4096, "default_timeout": 10, "supports_vision": false, "price_per_mtok": 0.685},
-    "meta-llama/llama-3.2-3b-instruct:free": {"cost_tier": "free", "max_tokens": 4096, "default_timeout": 10, "supports_vision": false, "price_per_mtok": 0.0},
-    "openrouter/free":                   {"cost_tier": "free",  "max_tokens": 4096, "default_timeout": 15, "supports_vision": true,  "price_per_mtok": 0.0}
+    "deepseek/deepseek-chat":       {"cost_tier": "cheap", "max_tokens": 4096, "default_timeout": 10, "supports_vision": false, "price_per_mtok": 0.643, "catalogue_verified_at": "2026-12-30", "retired": false},
+    "google/gemini-2.5-flash-lite": {"cost_tier": "cheap", "max_tokens": 4096, "default_timeout": 10, "supports_vision": true,  "price_per_mtok": 0.25,  "catalogue_verified_at": "2026-12-30", "retired": false},
+    "openrouter/free":              {"cost_tier": "free",  "max_tokens": 4096, "default_timeout": 15, "supports_vision": true,  "price_per_mtok": 0.0,   "catalogue_verified_at": "2026-12-30", "retired": false}
   },
   "profiles": {
     "structured_extraction": {
-      "chain": ["deepseek/deepseek-chat", "meta-llama/llama-3.2-3b-instruct:free", "..."],
+      "chain": ["deepseek/deepseek-chat", "openrouter/free", "z-ai/glm-5.3:free", "google/gemini-2.5-flash-lite", "..."],
       "overrides": {"deepseek/deepseek-chat": {"max_tokens": 500}},
       "allowed_models": ["..."],
       "max_cost_tier": "paid",
@@ -89,8 +126,8 @@ Rules: every `chain` id MUST exist in `models`; every `overrides` key MUST be in
 a `:free` id or membership of `free_routers`. `policy` (`quality` | `cost`) is **informational** in
 Phase A (documents *why* the chain is ordered as it is — decision D9); it changes no behaviour.
 Model entries also carry `price_per_mtok`, `catalogue_verified_at` (date of the last
-`GET /api/v1/models` check) and `retired` (bool — the id is no longer offered by OpenRouter; see §2
-catalogue check and Q1 in §9).
+`GET /api/v1/models` check) and `retired` (bool — the id is no longer offered by OpenRouter; see the
+§2 catalogue check and the D14 refresh mapping in §2.1).
 
 ### Load timing, caching and override precedence
 
@@ -202,7 +239,8 @@ byte-identical; a parity test (`backend/tests/unit/test_ai_manifest_parity.py`) 
 | The `MembersLayer` build misses `sam/shared/ai/` → import error in prod | task T3.1 verifies the layer build; a smoke test imports the module from the layer path |
 | A JSON manifest breaks the registry's import-time typing/validation guarantee | the loader validates eagerly and raises `RegistryError` at import (same guarantee) |
 | A hidden hardcoded model id in a consumer or test fixture | "no model id outside the manifest" grep is a task exit-criterion **and** a test |
-| Retired model ids stay in the chains → a dead fallback costs one failed round-trip (latency), never money | recorded `retired: true`; removing/refreshing them is Q1 (its own change) |
+| A refreshed model behaves differently from the retired one (new models + prices) | D14 is the one accepted behaviour change, its own reviewable commit, mapping reviewed in §2.1 |
+| Retired ids could reappear if a new model is retired later | `catalogue_verified_at` + `retired` fields keep it visible; the catalogue re-check is a one-file change |
 | SAM text-sanitisation port drifts from Flask's | both planes tested against the same fixture case list (a parity test on cases, not on code) |
 
 ## 9. Decisions (former OD1–OD4 — settled 2026-12-30)
@@ -240,18 +278,15 @@ byte-identical; a parity test (`backend/tests/unit/test_ai_manifest_parity.py`) 
   `allowed_models` (today's `resolve_model()` semantics); it is replaced by the Phase-B
   tenant/system parameter. The manifest stays the single catalogue (see §4 "Load timing…").
 
-### Q1 — refresh the retired model ids? (**open**, not blocking Phase A)
-
-8 of the 10 registered ids are no longer offered (catalogue check 2026-12-30, §2). Phase A keeps the
-chains **exactly** (R7/D9) and marks those ids `retired: true` + `catalogue_verified_at`. Options:
-
-- **(a) leave them** — retired ids are dead fallbacks: they 404 and the chain moves on, cost nothing.
-  Recommended for Phase A (a behaviour-preserving refactor must not swap models).
-- **(b) prune** the retired ids — cleaner manifest, same outcomes, **except** `recommendation`
-  (both entries retired) which would then have an empty chain and must be removed or kept ≥ 1 entry.
-- **(c) refresh** each retired id to a live equivalent — revives `recommendation` and shortens
-  `template_assistance`, but it is a **behaviour change** (new models, new prices) and belongs in its
-  own small change, not in the Phase-A refactor.
+- **D14 — Retired model ids are refreshed to live equivalents (Q1, settled 2026-12-30: option (c)).**
+  The catalogue check (§2) found 8 of 10 registered ids retired. The manifest replaces each retired
+  id with a live equivalent of the same tier + modality — mapping in **§2.1**; the refreshed set is
+  10 live models and contains no `retired: true` entry. This is the **only deliberate behaviour
+  change** of Phase A: it revives `recommendation` (no live model before), replaces retired entries
+  in `structured_extraction`, `vision`, `text_generation` and `template_assistance`, and re-tiers the
+  former `google/gemini-flash-1.5` slot (labelled "free") to `google/gemini-2.5-flash-lite` (cheap).
+  It ships as its **own reviewable commit** (R7.5). `retired` + `catalogue_verified_at` stay in the
+  schema so a future retirement is visible; re-checking the catalogue is a one-file change.
 
 ## 10. Rollout, CI/CD and registration
 
