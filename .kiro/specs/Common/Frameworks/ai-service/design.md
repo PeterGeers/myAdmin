@@ -154,34 +154,56 @@ Model entries also carry `price_per_mtok`, `catalogue_verified_at` (date of the 
 ## 5. Adapter contract (same shape, both planes)
 
 ```python
-# transport is injected: OpenRouterTransport (requests) in prod, a fake in tests
-class AIRequest:          # no entity objects — text and/or image only
-    prompt: str           # caller's prompt (system/user split built by the adapter)
-    text: str | None = None       # document text -> sanitised before prompting
-    image_b64: str | None = None  # base64 payload
-    image_mime: str | None = None
-    max_tokens: int | None = None # optional cap (<= manifest max_tokens)
+# transport is injected: a module-like object with .post (requests) in prod, a fake in tests
+class AIRequest:                       # no entity objects — messages are built by the caller
+    messages: list                     # prebuilt (system/user, or a vision content list)
+    temperature: float | None = 0.1    # None -> the key is omitted from the payload
+    max_tokens: int | None = None      # override; default = the resolved model's max_tokens
+    timeout_override: int | None = None  # caps the model timeout: min(model.timeout, override)
+    json_out: bool = False             # parse content as JSON (code fence tolerated); invalid -> next
+    response_validator: Callable | None = None  # extra accept/reject (e.g. AISanitizer.validate_response)
+    extra_headers: Mapping[str, str] = {}       # e.g. HTTP-Referer / X-Title
+    text: str | None = None            # optional guard: sanitised; a rejected doc makes no call
 
 class AIResult:
     ok: bool
-    content: str | dict          # JSON parsed when the profile declares json_out
-    model_used: str
+    content: str | dict                # JSON parsed when json_out
+    model_used: str | None
     prompt_tokens: int
     completion_tokens: int
-    cost_estimate: float
+    total_tokens: int
+    cost_estimate: float               # tokens * manifest price_per_mtok / 1e6
     error: str | None
+    rejected: bool                     # the text guard rejected the document (no call made)
+    attempts: int
 
 class AIAdapter:
-    def complete(self, profile: str, request: AIRequest, *, transport=None) -> AIResult: ...
+    def __init__(self, *, resolver=None, transport=None, api_key=None, base_url=OPENROUTER_URL): ...
+    def complete(self, profile: str, request: AIRequest, chain=None) -> AIResult: ...
+    def list_models(self) -> list      # diagnostics; the health probe stays a direct probe (T2.6)
 ```
 
 Order inside `complete()` (same cost-guard order as h-dcn's `analyze_poster`):
-1. resolve profile (unknown → `RegistryError`); 2. iterate the chain — **validate each model against
-`allowed_models` / `max_cost_tier` first** (disallowed → typed error, no key read, no network);
-3. read the key fail-fast; 4. sanitise `text` (`AISanitizer`) + validate the image payload;
-5. build the request from the manifest entry (`timeout`, `max_tokens`, temperature); 6. call the
-transport; 7. parse (JSON inside a code fence tolerated); 8. build the usage envelope; 9. fall
-through the chain on timeout / API error / invalid response; all failed → `AIServiceError`.
+1. resolve the profile (`RegistryError` propagates — the consumer maps it to its own error shape) or
+take a pre-resolved `chain` a consumer exposes as its own seam;
+2. **fail-closed validation of the whole chain** against the manifest profile's `allowed_models` /
+`max_cost_tier` — `DisallowedModelError` **before** the key read and before any network call;
+3. optional `text` guard (`AISanitizer`; rejected → `ok=False, rejected=True`, no call);
+4. key read fail-fast (`AIConfigError` when missing);
+5. per model: build the payload from the manifest entry (`timeout`, `max_tokens`, temperature),
+call the injected transport;
+6. parse (`choices[0].message.content`), JSON when `json_out` (code fence stripped), optional
+`response_validator`;
+7. usage envelope (prompt/completion/total tokens + `cost_estimate` from `price_per_mtok`);
+8. fall through the chain on non-200 / timeout / invalid JSON / validator rejection; when every
+model fails → `AIResult(ok=False, error=...)` (consumers keep their own terminal error strings).
+
+**Implementation note (T2.1–T2.3, as built):** consumers build their prompts and pass `messages`;
+the transport is the `requests` module (so existing tests that patch `requests.post` — directly or
+via a consumer module attribute — keep intercepting the call) and the resolver is the shared
+`manifest.resolver` (so patching `resolver.resolve_profile` still injects a test chain).
+`AIServiceError` is part of the exported vocabulary; `complete()` returns `ok=False` for the
+all-models-failed case so each consumer can keep its existing error message.
 
 Error vocabulary shared with today's `ai_improve.py`: `AIConfigError`, `AIServiceError`,
 `DisallowedModelError`, plus `RegistryError` from the loader. SAM maps them in

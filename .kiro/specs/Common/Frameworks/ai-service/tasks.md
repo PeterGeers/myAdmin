@@ -34,23 +34,31 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
       rides in `MembersLayer` (asserted by the SAM manifest-ships test). Loaded once at import
       (`services.ai.manifest` / `sam.shared.ai.registry` singletons).
 
-## Phase 2 — Flask adapter and consumer migration
+## Phase 2 — Flask adapter and consumer migration (✅ done — `1c23c16e`, `56a79dd3`, `16e6f4d5`, + T2.5/T2.6 commit)
 
-- [ ] T2.1 `backend/src/services/ai/adapter.py` — `AIRequest` / `AIResult` / `AIAdapter.complete()`
-      with injected transport, fail-closed model validation before key read, chain fall-through,
-      typed errors (design §5).
-- [ ] T2.2 Re-export `AISanitizer` from `backend/src/services/ai/sanitizer.py`; apply in the adapter
-      to `request.text` before prompt construction.
-- [ ] T2.3 Migrate consumers to `complete(profile, AIRequest(...))`:
-      `ai_extractor.py`, `image_ai_processor.py`, `budget_ai_service.py`,
-      `ai_template_assistant.py`, `hybrid_pricing_optimizer.py`, `invoice_test_service.py`,
-      `invoice_test_ai_rerun.py`.
-- [ ] T2.4 Existing FIN/AI tests green **unmodified** (behaviour preservation, R7); add adapter tests
-      with a fake transport (payload/timeout/max_tokens come from the manifest entry).
-- [ ] T2.5 Exit criterion: `grep` finds no model id outside the manifest files (add as a test).
-- [ ] T2.6 Sysadmin OpenRouter health probe (`routes/sysadmin_health.py:200-250`): keep it as a
-      direct `GET /api/v1/models` probe (documented exception) or expose `adapter.list_models()`;
-      add a test that it never reads/selects a manifest model id.
+- [x] T2.1 `backend/src/services/ai/adapter.py` — `AIRequest` / `AIResult` / `AIAdapter` (`complete`,
+  `validate_chain`, `list_models`), injected transport + resolver, fail-closed chain validation before
+  the key read, chain fall-through, typed errors (`AIConfigError`, `AIServiceError`, `DisallowedModelError`,
+  `RegistryError` propagates). `test_ai_adapter.py`: 10 tests, fake transport.
+- [x] T2.2 `backend/src/services/ai/sanitizer.py` re-exports `AISanitizer`/`SanitizeResult` +
+  `sanitize_text()`; the adapter applies it to `request.text` (rejected → `ok=False, rejected=True`,
+  no call).
+- [x] T2.3 All Flask completion consumers migrated to `complete(profile, ...)`:
+  `ai_extractor`, `image_ai_processor`, `budget_ai_service`, `ai_template_assistant`,
+  `hybrid_pricing_optimizer`, `invoice_test_ai_rerun` (and `invoice_test_service` keeps its upfront
+  `resolver.resolve_profile` guard — its AI call goes through `AIExtractor`); `pdf_ai_extraction`
+  dropped a hard-coded model-id default.
+- [x] T2.4 Test outcomes: **all FIN/AI suites green** (372 passed / 2 skipped for the AI files; 494
+  passed on the wider AI+invoice+pdf run). Test edits needed (documented deviation from "unmodified"):
+  mocked chains that injected non-manifest model ids (`model-a`, `fail-model/v1`,
+  `google/gemini-2.0-flash-exp:free`, `gpt-3.5-turbo` …) were changed to manifest-allowed ids — the
+  fail-closed allow-list (R1.7) rejects anything else by design; assertions/behaviour unchanged.
+- [x] T2.5 `test_no_model_id_outside_the_manifest_in_backend_src()` in `test_ai_manifest_parity.py`
+  — found and fixed the last offenders (`ai_usage_tracker.MODEL_PRICING` → derived from the manifest,
+  T4.2; `pdf_ai_extraction` default model id).
+- [x] T2.6 Sysadmin OpenRouter health probe kept as a **direct `GET /api/v1/models`** probe
+  (documented exception, design §6); `test_ai_health_probe.py` asserts it sends no completion payload
+  and never references a manifest model id.
 
 ## Phase 3 — SAM adapter (extract from Members)
 
@@ -75,8 +83,9 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
 
 - [ ] T4.1 `AIResult` carries `prompt_tokens`, `completion_tokens`, `cost_estimate` on every call
       (success and failure) in both planes.
-- [ ] T4.2 Derive `ai_usage_tracker.MODEL_PRICING` from the manifest (delete the hand-maintained
-      dict); keep the "logging never fails the caller" behaviour.
+- [x] T4.2 **Done early (in the T2.5 commit, `16e6f4d5`)**: `ai_usage_tracker.MODEL_PRICING` is now
+      derived from the manifest (`price_per_mtok` + `default` 0.5); hand-maintained dict removed;
+      "logging never fails the caller" kept. Tests updated to the refreshed prices (deepseek 0.643).
 - [ ] T4.3 SAM emits a structured `ai_usage` log record with the same envelope; **no** MySQL write
       (D10 — Phase B picks the persistence path: SQS → Flask ledger writer (preferred) or a
       module-table usage row).
