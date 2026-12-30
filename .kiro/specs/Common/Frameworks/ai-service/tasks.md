@@ -121,13 +121,19 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
 
 ## Phase 6 — Verification and CI/CD (steering 43)
 
-- [ ] T6.1 Run the full backend + SAM test suites; record that registry, `ai_improve` and FIN
-      extractor tests pass unmodified.
-- [ ] T6.2 Confirm the CI/CD surface: no new workflow, no samconfig parameter, no IAM change;
-      per-PR CodeQL + GitGuardian gates apply; Flask ships on `test`→`main` via the existing backend
-      deploy; the SAM change ships through `.github/workflows/deploy-sam-members.yml` unchanged.
-- [ ] T6.3 Promote `test`→`main` as the production-release gate; no migration, no cutover, no notice
-      (behaviour-preserving refactor).
+- [x] T6.1 Full suites run (2026-12-30): **backend `tests/unit` — 8297 passed, 12 skipped** (12m04s);
+  **SAM `sam/tests` — 4348 tests, 0 failures, 0 errors, 41 skipped** (xdist, 20s). Registry / parity /
+  `ai_improve` / FIN-extractor tests all green (the `ai_improve` + upstream-502 + parity-harness files
+  unmodified; registry + extractor files changed only for the D14 ids, per T1.7/T2.4 notes).
+- [x] T6.2 CI/CD surface confirmed: **no** change to `.github/**`, `sam/members/template.yaml`,
+  `sam/members/samconfig.toml`, `sam/pretokengen` or IAM (`git diff` on those paths is empty).
+  `deploy-sam-members.yml` already triggers on `sam/shared/**`, so the new `sam/shared/ai/**` ships
+  with the unchanged workflow; `backend-code-quality.yml` triggers on `backend/**`. Spec PR #412
+  (base `test`): all gates pass (CodeQL, Analyze ×3, Backend Gate, GitGuardian). PR #413 is stacked
+  on the spec branch → only GitGuardian runs until it is retargeted to `test` after #412 merges.
+- [ ] T6.3 Promote `test`→`main` — **pending release** (per owner preference: one combined
+  `test`→`main` promote for the batch, not per PR). No migration, no cutover, no notice
+  (behaviour-preserving refactor).
 
 ## Decisions settled (design §9) — do not re-open without a note
 
