@@ -16,8 +16,8 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
         evidence (date + `GET /api/v1/models`).
 - [ ] T1.2 Flask manifest loader `backend/src/services/ai/manifest.py` — load + eager validation
       (unknown model, duplicate, override outside chain, chain ⊄ `allowed_models`, cost_tier >
-      max_cost_tier, `free` without `:free`/router evidence), expose `MODELS`, `PROFILES`,
-      `resolver`.
+      max_cost_tier, `free` without `:free`/router evidence, `policy ∈ {quality, cost}`), expose
+      `MODELS`, `PROFILES`, `resolver`.
 - [ ] T1.3 Make `backend/src/services/ai_model_registry.py` a thin re-export of `ai.manifest`
       (same public names/dataclasses/exceptions) — no caller or test change.
 - [ ] T1.4 SAM loader `sam/shared/ai/registry.py` — same validation, same vocabulary, independent
@@ -56,7 +56,9 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
       `error_mapping.py:33` are unchanged.
 - [ ] T3.3 Existing `sam/tests/test_ai_improve_adapter.py` + `test_ai_improve_upstream_502.py` pass
       **unmodified**.
-- [ ] T3.4 Minimal SAM text sanitiser port (OD4) + shared fixture case-list parity test with Flask.
+- [ ] T3.4 Minimal SAM text sanitiser port (`sam/shared/ai/sanitizer.py`, D12: the 5 injection
+      patterns, `MAX_TEXT_LENGTH = 10 000`, `REJECTION_THRESHOLD = 0.50`) + image payload validation
+      on the vision path + shared fixture case-list parity test with Flask.
 - [ ] T3.5 No template / samconfig / env-var change: confirm `OPENROUTER_API_KEY` and
       `MEMBERS_AI_MODEL` wiring untouched (`sam/members/template.yaml:882-883`).
 
@@ -67,7 +69,8 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
 - [ ] T4.2 Derive `ai_usage_tracker.MODEL_PRICING` from the manifest (delete the hand-maintained
       dict); keep the "logging never fails the caller" behaviour.
 - [ ] T4.3 SAM emits a structured `ai_usage` log record with the same envelope; **no** MySQL write
-      (OD2 left open for Phase B).
+      (D10 — Phase B picks the persistence path: SQS → Flask ledger writer (preferred) or a
+      module-table usage row).
 
 ## Phase 5 — Drift fixes, docs and registration
 
@@ -91,10 +94,19 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
 - [ ] T6.3 Promote `test`→`main` as the production-release gate; no migration, no cutover, no notice
       (behaviour-preserving refactor).
 
-## Open decisions (to settle before/while implementing)
+## Decisions settled (design §9) — do not re-open without a note
 
-- OD1 chain order (keep + fix doc) — design §9.
-- OD2 SAM usage persistence — Phase B.
-- OD3 `poster_analysis` profile added by the Events spec (D14) — this spec only provides the seam.
-- OD4 minimal SAM sanitiser port — in Phase A per design §9.
+- **D9** (was OD1) chain order: keep as-is, record via the informational `policy` field, fix the FIN doc;
+  re-evaluate free-first per profile in Phase B with ledger data.
+- **D10** (was OD2) SAM usage: structured log only in Phase A; Phase B picks SQS → Flask ledger
+  (preferred) or a module-table usage row.
+- **D11** (was OD3) `poster_analysis`: Events-owned, free-only h-dcn parity (vision, `json_out`,
+  timeout 30, temperature 0.2); widening is a Phase-B tenant/system decision; input to Events D14.
+- **D12** (was OD4) minimal SAM sanitiser port in Phase A (5 patterns, 10 000 cap, 0.50 rejection +
+  image validation) with a shared case fixture list.
+- **D13** env model override stays in Phase A (validated fail-closed against `allowed_models`),
+  replaced by the Phase-B tenant/system parameter.
+
+Not in this spec (owner: Events): the `poster_analysis` manifest entry itself and the public-endpoint
+throttle (D11).
 

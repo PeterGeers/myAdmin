@@ -44,7 +44,7 @@ quota, no hosted gateway.
 | D4 | **Policy is data**: `profile.allowed_models` + `profile.max_cost_tier`; validation is fail-closed **before** the key read / network call | preserves today's free-only guarantee for `template_improve`/`poster_analysis`, keeps tiered chains for FIN |
 | D5 | **Chain order preserved as-is** in Phase A; the manifest documents the real order | behaviour preservation (R7); the "free first" sentence in the FIN spec is corrected instead of reordering chains (reordering would change cost *and* reliability characteristics) |
 | D6 | **Sanitisation lives at the seam** for text inputs; the vision path and the poster path get the same pre-flight (text fields of the request sanitised; image payload validated for size/type) | today only `ai_extractor.py` calls `AISanitizer` |
-| D7 | **Usage envelope on every result**; Flask persists via `AIUsageTracker` (unchanged table), SAM emits a structured log record (no MySQL at request time) | ADR 0005/0006; OD2 decides persistence in Phase B |
+| D7 | **Usage envelope on every result**; Flask persists via `AIUsageTracker` (unchanged table), SAM emits a structured log record (no MySQL at request time) | ADR 0005/0006; D10 decides the SAM persistence path in Phase B |
 | D8 | **Phase B hook designed in, unused**: the resolver signature accepts an optional `overrides` argument (unused in Phase A, no tenant logic) | avoids a breaking change later; keeps Phase A free of tenant branching |
 
 ## 4. Manifest schema (illustrative — exact chains from today's code)
@@ -63,12 +63,14 @@ quota, no hosted gateway.
       "chain": ["deepseek/deepseek-chat", "meta-llama/llama-3.2-3b-instruct:free", "..."],
       "overrides": {"deepseek/deepseek-chat": {"max_tokens": 500}},
       "allowed_models": ["..."],
-      "max_cost_tier": "paid"
+      "max_cost_tier": "paid",
+      "policy": "quality"
     },
     "template_improve": {
       "chain": ["openrouter/free"],
       "allowed_models": ["openrouter/free"],
-      "max_cost_tier": "free"
+      "max_cost_tier": "free",
+      "policy": "cost"
     }
   }
 }
@@ -76,7 +78,8 @@ quota, no hosted gateway.
 
 Rules: every `chain` id MUST exist in `models`; every `overrides` key MUST be in `chain`; every
 `chain` id MUST be in `allowed_models`; `cost_tier` ≤ `max_cost_tier`; `cost_tier="free"` requires
-a `:free` id or membership of `free_routers`.
+a `:free` id or membership of `free_routers`. `policy` (`quality` | `cost`) is **informational** in
+Phase A (documents *why* the chain is ordered as it is — decision D9); it changes no behaviour.
 
 ### Load timing, caching and override precedence
 
@@ -186,21 +189,35 @@ byte-identical; a parity test (`backend/tests/unit/test_ai_manifest_parity.py`) 
 | Re-tiering `google/gemini-flash-1.5` changes ledger costs (not outputs) | expected and documented; no extraction behaviour change |
 | SAM text-sanitisation port drifts from Flask's | both planes tested against the same fixture case list (a parity test on cases, not on code) |
 
-## 9. Open decisions
+## 9. Decisions (former OD1–OD4 — settled 2026-12-30)
 
-- **OD1 — chain-order policy.** Today's code leads with cheap/paid models in 4 of 5 profiles while
-  `fin-budget/design.md:624` says free-first. Phase A **documents reality** and preserves the order;
-  whether a profile should be re-ordered (free-first) is a behaviour/cost decision for Phase B (it
-  changes reliability and cost together). Recommended: keep the order, fix the doc.
-- **OD2 — SAM usage persistence.** SAM cannot write MySQL at request time. Options: (a) structured
-  log only (Phase A default); (b) a small DynamoDB usage row in the module's own table; (c) emit to
-  the Flask plane via an API/queue. Decide in Phase B; nothing in Phase A depends on it.
-- **OD3 — `poster_analysis` profile home.** The profile is added to the manifest by the **Events**
-  spec (its consumer). Whether it is free-only (h-dcn parity → `openrouter/free`) is Events **D14**;
-  with this block it is **data** (`allowed_models`), not code.
-- **OD4 — sanitisation in SAM.** SAM has no `AISanitizer` port today. Phase A adds a minimal port
-  (length cap, control-char strip, instruction-anchor check + a rejection rule) so both planes share
-  the same pre-flight; the full Flask sanitiser stays in Flask.
+- **D9 — Chain order: document reality, decide per profile (was OD1).** Keep today's chain order —
+  **no reordering in Phase A** (behaviour preservation, R7). Record the order as the policy through
+  an informational `policy` field per profile (`quality` | `cost`) in the manifest, and correct
+  `fin-budget/design.md:624`. Re-evaluating free-first per profile is a **Phase-B** decision,
+  taken with ledger data (`ai_usage_log`: head-model success rate vs cost). Rationale: reordering
+  mixes a cost decision with a reliability change.
+- **D10 — SAM usage persistence (was OD2).** Phase A: SAM emits the structured `ai_usage` log
+  record only (same envelope), **no MySQL write**. Phase B picks the persistence path:
+  **(c) SQS → Flask ledger writer** — preferred if the goal is one platform ledger (reuses the
+  `MailSendQueue` / `MailWorkerFunction` precedent; the writer must be idempotent), or
+  **(b) a `usage#` row in the module's own DynamoDB table** — simpler, per module. Quota
+  enforcement is blocked on this decision.
+- **D11 — `poster_analysis` profile: Events-owned, free-only (was OD3).** The profile is added to
+  the manifest by the **Events** spec (its consumer) as: vision, `json_out`, `timeout 30`,
+  `temperature 0.2`, `chain`/`allowed_models = ["openrouter/free"]`, `max_cost_tier = "free"`,
+  `policy = "cost"` → **h-dcn parity**. Widening to a paid vision model is a Phase-B tenant/system
+  decision (data, not code). The Events spec also owns the public-endpoint throttle (steering 44).
+  This is the input to Events **D14**.
+- **D12 — Minimal SAM sanitiser port in Phase A (was OD4).** Add `sam/shared/ai/sanitizer.py`:
+  the same 5 injection patterns, `MAX_TEXT_LENGTH = 10 000`, `REJECTION_THRESHOLD = 0.50` as the
+  Flask `AISanitizer`, plus image payload validation (size/type) on the vision path. Both planes
+  are tested against one shared fixture case list. The full Flask `AISanitizer` (prompt build +
+  response validation) stays in Flask — no full port in Phase A.
+- **D13 — Env model override stays in Phase A.** The env model var (`MEMBERS_AI_MODEL`, and an
+  Events equivalent later) overrides the profile's chain head and is validated fail-closed against
+  `allowed_models` (today's `resolve_model()` semantics); it is replaced by the Phase-B
+  tenant/system parameter. The manifest stays the single catalogue (see §4 "Load timing…").
 
 ## 10. Rollout, CI/CD and registration
 

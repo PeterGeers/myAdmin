@@ -5,7 +5,8 @@ Phase C (hosted AI gateway) are deliberately out of scope here (see §Out of sco
 
 **Related:** `.kiro/specs/Common/ai-model-registry/` (the Flask registry contract this extends),
 `.kiro/specs/Events/001-event-migration/analysis.md` §4.1 + the proposed **D14** (AI poster analysis —
-owner + model regime; to be recorded in the Events analysis), `.kiro/specs/FIN/fin-budget/design.md:624`, steering `37-shared-building-blocks.md`,
+owner + model regime; to be recorded in the Events analysis; input settled here as **D11**),
+`.kiro/specs/FIN/fin-budget/design.md:624`, steering `37-shared-building-blocks.md`,
 `36-config-and-parameters.md`.
 
 ## Introduction
@@ -128,8 +129,8 @@ that cost is attributable per tenant, module and profile.
 2. THE Flask adapter SHALL persist successful usage through the existing `AIUsageTracker`
    (`ai_usage_log`) — no new table in Phase A.
 3. THE SAM adapter SHALL emit the same envelope as a structured log record and SHALL NOT write
-   MySQL at request time (ADR 0005/0006). Persisting SAM usage is **OD2** (design §9), decided in
-   Phase B.
+   MySQL at request time (ADR 0005/0006). Persisting SAM usage is **D10** (design §9): Phase B
+   picks the path — SQS → Flask ledger writer (preferred) or a module-table usage row.
 4. Usage logging SHALL NOT fail the caller (existing "never fail the extraction because of logging"
    rule).
 5. THE `MODEL_PRICING` table SHALL be derived from the manifest (single source), not a second
@@ -148,7 +149,9 @@ so that the cost policy is auditable and no "free" label is wrong.
 2. `google/gemini-flash-1.5` SHALL be re-tiered to its real tier in the manifest and the
    `MODEL_PRICING` table SHALL follow it.
 3. THE fallback order retained per profile SHALL be the **actual** current order (no reordering in
-   Phase A — behaviour preservation, R7); the manifest SHALL record the order as the policy.
+   Phase A — behaviour preservation, R7; decision D9); the manifest SHALL record the order as an
+   informational per-profile `policy` field (`quality` | `cost`). Re-ordering is a Phase-B decision
+   taken with ledger data.
 4. `.kiro/specs/FIN/fin-budget/design.md:624` SHALL be corrected to describe the real per-profile
    order (chain head may be `cheap`/`paid`), cross-referencing this spec.
 5. THE policy fields (`allowed_models`, `max_cost_tier`) SHALL be data, so a profile can be
@@ -218,7 +221,7 @@ change, so it can ship without a migration, a cutover or a notice.
 - **Phase B — governance:** system-scope parameters per profile (`ai.profile.<name>.default_model`,
   `.allowed_models`, `.max_cost_tier`, `.enabled`), tenant-scope overrides within the ceiling,
   `FUNCTION_REGISTRY` entries for AI per module, SysAdmin settings panel + usage report, quota
-  enforcement, SAM usage persistence (OD2), `poster_analysis` profile/consumer (the Events spec
+  enforcement, SAM usage persistence (D10), `poster_analysis` profile/consumer (the Events spec
   adds its own consumer; the profile lands in the manifest when that ships).
 - **Phase C — hosted gateway:** a standalone AI API service (central quota, key isolation) — only
   if Phase B shows it is needed.
