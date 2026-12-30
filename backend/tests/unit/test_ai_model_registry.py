@@ -344,16 +344,16 @@ class TestActualRegistryProfiles:
             assert name in msg, f"Error message should list available profile '{name}'"
 
     @pytest.mark.unit
-    def test_list_models_returns_all_ten(self):
-        """resolver.list_models() returns exactly 10 entries."""
+    def test_list_models_returns_all_manifest_models(self):
+        """resolver.list_models() returns the manifest models (10 legacy + openrouter/free)."""
         models = actual_resolver.list_models()
-        assert len(models) == 10, f"Expected 10 models, got {len(models)}"
+        assert len(models) == 11, f"Expected 11 models, got {len(models)}"
 
     @pytest.mark.unit
-    def test_list_profiles_returns_five(self):
-        """resolver.list_profiles() returns exactly 5 names."""
+    def test_list_profiles_returns_all_manifest_profiles(self):
+        """resolver.list_profiles() returns the 5 FIN profiles + template_improve (SAM)."""
         profiles = actual_resolver.list_profiles()
-        assert len(profiles) == 5, f"Expected 5 profiles, got {len(profiles)}"
+        assert len(profiles) == 6, f"Expected 6 profiles, got {len(profiles)}"
 
     @pytest.mark.unit
     def test_structured_extraction_chain_order(self):
@@ -450,9 +450,7 @@ class TestNoHardcodedModelStrings:
         src_dir = _get_backend_src_dir()
         file_path = os.path.join(src_dir, consumer_file)
 
-        assert os.path.exists(file_path), (
-            f"Consumer file not found: {file_path}"
-        )
+        assert os.path.exists(file_path), f"Consumer file not found: {file_path}"
 
         violations = _find_hardcoded_models(file_path, KNOWN_MODEL_IDS)
 

@@ -1,0 +1,221 @@
+{
+  "version": 1,
+  "catalogue_verified_at": "2026-12-30",
+  "catalogue_source": "GET https://openrouter.ai/api/v1/models",
+  "free_routers": [
+    "openrouter/free"
+  ],
+  "models": {
+    "deepseek/deepseek-chat": {
+      "cost_tier": "cheap",
+      "max_tokens": 4096,
+      "default_timeout": 10,
+      "supports_vision": false,
+      "price_per_mtok": 0.685,
+      "retired": false
+    },
+    "meta-llama/llama-3.2-3b-instruct:free": {
+      "cost_tier": "free",
+      "max_tokens": 4096,
+      "default_timeout": 10,
+      "supports_vision": false,
+      "price_per_mtok": null,
+      "retired": true
+    },
+    "moonshotai/kimi-k2:free": {
+      "cost_tier": "free",
+      "max_tokens": 4096,
+      "default_timeout": 10,
+      "supports_vision": false,
+      "price_per_mtok": null,
+      "retired": true
+    },
+    "google/gemini-flash-1.5": {
+      "cost_tier": "free",
+      "max_tokens": 4096,
+      "default_timeout": 10,
+      "supports_vision": false,
+      "price_per_mtok": null,
+      "retired": true
+    },
+    "microsoft/phi-3-mini-128k-instruct:free": {
+      "cost_tier": "free",
+      "max_tokens": 4096,
+      "default_timeout": 10,
+      "supports_vision": false,
+      "price_per_mtok": null,
+      "retired": true
+    },
+    "openai/gpt-3.5-turbo": {
+      "cost_tier": "paid",
+      "max_tokens": 4096,
+      "default_timeout": 10,
+      "supports_vision": false,
+      "price_per_mtok": null,
+      "retired": true
+    },
+    "openai/gpt-4o-mini": {
+      "cost_tier": "cheap",
+      "max_tokens": 4096,
+      "default_timeout": 15,
+      "supports_vision": true,
+      "price_per_mtok": 0.375,
+      "retired": false
+    },
+    "google/gemini-2.0-flash-exp:free": {
+      "cost_tier": "free",
+      "max_tokens": 4096,
+      "default_timeout": 15,
+      "supports_vision": true,
+      "price_per_mtok": null,
+      "retired": true
+    },
+    "anthropic/claude-3-haiku": {
+      "cost_tier": "cheap",
+      "max_tokens": 4096,
+      "default_timeout": 15,
+      "supports_vision": true,
+      "price_per_mtok": null,
+      "retired": true
+    },
+    "anthropic/claude-3.5-sonnet": {
+      "cost_tier": "paid",
+      "max_tokens": 4096,
+      "default_timeout": 15,
+      "supports_vision": false,
+      "price_per_mtok": null,
+      "retired": true
+    },
+    "openrouter/free": {
+      "cost_tier": "free",
+      "max_tokens": 4096,
+      "default_timeout": 15,
+      "supports_vision": true,
+      "price_per_mtok": 0.0,
+      "retired": false
+    }
+  },
+  "profiles": {
+    "structured_extraction": {
+      "chain": [
+        "deepseek/deepseek-chat",
+        "meta-llama/llama-3.2-3b-instruct:free",
+        "moonshotai/kimi-k2:free",
+        "google/gemini-flash-1.5",
+        "microsoft/phi-3-mini-128k-instruct:free",
+        "openai/gpt-3.5-turbo"
+      ],
+      "overrides": {
+        "deepseek/deepseek-chat": {
+          "max_tokens": 500
+        },
+        "openai/gpt-3.5-turbo": {
+          "max_tokens": 500
+        }
+      },
+      "allowed_models": [
+        "deepseek/deepseek-chat",
+        "meta-llama/llama-3.2-3b-instruct:free",
+        "moonshotai/kimi-k2:free",
+        "google/gemini-flash-1.5",
+        "microsoft/phi-3-mini-128k-instruct:free",
+        "openai/gpt-3.5-turbo"
+      ],
+      "max_cost_tier": "paid",
+      "policy": "quality"
+    },
+    "vision": {
+      "chain": [
+        "openai/gpt-4o-mini",
+        "google/gemini-2.0-flash-exp:free",
+        "anthropic/claude-3-haiku"
+      ],
+      "overrides": {
+        "openai/gpt-4o-mini": {
+          "max_tokens": 500,
+          "timeout": 15
+        }
+      },
+      "allowed_models": [
+        "openai/gpt-4o-mini",
+        "google/gemini-2.0-flash-exp:free",
+        "anthropic/claude-3-haiku"
+      ],
+      "max_cost_tier": "paid",
+      "policy": "quality"
+    },
+    "text_generation": {
+      "chain": [
+        "deepseek/deepseek-chat",
+        "google/gemini-flash-1.5",
+        "openai/gpt-3.5-turbo"
+      ],
+      "overrides": {},
+      "allowed_models": [
+        "deepseek/deepseek-chat",
+        "google/gemini-flash-1.5",
+        "openai/gpt-3.5-turbo"
+      ],
+      "max_cost_tier": "paid",
+      "policy": "quality"
+    },
+    "template_assistance": {
+      "chain": [
+        "google/gemini-flash-1.5",
+        "meta-llama/llama-3.2-3b-instruct:free",
+        "deepseek/deepseek-chat",
+        "anthropic/claude-3.5-sonnet"
+      ],
+      "overrides": {
+        "deepseek/deepseek-chat": {
+          "max_tokens": 2000
+        },
+        "anthropic/claude-3.5-sonnet": {
+          "max_tokens": 2000,
+          "timeout": 20
+        }
+      },
+      "allowed_models": [
+        "google/gemini-flash-1.5",
+        "meta-llama/llama-3.2-3b-instruct:free",
+        "deepseek/deepseek-chat",
+        "anthropic/claude-3.5-sonnet"
+      ],
+      "max_cost_tier": "paid",
+      "policy": "quality"
+    },
+    "recommendation": {
+      "chain": [
+        "openai/gpt-3.5-turbo",
+        "moonshotai/kimi-k2:free"
+      ],
+      "overrides": {
+        "openai/gpt-3.5-turbo": {
+          "max_tokens": 1500,
+          "timeout": 15
+        },
+        "moonshotai/kimi-k2:free": {
+          "max_tokens": 1500,
+          "timeout": 15
+        }
+      },
+      "allowed_models": [
+        "openai/gpt-3.5-turbo",
+        "moonshotai/kimi-k2:free"
+      ],
+      "max_cost_tier": "paid",
+      "policy": "quality"
+    },
+    "template_improve": {
+      "chain": [
+        "openrouter/free"
+      ],
+      "overrides": {},
+      "allowed_models": [
+        "openrouter/free"
+      ],
+      "max_cost_tier": "free",
+      "policy": "cost"
+    }
+  }
+}
