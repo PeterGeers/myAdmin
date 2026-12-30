@@ -1,5 +1,12 @@
 # Design Document: AI Model Registry
 
+> **Extended by `.kiro/specs/Common/Frameworks/ai-service/` (Phase A — shipped).** The registry
+> data now lives in the shared JSON manifest (`backend/src/services/ai_models.json`, mirrored
+> byte-identically at `sam/shared/ai/ai_models.json`) and `backend/src/services/ai_model_registry.py`
+> is a thin re-export facade preserving this spec's public API (`MODELS`/`PROFILES`/`resolver`,
+> dataclasses, `RegistryError`, the validators). The tests in this spec remain authoritative for
+> the Flask registry contract.
+
 ## Overview
 
 The AI Model Registry centralizes all OpenRouter model configuration into a single Python module (`backend/src/services/ai_model_registry.py`). It replaces hardcoded model fallback chains scattered across five consumer modules with a structured registry of model entries and task-based profiles.

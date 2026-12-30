@@ -18,7 +18,7 @@ implementation and never copies them (facts live in one place; `00-index.md`).
 | Table Filter Framework v2 | frontend | Stable | `.kiro/specs/Common/Frameworks/table-filter-framework-v2/design.md` | `frontend/src/pages/ZZPInvoices.tsx` |
 | API response & error standard v1.0 | full-stack | Stable | `.kiro/specs/Common/Frameworks/api-response-standard/` | SAM Members; ZZP invoice |
 | Lazy edit-on-click dropdown | frontend | Stable | `.kiro/specs/Common/Frameworks/lazy-select/LAZY_SELECT.md` | `frontend/src/components/members/MembersFieldFormBody.tsx` |
-| AI Service — model registry + adapter (Phase A: unify) | full-stack | Planned | `.kiro/specs/Common/Frameworks/ai-service/design.md` | today: Flask `backend/src/services/ai_model_registry.py` + `ai_extractor.py`; SAM `sam/members/domain/ai_improve.py` → target `sam/shared/ai/` |
+| AI Service — model registry + adapter | full-stack | Stable | `.kiro/specs/Common/Frameworks/ai-service/design.md` | Flask `backend/src/services/ai/` (`manifest.py` + `adapter.py`, `ai_extractor.py`); SAM `sam/shared/ai/` (`registry.py` + `adapter.py`, `sam/members/domain/ai_improve.py`) |
 
 Scope = which plane(s) the block serves. Status = Stable (use it) · In-progress (being built) ·
 Planned (don't rely on it yet). When a block changes state, update its row here.

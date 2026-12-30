@@ -30,7 +30,7 @@ areas (FIN, STR, Members, …), `Common` is itself a grouping of sub-areas.
 | Cognito/Tenant/invoice-lines-tenant-isolation | Tenant isolation for invoice lines. | [invoice-lines-tenant-isolation](invoice-lines-tenant-isolation) |
 | parameter-driven-config | Parameter-driven configuration store. | [parameter-driven-config](parameter-driven-config) |
 | ai-model-registry | AI model registry. | [ai-model-registry](ai-model-registry) |
-| Frameworks/ai-service | AI Service — shared model registry (manifest) + adapter seam. Draft, Phase A (unify). | [Frameworks/ai-service](Frameworks/ai-service) |
+| Frameworks/ai-service | AI Service — shared model registry (manifest) + adapter seam. **Phase A (unify) complete** (Flask + SAM). Phase B (governance) pending. | [Frameworks/ai-service](Frameworks/ai-service) |
 | pivot-views-dynamic | Dynamic pivot views. | [pivot-views-dynamic](pivot-views-dynamic) |
 | Reporting | Shared reporting concerns. | [Reporting](Reporting) |
 | Chakra | Chakra UI usage/standards. | [Chakra](Chakra) |

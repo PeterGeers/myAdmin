@@ -104,17 +104,20 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
 
 ## Phase 5 — Drift fixes, docs and registration
 
-- [ ] T5.1 Correct `.kiro/specs/FIN/fin-budget/design.md:624` ("free first, then cheap, then paid")
-      to the real per-profile order, cross-referencing this spec.
+- [x] T5.1 Corrected `.kiro/specs/FIN/fin-budget/design.md` (the "free first, then cheap, then paid"
+      bullet) to the real per-profile order (`text_generation` leads cheap: deepseek-chat →
+      gemini-2.5-flash-lite → gpt-5-nano), cross-referencing this spec (D9/D14).
 - [ ] T5.2 Fix `ai_usage_tracker.py:34` (it prices the retired `google/gemini-flash-1.5` as 0.0
       "FREE"): `MODEL_PRICING` is derived from the manifest — the refreshed `google/gemini-2.5-flash-lite`
       is `cheap` at 0.10/0.40 per 1M tokens (D14, design §2.1).
-- [ ] T5.3 Document the sanitisation gap and its fix (vision path + poster path) — record it in the
-      Events `inventory.md` §9 findings if it belongs there.
-- [ ] T5.4 Register the building block in `.kiro/steering/37-shared-building-blocks.md` (`Planned` →
-      `Stable` on completion; guide + reference impls); add the `.kiro/specs/Common/README.md` row.
-- [ ] T5.5 State the relationship to `Common/ai-model-registry` in that spec's README/notes (this
-      spec extends it; its tests remain authoritative for the Flask registry contract).
+- [x] T5.3 Documented: design §8 "Residual gap — image inputs (vision path + poster path)" — the
+      text gap is closed; image payloads are not text-sanitised and the public poster endpoint is
+      owned by Events D14; recorded as **F8** in the Events `inventory.md` §9 (PR #411 branch).
+- [x] T5.4 `37-shared-building-blocks.md` row is **Stable** with the shipped reference impls (Flask
+      `backend/src/services/ai/`, SAM `sam/shared/ai/`); `Common/README.md` row updated to
+      "Phase A complete".
+- [x] T5.5 "Extended by ai-service (Phase A)" note added to `Common/ai-model-registry/
+      requirements.md` + `design.md` (manifest + facade; its tests stay authoritative).
 
 ## Phase 6 — Verification and CI/CD (steering 43)
 

@@ -275,6 +275,18 @@ byte-identical; a parity test (`backend/tests/unit/test_ai_manifest_parity.py`) 
 | Retired ids could reappear if a new model is retired later | `catalogue_verified_at` + `retired` fields keep it visible; the catalogue re-check is a one-file change |
 | SAM text-sanitisation port drifts from Flask's | both planes tested against the same fixture case list (a parity test on cases, not on code) |
 
+### Residual gap — image inputs (vision path + poster path) (T5.3)
+
+Before Phase A only the **text** path ran `AISanitizer` (`ai_extractor`); the vision path
+(`image_ai_processor`) and h-dcn's `analyze_poster` sent user-supplied imagery with no
+sanitation/validation. Phase A closes the text gap (Flask `AISanitizer`, the SAM minimal port, and
+the adapter's `request.text` guard) but does **not** text-sanitise image payloads: the vision
+prompt is a fixed instruction string (no document text interpolated) and the image is only
+base64-encoded. Residual risk: an image that *carries* injected text read by the vision model, plus
+size/type abuse on the **public** poster endpoint. That is owned by the Events migration — Events
+**D14** (image payload validation + public-endpoint throttle, steering 44) and Events inventory
+finding **F8** (no input sanitation on `analyze_poster`).
+
 ## 9. Decisions (former OD1–OD4 — settled 2026-12-30)
 
 - **D9 — Chain order: document reality, decide per profile (was OD1).** Keep today's chain order —
