@@ -1,11 +1,11 @@
 import base64
-import json
 import os
 from datetime import datetime
 
 import requests
 from PIL import Image
 
+from services.ai.adapter import AIAdapter, AIRequest
 from services.ai_model_registry import RegistryError, resolver
 from services.ai_usage_tracker import AIUsageTracker
 
@@ -75,87 +75,56 @@ class ImageAIProcessor:
 Return ONLY valid JSON:
 {{"date": "YYYY-MM-DD", "total_amount": 0.00, "vat_amount": 0.00, "description": "text", "vendor": "name"}}"""
 
-        # Iterate models in chain order from registry
-        for model in chain:
-            try:
-                print(f"Trying vision model: {model.model_id}")
-                response = requests.post(
-                    self.base_url,
-                    headers={
-                        "Authorization": f"Bearer {self.api_key}",
-                        "Content-Type": "application/json",
-                    },
-                    json={
-                        "model": model.model_id,
-                        "messages": [
+        result = AIAdapter(
+            resolver=resolver,
+            transport=requests,
+            api_key=self.api_key,
+            base_url=self.base_url,
+        ).complete(
+            "vision",
+            AIRequest(
+                messages=[
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": prompt},
                             {
-                                "role": "user",
-                                "content": [
-                                    {"type": "text", "text": prompt},
-                                    {
-                                        "type": "image_url",
-                                        "image_url": {
-                                            "url": f"data:{mime_type};base64,{image_data}"
-                                        },
-                                    },
-                                ],
-                            }
+                                "type": "image_url",
+                                "image_url": {
+                                    "url": f"data:{mime_type};base64,{image_data}"
+                                },
+                            },
                         ],
-                        "temperature": 0.1,
-                        "max_tokens": model.max_tokens,
-                    },
-                    timeout=model.timeout,
-                )
-
-                if response.status_code == 200:
-                    result = response.json()
-                    content = result["choices"][0]["message"]["content"].strip()
-
-                    # Capture token usage
-                    usage = result.get("usage", {})
-                    tokens_used = usage.get("total_tokens", 0)
-                    if tokens_used == 0:
-                        tokens_used = usage.get("prompt_tokens", 0) + usage.get(
-                            "completion_tokens", 0
-                        )
-
-                    if content.startswith("```json"):
-                        content = (
-                            content.replace("```json", "").replace("```", "").strip()
-                        )
-
-                    data = json.loads(content)
-                    print(f"✓ Vision extraction successful with {model.model_id}")
-
-                    # Log AI usage
-                    if self.usage_tracker and self.tenant and tokens_used > 0:
-                        self.usage_tracker.log_ai_request(
-                            administration=self.tenant,
-                            template_type="vision_extraction",
-                            tokens_used=tokens_used,
-                            model_used=model.model_id,
-                        )
-
-                    return {
-                        "date": self._validate_date(data.get("date")),
-                        "total_amount": round(float(data.get("total_amount", 0)), 2),
-                        "vat_amount": round(float(data.get("vat_amount", 0)), 2),
-                        "description": str(data.get("description", "")),
-                        "vendor": str(data.get("vendor", vendor_hint or "Unknown")),
                     }
-                else:
-                    print(
-                        f"{model.model_id} error: {response.status_code} - {response.text[:200]}"
-                    )
+                ],
+                temperature=0.1,
+                json_out=True,
+            ),
+            chain=chain,
+        )
 
-            except json.JSONDecodeError as e:
-                print(f"{model.model_id} JSON error: {e}")
-                continue
-            except Exception as e:
-                print(f"{model.model_id} failed: {str(e)[:200]}")
-                continue
+        if not result.ok:
+            return None  # proceed to the Tesseract OCR fallback
 
-        return None  # All models failed, proceed to Tesseract OCR fallback
+        data = result.content
+        print(f"✓ Vision extraction successful with {result.model_used}")
+
+        # Log AI usage
+        if self.usage_tracker and self.tenant and result.total_tokens > 0:
+            self.usage_tracker.log_ai_request(
+                administration=self.tenant,
+                template_type="vision_extraction",
+                tokens_used=result.total_tokens,
+                model_used=result.model_used,
+            )
+
+        return {
+            "date": self._validate_date(data.get("date")),
+            "total_amount": round(float(data.get("total_amount", 0)), 2),
+            "vat_amount": round(float(data.get("vat_amount", 0)), 2),
+            "description": str(data.get("description", "")),
+            "vendor": str(data.get("vendor", vendor_hint or "Unknown")),
+        }
 
     def _try_tesseract(self, image_path, vendor_hint, previous_transactions):
         """Fallback to Tesseract OCR + AI text extraction"""

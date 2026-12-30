@@ -14,6 +14,7 @@ from typing import Any
 
 import requests
 
+from services.ai.adapter import AIAdapter, AIRequest
 from services.ai_model_registry import RegistryError, resolver
 from services.ai_usage_tracker import AIUsageTracker
 
@@ -116,114 +117,61 @@ class AITemplateAssistant:
                 required_placeholders,
             )
 
-            # Try models in fallback chain
-            last_error = None
-            for model in chain:
-                try:
-                    logger.info(f"Trying model: {model.model_id}")
-
-                    # Call OpenRouter API
-                    response = requests.post(
-                        self.api_url,
-                        headers={
-                            "Authorization": f"Bearer {self.api_key}",
-                            "Content-Type": "application/json",
-                            "HTTP-Referer": os.getenv(
-                                "APP_URL", "http://localhost:3000"
+            result = AIAdapter(
+                resolver=resolver,
+                transport=requests,
+                api_key=self.api_key,
+                base_url=self.api_url,
+            ).complete(
+                "template_assistance",
+                AIRequest(
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": (
+                                "You are a helpful assistant that fixes HTML template errors. "
+                                "Provide specific, actionable fixes with code examples. "
+                                "Always respond with valid JSON."
                             ),
-                            "X-Title": "Template Assistant",
                         },
-                        json={
-                            "model": model.model_id,
-                            "messages": [
-                                {
-                                    "role": "system",
-                                    "content": (
-                                        "You are a helpful assistant that fixes HTML template errors. "
-                                        "Provide specific, actionable fixes with code examples. "
-                                        "Always respond with valid JSON."
-                                    ),
-                                },
-                                {"role": "user", "content": prompt},
-                            ],
-                            "temperature": 0.3,  # Lower for more consistent fixes
-                            "max_tokens": model.max_tokens,
-                        },
-                        timeout=model.timeout,
-                    )
+                        {"role": "user", "content": prompt},
+                    ],
+                    temperature=0.3,  # Lower for more consistent fixes
+                    extra_headers={
+                        "HTTP-Referer": os.getenv("APP_URL", "http://localhost:3000"),
+                        "X-Title": "Template Assistant",
+                    },
+                ),
+                chain=chain,
+            )
 
-                    if response.status_code != 200:
-                        logger.warning(
-                            f"{model.model_id} API error: {response.status_code} - trying next model"
-                        )
-                        last_error = (
-                            f"AI service returned error: {response.status_code}"
-                        )
-                        continue
+            if not result.ok:
+                logger.error(f"All models failed. Last error: {result.error}")
+                return {"success": False, "error": "All models failed"}
 
-                    # Parse AI response
-                    ai_response = response.json()
+            suggestions = self._parse_ai_response(result.content)
+            tokens_used = result.total_tokens or 0
 
-                    if "choices" not in ai_response or len(ai_response["choices"]) == 0:
-                        logger.warning(
-                            f"{model.model_id} returned invalid format - trying next model"
-                        )
-                        last_error = "Invalid response from AI service"
-                        continue
+            # Log AI usage if tracker is available and administration is provided
+            if self.usage_tracker and administration and tokens_used > 0:
+                self.usage_tracker.log_ai_request(
+                    administration=administration,
+                    template_type=template_type,
+                    tokens_used=tokens_used,
+                    model_used=result.model_used,
+                )
 
-                    response_text = ai_response["choices"][0]["message"]["content"]
-                    suggestions = self._parse_ai_response(response_text)
+            logger.info(
+                f"Successfully received AI suggestions using {result.model_used} "
+                f"({tokens_used} tokens)"
+            )
 
-                    # Extract token usage from response
-                    tokens_used = 0
-                    if "usage" in ai_response:
-                        usage = ai_response["usage"]
-                        # Total tokens = prompt tokens + completion tokens
-                        tokens_used = usage.get("total_tokens", 0)
-                        if tokens_used == 0:
-                            # Fallback: sum prompt and completion tokens
-                            tokens_used = usage.get("prompt_tokens", 0) + usage.get(
-                                "completion_tokens", 0
-                            )
-
-                    # Log AI usage if tracker is available and administration is provided
-                    if self.usage_tracker and administration and tokens_used > 0:
-                        self.usage_tracker.log_ai_request(
-                            administration=administration,
-                            template_type=template_type,
-                            tokens_used=tokens_used,
-                            model_used=model.model_id,
-                        )
-
-                    logger.info(
-                        f"Successfully received AI suggestions using {model.model_id} ({tokens_used} tokens)"
-                    )
-
-                    return {
-                        "success": True,
-                        "ai_suggestions": suggestions,
-                        "model_used": model.model_id,
-                        "tokens_used": tokens_used,
-                    }
-
-                except requests.exceptions.Timeout:
-                    logger.warning(f"{model.model_id} timed out - trying next model")
-                    last_error = "AI service request timed out"
-                    continue
-                except requests.exceptions.RequestException as e:
-                    logger.warning(
-                        f"{model.model_id} request failed: {e} - trying next model"
-                    )
-                    last_error = f"AI service request failed: {e!s}"
-                    continue
-                except Exception as e:
-                    logger.warning(f"{model.model_id} failed: {e} - trying next model")
-                    last_error = f"Failed to process response: {e!s}"
-                    continue
-
-            # All models failed
-            logger.error(f"All models failed. Last error: {last_error}")
-            return {"success": False, "error": "All models failed"}
+            return {
+                "success": True,
+                "ai_suggestions": suggestions,
+                "model_used": result.model_used,
+                "tokens_used": tokens_used,
+            }
 
         except Exception as e:
             logger.error(f"Unexpected error in get_fix_suggestions: {e}")

@@ -1,5 +1,12 @@
 # Requirements Document
 
+> **Extended by `.kiro/specs/Common/Frameworks/ai-service/` (Phase A — shipped).** The registry
+> data now lives in the shared JSON manifest (`backend/src/services/ai_models.json`, mirrored
+> byte-identically at `sam/shared/ai/ai_models.json`) and `backend/src/services/ai_model_registry.py`
+> is a thin re-export facade preserving this spec's public API (`MODELS`/`PROFILES`/`resolver`,
+> dataclasses, `RegistryError`, the validators). The tests in this spec remain authoritative for
+> the Flask registry contract.
+
 ## Introduction
 
 The AI Model Registry centralizes all OpenRouter AI model configuration into a single registry module. Currently, five different backend files independently define model fallback chains with hardcoded model identifiers, timeouts, and token limits. This leads to duplication, inconsistency, and high maintenance cost when models are deprecated or replaced. The registry provides a single source of truth for model metadata, task-based profiles with ordered fallback chains, and per-model defaults — enabling all AI consumers to be refactored to a single configuration point.

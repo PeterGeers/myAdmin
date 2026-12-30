@@ -621,7 +621,12 @@ class BudgetAIService:
 - **Registry-driven model selection** — Uses the `"text_generation"` task profile from `ai_model_registry.py`. Model order, timeouts, and token limits are managed centrally. Adding or removing models requires editing only the registry module, not this service.
 - All AI calls are user-initiated (never automatic) — zero background cost
 - Payloads are pre-aggregated structured data, not raw documents — small token usage
-- Free models first, then cheap, then paid — controlled by the registry profile's fallback chain order
+- Chain order is **per profile** as defined in the AI manifest
+  (`backend/src/services/ai_models.json`, D14 refreshed set) — it is **not** 'free first':
+  `text_generation` leads with a *cheap* model (`deepseek/deepseek-chat`), then
+  `google/gemini-2.5-flash-lite`, then `openai/gpt-5-nano`. See
+  `.kiro/specs/Common/Frameworks/ai-service/` (D9 keeps the order, D14 refreshes the ids,
+  design §2.1).
 - AI responses are validated/filtered before returning to the user (e.g., query parameters are schema-checked, account codes are verified)
 - Graceful degradation: if AI is unavailable or registry raises an error, all core budget functionality works unchanged
 - Usage tracking via existing `AIUsageTracker` for cost monitoring per tenant
