@@ -11,14 +11,14 @@ import pytest
 
 sys.path.append(str(Path(__file__).resolve().parents[2] / "src"))
 
-from services.ai import manifest  # noqa: E402
-from services.ai.adapter import (  # noqa: E402
+from services.ai import manifest
+from services.ai.adapter import (
     AIAdapter,
     AIConfigError,
     AIRequest,
     DisallowedModelError,
 )
-from services.ai.manifest import RegistryError, ResolvedModel  # noqa: E402
+from services.ai.manifest import RegistryError, ResolvedModel
 
 
 def _response(status=200, payload=None):
@@ -48,7 +48,7 @@ class FakeTransport:
         self.calls = []
         self._responses = list(responses)
 
-    def post(self, url, headers=None, json=None, timeout=None):  # noqa: A002
+    def post(self, url, headers=None, json=None, timeout=None):
         self.calls.append(
             {"url": url, "headers": headers, "json": json, "timeout": timeout}
         )
@@ -162,6 +162,13 @@ def test_all_models_fail_returns_not_ok():
     assert res.attempts == len(
         manifest.PROFILES["structured_extraction"].fallback_chain
     )
+    # T4.1 — the usage envelope fields exist on a failed call too
+    assert (
+        res.prompt_tokens,
+        res.completion_tokens,
+        res.total_tokens,
+        res.cost_estimate,
+    ) == (0, 0, 0, 0.0)
 
 
 @pytest.mark.unit

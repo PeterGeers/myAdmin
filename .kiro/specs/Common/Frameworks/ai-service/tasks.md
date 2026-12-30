@@ -89,14 +89,18 @@ docs/steering ✅ · frontend `frontend/src/**` — **no change** (no UI in Phas
 
 ## Phase 4 — One usage envelope
 
-- [ ] T4.1 `AIResult` carries `prompt_tokens`, `completion_tokens`, `cost_estimate` on every call
-      (success and failure) in both planes.
+- [x] T4.1 `AIResult` carries `prompt_tokens`, `completion_tokens`, `total_tokens`, `cost_estimate`
+      on every call — asserted on success and failure in `backend/tests/unit/test_ai_adapter.py`
+      and `sam/tests/test_ai_adapter.py`.
 - [x] T4.2 **Done early (in the T2.5 commit, `16e6f4d5`)**: `ai_usage_tracker.MODEL_PRICING` is now
       derived from the manifest (`price_per_mtok` + `default` 0.5); hand-maintained dict removed;
       "logging never fails the caller" kept. Tests updated to the refreshed prices (deepseek 0.643).
-- [ ] T4.3 SAM emits a structured `ai_usage` log record with the same envelope; **no** MySQL write
-      (D10 — Phase B picks the persistence path: SQS → Flask ledger writer (preferred) or a
-      module-table usage row).
+- [x] T4.3 SAM emits a structured `ai_usage` log record (`logger.info("ai_usage %s", json, extra={"ai_usage": envelope})`)
+      with the same envelope on every `complete()` call (success, failure, rejected) — **no** MySQL
+      write (D10 — Phase B picks the persistence path: SQS → Flask ledger writer (preferred) or a
+      module-table usage row). `AIRequest.tenant` / `.module` carry the attribution; the Members
+      wrapper passes `module="MEMBERS"` + the verified `tenant_id` from the dispatch. Tests:
+      `caplog` assertions in `sam/tests/test_ai_adapter.py`.
 
 ## Phase 5 — Drift fixes, docs and registration
 

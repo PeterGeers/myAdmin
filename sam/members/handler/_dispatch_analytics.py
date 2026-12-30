@@ -315,7 +315,8 @@ def dispatch_analytics(
         body_text = body.get("body", "")
         instruction = body.get("instruction", "")
 
-        adapter = OpenRouterAdapter()
+        # tenant_id is the verified tenant (usage-envelope attribution; never in the prompt)
+        adapter = OpenRouterAdapter(tenant=tenant_id)
         req = ImproveRequest(
             subject=subject,
             body=body_text,

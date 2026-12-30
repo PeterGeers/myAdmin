@@ -186,9 +186,11 @@ class OpenRouterAdapter:
         transport: OpenRouterTransport | None = None,
         *,
         environ: dict | None = None,
+        tenant: str | None = None,
     ) -> None:
         self._transport = transport
         self._environ = os.environ if environ is None else environ
+        self._tenant = tenant
 
     def improve(self, request: ImproveRequest) -> ImproveResult:
         """Improve a template with a free, allow-listed model. Fail-closed throughout.
@@ -223,7 +225,12 @@ class OpenRouterAdapter:
         transport = self._transport or RequestsOpenRouterTransport()
         result = _SharedAIAdapter(transport=transport, environ=self._environ).complete(
             _TEMPLATE_IMPROVE_PROFILE,
-            AIRequest(messages=messages, temperature=0.4),
+            AIRequest(
+                messages=messages,
+                temperature=0.4,
+                tenant=self._tenant,
+                module="MEMBERS",
+            ),
             chain=chain,
         )
         if not result.ok:

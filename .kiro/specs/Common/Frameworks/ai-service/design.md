@@ -205,6 +205,16 @@ via a consumer module attribute — keep intercepting the call) and the resolver
 `AIServiceError` is part of the exported vocabulary; `complete()` returns `ok=False` for the
 all-models-failed case so each consumer can keep its existing error message.
 
+**Usage record (T4.3 / D10).** The SAM adapter emits ONE structured log record per `complete()`
+call — message `ai_usage <json>` plus `extra={"ai_usage": envelope}` — with the fields
+`tenant, module, profile, model_used, prompt_tokens, completion_tokens, total_tokens,
+cost_estimate, ok, attempts, rejected`. **No MySQL write** (ADR 0005/0006); persisting the
+envelope is the Phase-B decision D10. `AIRequest` carries the optional `tenant` / `module`
+attribution (never part of the prompt): the Members wrapper sets `module="MEMBERS"` and the
+dispatch passes the verified `tenant_id`. The Flask adapter keeps persisting via
+`AIUsageTracker` (unchanged table); both planes return the same envelope fields on success and
+failure (T4.1).
+
 Error vocabulary shared with today's `ai_improve.py`: `AIConfigError`, `AIServiceError`,
 `DisallowedModelError`, plus `RegistryError` from the loader. SAM maps them in
 `sam/members/handler/error_mapping.py:33` exactly as today; Flask keeps its current handling.

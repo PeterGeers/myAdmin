@@ -15,6 +15,7 @@ Spec: ``.kiro/specs/Common/Frameworks/ai-service/`` R2, design §5, T3.1.
 from __future__ import annotations
 
 import json
+import logging
 import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -32,6 +33,8 @@ API_KEY_ENV_VAR = "OPENROUTER_API_KEY"
 OPENROUTER_TIMEOUT: tuple[float, float] = (3.05, 22.0)
 
 _TIER_RANK = {"free": 0, "cheap": 1, "paid": 2}
+
+logger = logging.getLogger(__name__)
 
 
 class AIConfigError(RuntimeError):
@@ -57,6 +60,8 @@ class AIRequest:
     response_validator: Callable[[Any], bool] | None = None
     extra_headers: Mapping[str, str] = field(default_factory=dict)
     text: str | None = None  # optional guard: sanitised; a rejected doc makes no call
+    tenant: str | None = None  # usage-envelope attribution (never part of the prompt)
+    module: str | None = None  # usage-envelope attribution (e.g. "MEMBERS")
 
 
 @dataclass
@@ -143,6 +148,39 @@ def _estimate_cost(total_tokens: int, price_per_mtok: float | None) -> float:
     return round(total_tokens * price_per_mtok / 1_000_000, 6)
 
 
+def usage_envelope(profile: str, request: AIRequest, result: AIResult) -> dict:
+    """The one usage envelope every SAM AI call emits (same fields as the ledger)."""
+    return {
+        "tenant": request.tenant,
+        "module": request.module,
+        "profile": profile,
+        "model_used": result.model_used,
+        "prompt_tokens": result.prompt_tokens,
+        "completion_tokens": result.completion_tokens,
+        "total_tokens": result.total_tokens,
+        "cost_estimate": result.cost_estimate,
+        "ok": result.ok,
+        "attempts": result.attempts,
+        "rejected": result.rejected,
+    }
+
+
+def emit_usage_record(profile: str, request: AIRequest, result: AIResult) -> dict:
+    """Emit ONE structured ``ai_usage`` log record (no MySQL write — decision D10).
+
+    The message is ``ai_usage <json>`` so CloudWatch Logs Insights can filter on it,
+    and the same dict is attached as ``extra={"ai_usage": ...}`` for a JSON formatter.
+    Persisting the envelope is a Phase-B decision (D10).
+    """
+    envelope = usage_envelope(profile, request, result)
+    logger.info(
+        "ai_usage %s",
+        json.dumps(envelope, sort_keys=True),
+        extra={"ai_usage": envelope},
+    )
+    return envelope
+
+
 class AIAdapter:
     """Resolve a profile chain → validate (fail-closed) → call → fall through the chain."""
 
@@ -205,11 +243,13 @@ class AIAdapter:
         self.validate_chain(profile, chain)
 
         if request.text is not None and sanitize_text(request.text).rejected:
-            return AIResult(
+            rejected_result = AIResult(
                 ok=False,
                 rejected=True,
                 error="Document content could not be safely processed",
             )
+            emit_usage_record(profile, request, rejected_result)
+            return rejected_result
 
         api_key = self._get_api_key()
         transport = self._get_transport()
@@ -278,7 +318,7 @@ class AIAdapter:
             price = (
                 getattr(entry, "price_per_mtok", None) if entry is not None else None
             )
-            return AIResult(
+            result = AIResult(
                 ok=True,
                 content=content,
                 model_used=model.model_id,
@@ -288,12 +328,16 @@ class AIAdapter:
                 cost_estimate=_estimate_cost(total_tokens, price),
                 attempts=attempts,
             )
+            emit_usage_record(profile, request, result)
+            return result
 
-        return AIResult(
+        result = AIResult(
             ok=False,
             error=last_error or "AI service unavailable: all models failed",
             attempts=attempts,
         )
+        emit_usage_record(profile, request, result)
+        return result
 
     def list_models(self) -> list:
         """Models in the registry (diagnostics)."""

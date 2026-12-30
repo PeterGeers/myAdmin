@@ -1,7 +1,10 @@
-"""Unit tests for the SAM-plane AI adapter (ai-service T3.1).
+"""Unit tests for the SAM-plane AI adapter (ai-service T3.1 + T4.1/T4.3).
 
 Fake transport (no network, no live key) + the real SAM manifest registry.
 """
+
+import json
+import logging
 
 import pytest
 
@@ -122,3 +125,91 @@ def test_empty_choices_response_is_not_ok():
     res = adapter.complete(_PROFILE, AIRequest(messages=_messages()))
     assert res.ok is False
     assert res.error
+
+
+@pytest.mark.unit
+def test_usage_envelope_logged_on_success(caplog):
+    transport = FakeTransport([_data("improved", total=12)])
+    adapter = AIAdapter(transport=transport, environ=_TEST_ENV)
+
+    with caplog.at_level(logging.INFO, logger="sam.shared.ai.adapter"):
+        res = adapter.complete(
+            _PROFILE,
+            AIRequest(messages=_messages(), tenant="acme", module="MEMBERS"),
+        )
+
+    assert res.ok is True
+    records = [r for r in caplog.records if r.getMessage().startswith("ai_usage ")]
+    assert len(records) == 1
+    payload = json.loads(records[0].getMessage()[len("ai_usage ") :])
+    assert payload == {
+        "tenant": "acme",
+        "module": "MEMBERS",
+        "profile": _PROFILE,
+        "model_used": "openrouter/free",
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 12,
+        "cost_estimate": 0.0,
+        "ok": True,
+        "attempts": 1,
+        "rejected": False,
+    }
+    assert records[0].ai_usage == payload  # the extra= dict for a JSON formatter
+
+
+@pytest.mark.unit
+def test_usage_envelope_logged_on_failure_and_envelope_fields_present(caplog):
+    adapter = AIAdapter(transport=FakeTransport([{"choices": []}]), environ=_TEST_ENV)
+
+    with caplog.at_level(logging.INFO, logger="sam.shared.ai.adapter"):
+        res = adapter.complete(
+            _PROFILE, AIRequest(messages=_messages(), tenant="acme", module="MEMBERS")
+        )
+
+    assert res.ok is False
+    # T4.1 — the envelope fields exist on a failed call too
+    assert (
+        res.prompt_tokens,
+        res.completion_tokens,
+        res.total_tokens,
+        res.cost_estimate,
+    ) == (
+        0,
+        0,
+        0,
+        0.0,
+    )
+    payload = json.loads(
+        [r for r in caplog.records if r.getMessage().startswith("ai_usage ")][
+            -1
+        ].getMessage()[len("ai_usage ") :]
+    )
+    assert payload["ok"] is False
+    assert payload["attempts"] == 1
+
+
+@pytest.mark.unit
+def test_members_wrapper_attributes_tenant_and_module(caplog):
+    from sam.members.domain.ai_improve import ImproveRequest, OpenRouterAdapter
+
+    transport = FakeTransport([_data("warm body", total=7)])
+    adapter = OpenRouterAdapter(
+        transport,
+        environ={"OPENROUTER_API_KEY": "k", "MEMBERS_AI_MODEL": "openrouter/free"},
+        tenant="hdcn",
+    )
+
+    with caplog.at_level(logging.INFO, logger="sam.shared.ai.adapter"):
+        result = adapter.improve(ImproveRequest(subject="S", body="B", instruction="I"))
+
+    assert result.model_used == "openrouter/free"
+    payload = json.loads(
+        [r for r in caplog.records if r.getMessage().startswith("ai_usage ")][
+            -1
+        ].getMessage()[len("ai_usage ") :]
+    )
+    assert payload["tenant"] == "hdcn"
+    assert payload["module"] == "MEMBERS"
+    assert payload["profile"] == _PROFILE
+    assert payload["total_tokens"] == 7
